@@ -1,0 +1,96 @@
+# k18_step2.sh before the fork commit: kernels as committed, knob ASTRAL_K18_MROW = 0 (one row per block) / 4 / 8.
+# rc=1 comes from the speed stage: f16 at 130,944 tokens with the DFlash2 draft runs out of memory (3 of 15 runs).
+# /home/hhtele/inkling-lab-v3/runs/k18/20261128T212915Z-step2
+df7f95b20ae2834354c7d9c75539dc26d752dedf
+ M crates/api/src/chat.rs
+ M crates/api/src/engine.rs
+ M crates/api/src/lib.rs
+ M crates/cli/src/main.rs
+ M crates/kernels-src/cu/dspark.cu
+ M crates/kernels-src/cu/gemv.cu
+ M crates/kernels-src/cu/inkling.cu
+ M crates/kernels/src/dspark.rs
+ M crates/kernels/src/inkling.rs
+ M crates/kernels/src/ops.rs
+ M crates/model/src/dspark.rs
+ M crates/model/src/inkling.rs
+ M crates/model/src/lib.rs
+ M docs/serving/openai_compatible_server.md
+?? Cargo.lock
+?? crates/model/src/dflash2.rs
+?? target-k13/
+116e0728403558abd948f51349d5d6ab325c1c6c52b9ff31ff33fae783551f1d  /home/hhtele/inkling-lab-v3/src/astral/target/release/astral
+== res
+astral_ink_attn_split1_kv8	REG:55	STACK:0	LOCAL:0
+astral_ink_attn_split1	REG:48	STACK:0	LOCAL:0
+astral_ink_attn_splitm8_kv8	REG:218	STACK:0	LOCAL:0
+astral_ink_attn_splitm4_kv8	REG:168	STACK:0	LOCAL:0
+astral_ink_attn_splitm8	REG:168	STACK:0	LOCAL:0
+astral_ink_attn_splitm4	REG:118	STACK:0	LOCAL:0
+astral_ink_attn_split_kv8	REG:64	STACK:0	LOCAL:0
+astral_ink_attn_split	REG:54	STACK:0	LOCAL:0
+== ident
+verify logits f16 k6 MROW 4 vs 1 row: 320 files, 0 differ
+verify logits f16 k6 MROW 8 vs 1 row: 320 files, 0 differ
+verify logits f16 k7 MROW 4 vs 1 row: 320 files, 0 differ
+verify logits f16 k7 MROW 8 vs 1 row: 320 files, 0 differ
+verify logits kv8 k6 MROW 4 vs 1 row: 320 files, 0 differ
+verify logits kv8 k6 MROW 8 vs 1 row: 320 files, 0 differ
+verify logits kv8 k7 MROW 4 vs 1 row: 320 files, 0 differ
+verify logits kv8 k7 MROW 8 vs 1 row: 320 files, 0 differ
+t45-diff f16 MROW 0 rc=0 row 0 identical in all 48 slots
+t45-diff f16 MROW 4 rc=0 row 0 identical in all 48 slots
+t45-diff f16 MROW 8 rc=0 row 0 identical in all 48 slots
+t45-diff kv8 MROW 0 rc=0 row 0 identical in all 48 slots
+t45-diff kv8 MROW 4 rc=0 row 0 identical in all 48 slots
+t45-diff kv8 MROW 8 rc=0 row 0 identical in all 48 slots
+== speed
+1000 df2 MROW 0 | decode 63 tok in 0.180 s = 350.0 tok/s; 10 rounds|decode 63 tok in 0.157 s = 400.8 tok/s; 9 rounds | plain decode 63 tok at 146.5 tok/s | equals plain greedy for the first 64 / 64
+1000 df2 MROW 4 | decode 63 tok in 0.179 s = 352.5 tok/s; 10 rounds|decode 63 tok in 0.157 s = 400.3 tok/s; 9 rounds | plain decode 63 tok at 146.6 tok/s | equals plain greedy for the first 64 / 64
+1000 df2 MROW 8 | decode 63 tok in 0.175 s = 359.6 tok/s; 10 rounds|decode 63 tok in 0.157 s = 400.9 tok/s; 9 rounds | plain decode 63 tok at 146.7 tok/s | equals plain greedy for the first 64 / 64
+32768 df2 MROW 0 | decode 63 tok in 0.392 s = 160.9 tok/s; 24 rounds|decode 63 tok in 0.373 s = 168.8 tok/s; 24 rounds | plain decode 63 tok at 125.3 tok/s | equals plain greedy for the first 64 / 64
+32768 df2 MROW 4 | decode 63 tok in 0.358 s = 176.0 tok/s; 24 rounds|decode 63 tok in 0.342 s = 184.3 tok/s; 24 rounds | plain decode 63 tok at 125.3 tok/s | equals plain greedy for the first 64 / 64
+32768 df2 MROW 8 | decode 63 tok in 0.359 s = 175.6 tok/s; 24 rounds|decode 63 tok in 0.340 s = 185.2 tok/s; 24 rounds | plain decode 63 tok at 125.2 tok/s | equals plain greedy for the first 64 / 64
+130944 df2 MROW 0 |  |  | 
+130944 df2 MROW 4 |  |  | 
+130944 df2 MROW 8 |  |  | 
+204800 df2 MROW 0 | decode 63 tok in 1.069 s = 58.9 tok/s; 10 rounds|decode 63 tok in 0.489 s = 128.9 tok/s; 8 rounds | plain decode 63 tok at 84.1 tok/s | equals plain greedy for the first 64 / 64
+204800 df2 MROW 4 | decode 63 tok in 0.738 s = 85.4 tok/s; 10 rounds|decode 63 tok in 0.292 s = 215.4 tok/s; 8 rounds | plain decode 63 tok at 84.1 tok/s | equals plain greedy for the first 64 / 64
+204800 df2 MROW 8 | decode 63 tok in 0.919 s = 68.6 tok/s; 10 rounds|decode 63 tok in 0.374 s = 168.6 tok/s; 8 rounds | plain decode 63 tok at 84.1 tok/s | equals plain greedy for the first 64 / 64
+204800 dsp MROW 0 | decode 63 tok in 1.062 s = 59.3 tok/s; 11 rounds|decode 63 tok in 0.636 s = 99.1 tok/s; 11 rounds | plain decode 63 tok at 84.2 tok/s | equals plain greedy for the first 64 / 64
+204800 dsp MROW 4 | decode 63 tok in 0.834 s = 75.6 tok/s; 11 rounds|decode 63 tok in 0.492 s = 128.0 tok/s; 11 rounds | plain decode 63 tok at 84.2 tok/s | equals plain greedy for the first 64 / 64
+204800 dsp MROW 8 | decode 63 tok in 0.845 s = 74.5 tok/s; 11 rounds|decode 63 tok in 0.466 s = 135.2 tok/s; 11 rounds | plain decode 63 tok at 84.2 tok/s | equals plain greedy for the first 64 / 64
+== sha MROW 8
+driver fingerprint unchanged
+p00: 1 distinct token SHA over k1 k3 k6 burst df2 (076da14dfe9309d4)
+p05: 1 distinct token SHA over k1 k3 k6 burst df2 (193c11f0af3e93dc)
+p10: 1 distinct token SHA over k1 k3 k6 burst df2 (d8187b809e8d6fd1)
+driver fingerprint unchanged
+rc=0
+== sha MROW 4
+driver fingerprint unchanged
+p00: 1 distinct token SHA over k1 k3 k6 burst df2 (076da14dfe9309d4)
+p05: 1 distinct token SHA over k1 k3 k6 burst df2 (193c11f0af3e93dc)
+p10: 1 distinct token SHA over k1 k3 k6 burst df2 (d8187b809e8d6fd1)
+driver fingerprint unchanged
+rc=0
+== prof MROW 8
+run 0: prefill 204800 tok 61651.6 ms; decode 63 tok in 0.851 s = 74.1 tok/s; 10 rounds, 6.30 tokens/round, acceptance 100.0% of 60 verified drafts
+run 1: prefill 204800 tok 62459.9 ms; decode 63 tok in 0.516 s = 122.2 tok/s; 8 rounds, 7.88 tokens/round, acceptance 98.2% of 56 verified drafts
+plain decode 63 tok at 76.3 tok/s; spec output equals plain greedy for the first 64 / 64 tokens
+gridZ 1: 6192 split launches = 129.0 passes, 1057.214 ms in all, 8.195 ms per pass
+   astral_ink_attn_split_kv8              1008 launches    638.146 ms     633.1 us each
+   astral_ink_attn_splitm8_kv8             144 launches    384.074 ms    2667.2 us each
+   astral_ink_attn_split                  5040 launches     34.994 ms       6.9 us each
+gridZ 4: 40 split launches = 0.8 passes, 0.567 ms in all, 0.681 ms per pass
+   astral_ink_attn_split                    40 launches      0.567 ms      14.2 us each
+gridZ 5: 40 split launches = 0.8 passes, 0.622 ms in all, 0.747 ms per pass
+   astral_ink_attn_split                    40 launches      0.622 ms      15.6 us each
+gridZ 6: 40 split launches = 0.8 passes, 0.715 ms in all, 0.859 ms per pass
+   astral_ink_attn_split                    40 launches      0.715 ms      17.9 us each
+gridZ 7: 40 split launches = 0.8 passes, 0.831 ms in all, 0.997 ms per pass
+   astral_ink_attn_split                    40 launches      0.831 ms      20.8 us each
+gridZ 8: 560 split launches = 11.7 passes, 13.323 ms in all, 1.142 ms per pass
+   astral_ink_attn_split                   560 launches     13.323 ms      23.8 us each
+rc=1
+12

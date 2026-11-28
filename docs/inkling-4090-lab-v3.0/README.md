@@ -74,6 +74,7 @@ fork 已拆成独立的公开项目 **[lkyprogramer/inkling-4090-engine](https:/
 | `d1f4012` | decode 按“只有一行的 verify”执行，投机输出与 plain 逐 token 相同（T45） |
 | `198fcc8` | 全局 KV FP8 与 200K 上下文（T44）；`enable_thinking` 与两个 content 通道（T48）；`generate @file`；`ASTRAL_GEMM_F32` 实验开关（K13 第 0 步，默认关闭） |
 | `b0f65b0` | KV8 的 split 注意力每个 warp 每轮 8 个 key；128K / 200K decode +10% / +13%（K18 第 1 步） |
+| `b43c180` | verify 注意力每块 4 行，每个 key 只读一次，逐位不变；200K DFlash2 +67%（K18 第 2 步） |
 
 本包只保留实验室专用内容：驱动守卫、停服窗口、ModelScope 下载、执行记录和调用这些分析脚本的 shell 脚本。
 
