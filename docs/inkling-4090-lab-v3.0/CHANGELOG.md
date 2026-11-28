@@ -1,5 +1,24 @@
 # 版本变更
 
+## v3.0.28 · 2026-11-28
+
+核实 4 份新增外部方案（S47–S49，[核实报告](research/20261128b/review.md)，附两份子代理报告），按用户的决定把上下文目标定为最多 200K：256Ki / 512Ki / 1Mi、KV4、为扩容接入新权重、按 visit 混合精度都不做。
+
+**T44 PASS（容量）**：fork `198fcc8`，全局 8 个 visit 的 KV 改 FP8（e4m3 + 每 (位置, kv head) 一个 f32 scale）。超过 132096 时自动启用，上限 205824。
+- 200K：prefill 60.9 s，decode 74.4 tok/s，峰值 22496 MiB；DFlash2 / DSpark 在 204800 上 121.6 / 110.3 tok/s，与 plain 贪心相同。
+- 质量：num-4L 在 KV8 下 PASS；128K 对 f16 的 KL 是同精度噪声的 1.5 倍，不随长度增长；needle 中性措辞 9/9。
+- 速度：128K 只 +3%，转 K18。K18 第 0 步确认瓶颈是在途加载数（GK 翻倍，每个全局 visit −24%；去掉反量化只 −4%）。
+
+**其他任务**：
+- T48 PASS：`enable_thinking` 与两个官方 content 通道，含单测。
+- T41 追补 PASS：判定器检查 NPZ 数组本身。dp4a 负控制在 T45 之后要加 `ASTRAL_DECODE_LEGACY=1`，`t25_negcheck.sh` 实测确认它确实扰动。
+- 完整 G2 与 T45 的 G2 逐行相同。
+
+**计划与工具**：
+- 新增任务 K18、T48、T49；K13 第 0 步代码已写，默认关闭。
+- 新增 `tools/t44/`、`tools/k18/`、`tools/t25/t25_negcheck.sh`；needle 可选中性措辞。
+- `t16_kernels.py` 适配 T45 之后的 decode。
+
 ## v3.0.27 · 2026-11-28
 
 T45 PASS：decode 按“只有一行的 verify”执行（fork `d1f4012`，默认），投机解码与无草稿逐 token 相同（DSpark 各 k 与 DFlash2 的 token SHA 一致，V8 分歧 0），完整 G2 通过；plain decode 1K +4.9%、32K +8.4%、128K +18.7%（73.9 → 87.7 tok/s），T14 无草稿 149.6 tok/s。K12 按原设计 NO_BENEFIT（Q8_0 共 6 GB，重排代价大；8 字节加载反而慢 36%，K 切 8 份只快 1.6%），其价值由 T45 的统一 kernel 实现。新增 `astral t45-diff`、`tools/t45/`。

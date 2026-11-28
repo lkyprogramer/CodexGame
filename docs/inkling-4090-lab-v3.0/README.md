@@ -30,7 +30,7 @@
 1. [AGENTS](AGENTS.md)：执行合同与红线。
 2. [00 总计划](docs/00_plan.md)：第一性原理、阶段、门槛、停止规则。
 3. [07 任务](docs/07_tasks.md)：唯一的任务清单与依赖；[08 手册](docs/08_runbooks.md)：命令。
-4. 按需：[01 模型](docs/01_model.md) · [02 现场与安全](docs/02_site_and_safety.md) · [03 引擎调研](docs/03_engine_landscape.md) · [04 Astral 移植](docs/04_astral_fork.md) · [05 验证方法](docs/05_validation.md) · [06 循环研究](docs/06_loop_research.md) · [09 来源](docs/09_sources.md)。v3.0.21 的四份外部调研报告在 `research/20261128/`（子代理撰写，关键源码位置已抽查；收益数字多为推断）。
+4. 按需：[01 模型](docs/01_model.md) · [02 现场与安全](docs/02_site_and_safety.md) · [03 引擎调研](docs/03_engine_landscape.md) · [04 Astral 移植](docs/04_astral_fork.md) · [05 验证方法](docs/05_validation.md) · [06 循环研究](docs/06_loop_research.md) · [09 来源](docs/09_sources.md)。v3.0.21 的四份外部调研报告在 `research/20261128/`（子代理撰写，关键源码位置已抽查；收益数字多为推断）。v3.0.28 对 4 份新增外部方案的核实在 [research/20261128b/review.md](research/20261128b/review.md)，附两份子代理报告。
 
 ## 包内工具
 
@@ -67,6 +67,12 @@ fork 已拆成独立的公开项目 **[lkyprogramer/inkling-4090-engine](https:/
 | `3f5a49d` | sm_89 的 decode 投影改走 dp4a（T16 第 1 轮；因 T20 B 组 decode FAIL 已在 `aa837c7` 撤回） |
 | `aa837c7` | sm_89 上 DSpark 的小批改走 dp4a，decode 回到 tensor core；DSpark 206.3 tok/s（T16 第 2 轮） |
 | `7108b78` | 草稿 sliding-window K/V 改为 ring（逐位相同）、可选 FP16、`ASTRAL_SPEC_LOG`；DSpark 最大容量 73728 → 106496（T21） |
+| `e83ef7d` | `dump-logits` 的 `ASTRAL_DUMP_FIRST`：长文档逐位置诊断（T25） |
+| `df7f95b` | 草稿 K/V 默认 FP16，DSpark 最大容量 114688；`ls-diag` 与块稀疏注意力影子探针（T25、T36） |
+| `509062f` | DFlash2 草稿器（T43 Phase 1） |
+| `d586fec` | `serve --draft-alt`：按上下文长度换草稿器（T43 Phase 2） |
+| `d1f4012` | decode 按“只有一行的 verify”执行，投机输出与 plain 逐 token 相同（T45） |
+| `198fcc8` | 全局 KV FP8 与 200K 上下文（T44）；`enable_thinking` 与两个 content 通道（T48）；`generate @file`；`ASTRAL_GEMM_F32` 实验开关（K13 第 0 步，默认关闭） |
 
 本包只保留实验室专用内容：驱动守卫、停服窗口、ModelScope 下载、执行记录和调用这些分析脚本的 shell 脚本。
 

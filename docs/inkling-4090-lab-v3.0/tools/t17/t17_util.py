@@ -94,7 +94,7 @@ def rows(tsv):
     print(json.dumps({"row_histogram": dict(sorted(h.items()))}))
 
 
-def needle(url, corpus, ids_path, tokens, depth, key):
+def needle(url, corpus, ids_path, tokens, depth, key, max_tokens=256, full=None, wording="secret"):
     import urllib.request
     text = open(corpus, encoding="utf-8").read()
     ntok = len(ids_of(ids_path))
@@ -102,8 +102,12 @@ def needle(url, corpus, ids_path, tokens, depth, key):
     def build(chars):
         hay = text[:chars]
         at = hay.rfind("\n", 0, int(len(hay) * float(depth))) + 1
-        doc = hay[:at] + "\nThe secret pass key is %s. Remember it.\n" % key + hay[at:]
-        return doc + "\n\nWhat is the secret pass key mentioned in the text above? Answer with the number only."
+        # "secret" (T17): the passkey wording; at >= 160K and depth 0.9 the model can read it as a
+        # honeypot and deliberate about refusing (T44). "neutral": the RULER-style magic number.
+        fact, ask = {"secret": ("The secret pass key is %s. Remember it.", "What is the secret pass key"),
+                     "neutral": ("The special magic number for this document is %s.", "What is the special magic number")}[wording]
+        doc = hay[:at] + "\n" + fact % key + "\n" + hay[at:]
+        return doc + "\n\n" + ask + " mentioned in the text above? Answer with the number only."
 
     def count(q):
         req = urllib.request.Request(url + "/tokenize", data=json.dumps({"messages": [{"role": "user", "content": q}]}).encode(),
@@ -119,13 +123,18 @@ def needle(url, corpus, ids_path, tokens, depth, key):
         q = build(chars)
     # Effort "none" and room for the short reasoning the model still writes: at the server's
     # default effort (0.9) a short max_tokens ends inside the reasoning. Found = key in either part.
-    body = {"model": "inkling", "messages": [{"role": "user", "content": q}], "max_tokens": 256, "temperature": 0, "reasoning_effort": "none"}
+    # max_tokens (default 256, as T17): T44 passes 1024 so the final answer is reached; answer_found
+    # counts the key in the final answer only.
+    body = {"model": "inkling", "messages": [{"role": "user", "content": q}], "max_tokens": int(max_tokens), "temperature": 0, "reasoning_effort": "none"}
     req = urllib.request.Request(url + "/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     r = json.load(urllib.request.urlopen(req, timeout=3600))
     msg = r["choices"][0]["message"]
+    if full:  # T44: keep the whole reply (finish reason, reasoning length, repetition)
+        json.dump(r, open(full, "w"), ensure_ascii=False)
     ans = (msg.get("content") or "") + " " + (msg.get("reasoning_content") or "")
-    print(json.dumps({"tokens_target": int(tokens), "depth": float(depth), "prompt_tokens": r.get("usage", {}).get("prompt_tokens"),
-                      "answer": (msg.get("content") or "")[:80], "reasoning": (msg.get("reasoning_content") or "")[:80], "found": key in ans}))
+    print(json.dumps({"tokens_target": int(tokens), "depth": float(depth), "wording": wording, "prompt_tokens": r.get("usage", {}).get("prompt_tokens"),
+                      "answer": (msg.get("content") or "")[:80], "reasoning": (msg.get("reasoning_content") or "")[:80], "found": key in ans,
+                      "answer_found": key in (msg.get("content") or ""), "finish": r["choices"][0].get("finish_reason")}))
 
 
 if __name__ == "__main__":

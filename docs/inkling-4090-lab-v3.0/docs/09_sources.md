@@ -45,5 +45,8 @@
 | S44 | DFlash2：HF `incoai/Inkling-2-Mini-DFlash2`（A5，[01](01_model.md) §4）；`z-lab/dflash` `07ebd93`；论文 arXiv 2602.06036；`tonyd2wild/Inkling-2-Mini-NVFP4-DGX-Spark` `2fe0eb5`（vLLM 补丁与 CPU 参考 `inkling2_dflash2_ref.py`）；llama.cpp #33073（见 S22） | 同左 | T43；分析见 [dflash2.md](../research/20261128/dflash2.md) |
 | S45 | `mirage-project/mirage` `ed771bd`（mpk）、`tile-ai/tilelang` `640fdca`、`losingle/basalt` `aa69624` | 同左 | T44 的 INT8 臂、T47、K14–K17；分析见 [kernels.md](../research/20261128/kernels.md) |
 | S46 | LoopTitan（arXiv 2611.34821v1，`datamllab/LoopTitan` `a9f526a`）、QDA（arXiv 2611.23388v1，`humanfia/qda` `dc39a02`）、Self-Rewriting（arXiv 2611.21885v2） | 同左 | T37–T40 的先验、T46、R15；分析见 [papers.md](../research/20261128/papers.md) |
+| S47 | 仓库 `docs/Inkling_4090_Quantization_Context_Assessment_20261128.md`、`..._Implementation_Plan_20261128.md`（提交 `f8fbadd`）；SRFT（arXiv 2611.29092，`aminems/inkling-1m-mlx` `51e1653`）；LoopKV（arXiv 2611.04137）；ResidualQuant（arXiv 2610.10381，`heejunkim00/ResidualQuant` `f4c3ccc`）；KIVI（2402.02750）；KVQuant（2401.18079）；官方模型卡 `thinkingmachines/Inkling-2-Mini` | 同左 | T44、K18；核实见 [核实报告](../research/20261128b/review.md)、[kv_papers.md](../research/20261128b/kv_papers.md) |
+| S48 | 仓库 `docs/Inkling_4090_Gemini_KV_Supplement_20261128.md`（提交 `f8fbadd`） | 同左 | K18（补充 A）；其余补充有条件保留 |
+| S49 | 仓库 `docs/Inkling_4090_Unsloth_Protocol_Evaluation_Supplement_20261128.md`（提交 `f8fbadd`）；官方 `tokenizer_config.json`（`1fb4134`，sha256 `bf09342d…`） | 同左 | T48、T49、T41 追补；核实见 [judge_api_check.md](../research/20261128b/judge_api_check.md) |
 
 v2.x 中的其他来源（Atomic、Ghost、Magnitude、CUDA Rust 等）只作方法参考（[03](03_engine_landscape.md)），不再锁定，仍保存在 `docs/atomic-inkling-4090-plan-v2.0/docs/02_evidence_register.md`。

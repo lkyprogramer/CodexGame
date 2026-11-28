@@ -8,6 +8,11 @@ Pools all positions of the set per pair (from t25_kld.py's .npz), compares candi
 llama.cpp's own shape control on the same positions, and prints one JSON report.
 Fail-closed (T41): missing / extra cases, missing pairs, wrong position counts, duplicate positions,
 non-finite KL and missing negative controls are INCOMPLETE; negatives are part of the verdict.
+v3.0.28 (T41 addendum): the arrays themselves are checked, not only the JSON counts: every pair's .npz
+must exist, every array must have the declared length, and the position set must be exactly the
+expected one (dense pairs 0-4 and negatives: FIRST..n-2; prefill pairs 5-7: sample lengths - 1), so
+shifted, truncated or mismatched candidate / reference positions are INCOMPLETE; any exception is
+INCOMPLETE (exit 2) rather than looking like a FAIL.
 """
 import argparse, glob, json, os, sys
 import numpy as np
@@ -29,7 +34,9 @@ def main():
         js = json.load(open(c))
         lens = json.load(open(os.path.join(d, name, "lens.json"))) if os.path.exists(os.path.join(d, name, "lens.json")) else None
         n = len(open(os.path.join(d, name, "ids.txt")).read().split())
-        nsamp = len(open(os.path.join(d, name, "sample.tsv")).read().split("\t")[1].split(","))
+        samp = [int(x) for x in open(os.path.join(d, name, "sample.tsv")).read().split("\t")[1].split(",")]
+        nsamp = len(samp)
+        want_pos = {"dense": np.arange(rule["first"], n - 1), "prefill": np.array(sorted(L - 1 for L in samp))}
         for k in map(str, range(8)):
             if k not in js:
                 probs.append("%s: pair %s missing" % (name, k)); continue
@@ -39,7 +46,18 @@ def main():
             if js[k].get("nonfinite_rows", 0):
                 probs.append("%s pair %s: non-finite rows" % (name, k))
         data[name] = ({os.path.basename(f)[len(name) + 6:-4]: dict(np.load(f)) for f in glob.glob("%s.*.npz" % c)}, lens)
+        for k in js:
+            if k not in data[name][0]:
+                probs.append("%s pair %s: no .npz" % (name, k))
         for k, z in data[name][0].items():
+            m = js.get(k, {}).get("positions")
+            lens_ = {f: z[f].size for f in ("pos", "kl", "agree", "ref_margin") if f in z}
+            if len(lens_) < 4 or set(lens_.values()) != {m}:
+                probs.append("%s pair %s: array lengths %s, declared %s" % (name, k, lens_, m)); continue
+            exp = want_pos["prefill" if k in ("5", "6", "7") else "dense"]
+            if not np.array_equal(np.sort(z["pos"]), exp):
+                probs.append("%s pair %s: position set differs from the expected one (%d..%d vs %d..%d)" % (
+                    name, k, int(z["pos"].min()), int(z["pos"].max()), int(exp.min()), int(exp.max())))
             if not np.all(np.isfinite(z["kl"])):
                 probs.append("%s pair %s: non-finite KL" % (name, k))
             if np.unique(z["pos"]).size != z["pos"].size:
@@ -109,4 +127,8 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as e:  # unreadable / missing inputs: incomplete, never a plain FAIL
+        print(json.dumps({"verdict": "INCOMPLETE", "problems": ["%s: %s" % (type(e).__name__, e)]}, indent=1))
+        sys.exit(2)

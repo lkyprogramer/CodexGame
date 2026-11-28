@@ -4,7 +4,7 @@
 # (d / e); MAN: a dump manifest whose lengths for case TAG<i> are added to the prefill sample
 # (default T20's set-D manifest; "none" for none); GEN: greedy llama.cpp tokens appended to every
 # prompt first (t25_dense gen; their positions are then teacher-forced like the prompt's).
-# Positions FIRST..n-2. NEGS: optional negative controls "name:VAR=value ..." (the serving path with
+# Positions FIRST..n-2. NEGS: optional negative controls "name:VAR=value[,VAR2=value] ..." (the serving path with
 # that environment, compared with llama.cpp ub1 as pairs 8, 9, ...; names in negs.txt). Per document: llama.cpp -ub 1 and -ub 512
 # (t25_dense), Astral token-by-token and the serving path (prefill of FIRST tokens, then decode;
 # dump-logits with ASTRAL_DUMP_FIRST); the prefill path every STEP tokens and at T20's set-D
@@ -54,7 +54,8 @@ EOF
   "$FL" "$A1" "$W/sample.tsv" "$W/llb" batch > "$W/llb.log" 2>&1; st $TAG$i-ll-batch $?
   NP=()
   for ng in $NEGS; do
-    env "${ng#*:}" ASTRAL_DUMP_FIRST=$FIRST ASTRAL_DUMP_PREFILL=1 "$AST" dump-logits "$A1" "$W/ll1.bin" "$W/neg_${ng%%:*}.bin" > "$W/neg_${ng%%:*}.log" 2>&1; st $TAG$i-neg-${ng%%:*} $?
+    IFS=, read -ra nev <<< "${ng#*:}"   # several variables: VAR=a,VAR2=b
+    env "${nev[@]}" ASTRAL_DUMP_FIRST=$FIRST ASTRAL_DUMP_PREFILL=1 "$AST" dump-logits "$A1" "$W/ll1.bin" "$W/neg_${ng%%:*}.bin" > "$W/neg_${ng%%:*}.log" 2>&1; st $TAG$i-neg-${ng%%:*} $?
     NP+=("bin:$W/ll1.bin=bin:$W/neg_${ng%%:*}.bin")
   done
   "$PY" -I "$T/t25_kld.py" "$O/$TAG$i.json" \
