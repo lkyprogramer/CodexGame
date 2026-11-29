@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.34 · 2026-11-29
+
+- K13 第 0 步合入（fork `39ebec0`）：≥ 1024 token 的 prefill 块用 GEMM，2K −3%、32K −4.3%；G2 与 num-4L E 集 PASS。
+- T50 PASS（fork `eda5256`）：采样（temperature / top_p / seed），同 seed 下 plain、DSpark、DFlash2 输出相同；不给 temperature 仍为贪心。
+- 合并 PR #1：`g2_judge.py` 的 V8 检查收紧。
+
 ## v3.0.33 · 2026-11-29
 
 - G2 PASS（fork `6ae0d2b`），K18 第 2 步的默认 verify kernel 保留；T43 Phase 3 与 200K 的投机吞吐按修正后的计时重测。
