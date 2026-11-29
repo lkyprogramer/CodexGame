@@ -17,6 +17,8 @@ W2 = ["pip", "llama-ub1", "n0-builtin", "astral-dump", "n0", "astral-kld", "refs
 T19 = ["guard-start", "ids-c", "cseq", "manifest", "ll-single", "ll-batch", "as1", "as2", "verify-model", "generate", "guard-end"]
 T20 = ["guard-start", "ids", "bseq", "manifest", "ll-single", "ll-batch", "as", "as2-repeat-d", "verify-k1", "verify-k3",
        "verify-k7", "generate", "guard-end"]
+V8_PROMPT_COUNT = 16
+V8_CHECKED_CAP = 512  # tools/w2/t13.sh: spec-generate token cap
 T20B = ["b_prefill", "b_decode", "b_verify1", "b_verify3", "b_verify7"]
 
 
@@ -66,13 +68,19 @@ def v56(w):
 
 
 def v8(w):
-    fs = sorted((w / "t13").glob("spec_*.txt"))
-    if len(fs) != 16:
-        raise ValueError("V8: %d files" % len(fs))
-    for f in fs:
+    fs = {f.name: f for f in (w / "t13").glob("spec_*.txt")}
+    want = {"spec_p%02d.txt" % i for i in range(V8_PROMPT_COUNT)}
+    if fs.keys() != want:
+        raise ValueError("V8: missing=%s unexpected=%s" % (sorted(want - fs.keys()), sorted(fs.keys() - want)))
+    for name, f in sorted(fs.items()):
         m = re.search(r"!= plain argmax at (\d+) / (\d+) positions, largest logit gap ([0-9.]+)\s*$", f.read_text())
-        if not m or m[3] is None or int(m[2]) < 1 or num(float(m[3])) > 1.0:
-            raise ValueError("V8: %s" % f.name)
+        if not m:
+            raise ValueError("V8: %s missing or malformed summary" % name)
+        mismatches, checked = int(m[1]), int(m[2])
+        if not (0 <= mismatches <= checked <= V8_CHECKED_CAP and checked > 0):
+            raise ValueError("V8: %s invalid counts %d / %d (cap %d)" % (name, mismatches, checked, V8_CHECKED_CAP))
+        if num(float(m[3])) > 1.0:
+            raise ValueError("V8: %s logit gap exceeds 1.0" % name)
 
 
 def t19(c):
@@ -143,8 +151,17 @@ def selftest(w, c, t):
         j = json.loads(p.read_text())
         j["kld_mean"] = float("nan")
         p.write_text(json.dumps(j))
+    def v8_counts(mismatches, checked):
+        def go(d):
+            (d / "t13/spec_p00.txt").write_text(
+                "spec != plain argmax at %d / %d positions, largest logit gap 0.500\n" % (mismatches, checked))
+        return go
+    def v8_wrong_id(d):
+        (d / "t13/spec_p15.txt").rename(d / "t13/spec_p99.txt")
     cases = [(0, "missing V4", rm("astral_vs_llama.json")), (0, "NaN KL", nan), (0, "V4 KL", sub("astral_vs_llama.json", '"kld_mean": 0.00', '"kld_mean": 0.90')),
              (0, "step failed", sub("STATUS", "n0 rc=0", "n0 rc=1")), (0, "15 rows", drop_row), (0, "V8 missing", lambda d: sorted((d / "t13").glob("spec_*.txt"))[3].unlink()),
+             (0, "V8 wrong ID", v8_wrong_id), (0, "V8 overchecked", v8_counts(0, 513)),
+             (0, "V8 overcount", v8_counts(513, 512)),
              (0, "V8 gap", lambda d: sub("t13/" + sorted((d / "t13").glob("spec_*.txt"))[0].name, "largest logit gap 0.", "largest logit gap 7.")(d)),
              (1, "V3", sub("verify-model.txt", "PASS", "FAIL")), (1, "repeat", sub("repeat.txt", "0 of 208", "1 of 208")),
              (1, "verdict missing", sub("verdicts.txt", "num-3 set b rc=0", "")), (1, "num3 not passed", sub("num3_c.json", '"passed": true', '"passed": false')),
