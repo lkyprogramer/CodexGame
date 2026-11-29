@@ -29,6 +29,7 @@ rc=0
 done | tee "$O/summary.txt"
 [[ " $PARTS " == *" spec "* ]] && for c in df2 dsp; do
   d="$MODELS/dflash2"; k=7; [ $c = dsp ] && { d="$CK"; k=6; }
+  [ -f "$O/p204800.ids" ] || ids 204800 > "$O/p204800.ids"   # also when the plain part is not run
   mem "$O/spec_$c.mem"
   "$AST" spec-generate "$A1" "$d" $k 256 "@$O/p204800.ids" > "$O/spec_$c.log" 2>&1; r=$?; [ $r = 0 ] || rc=1
   echo "spec $c 204800 rc=$r $(grep -E "^run 1" "$O/spec_$c.log" | grep -o "= [0-9.]* tok/s") | $(grep -o "plain decode [0-9]* tok at [0-9.]* tok/s" "$O/spec_$c.log") | $(grep -o "equals plain greedy for the first [0-9]* / [0-9]*" "$O/spec_$c.log") | peak $(peak "$O/spec_$c.mem") MiB" | tee -a "$O/summary.txt"

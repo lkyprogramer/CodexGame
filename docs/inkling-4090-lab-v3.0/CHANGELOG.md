@@ -1,11 +1,19 @@
 # 版本变更
 
+## v3.0.31 · 2026-11-29
+
+更正：`spec-generate` 的 decode 计时有缺陷（整轮 − 另一次 prefill），v3.0.28–v3.0.30 的长上下文投机吞吐作废。fork `6ae0d2b` 已修。
+- 重测（每块 1 行 → 4 行）：200K DFlash2 141.2 → 192.5 tok/s（原写 128.9 → 215.4），200K DSpark 102.6 → 131.2（原写 99.1 → 128.0），128K KV8 99.8 → 121.8（原写 79.9 → 117.7），32K 173.6 → 189.8。
+- 不受影响：输出 token、逐位一致、kernel 耗时、plain decode、走 serve 的 T14 / T21。
+- K18 第 3 步（转置 butterfly）逐位一致，但一轮只快 2%–4%，不合入。
+- 待做：cap 256 token 与 T43 Phase 3 重测；`b43c180` 之后的 G2。
+
 ## v3.0.30 · 2026-11-28
 
 K18 第 2 步：fork `b43c180` 让 verify pass 在全局 slot 上每个注意力 block 处理 4 行（`ASTRAL_ATTN_ROWS`），每个 key 只加载一次，每行算术与单行 kernel 相同。
 - 逐位一致：T20 verify logits、t45-diff、t45_sha 三项检查都通过。
 - 200K FP8 下单个 slot 的 8 行注意力从 4678 µs 降到 2858 µs。
-- DFlash2：200K 128.9 → 215.4 tok/s，128K（KV8）79.9 → 117.7，32K 168.8 → 184.3。DSpark 200K 99.1 → 128.0。
+- **以下吞吐有误，v3.0.31 已更正**：DFlash2：200K 128.9 → 215.4 tok/s，128K（KV8）79.9 → 117.7，32K 168.8 → 184.3。DSpark 200K 99.1 → 128.0。
 - 发现：f16 在 128K 加任一草稿都会 OOM，128K 投机解码需要 KV8。
 - 新增 `tools/k18/k18_specprof.{sh,py}`、`k18_step2.sh`、`k18_step2b.sh`、`k18_window.py`。
 - 第 3 步（转置 butterfly 归约）的 `k18_step3.{sh,patch}` 已在 4090 上运行。

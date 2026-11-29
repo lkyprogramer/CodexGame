@@ -171,7 +171,7 @@
 | 128K prefill（s）、峰值（MiB） | 31.9、23250 | 33.5、21266 |
 | 160K / 200K decode（tok/s） | 放不下 | 82.7 / 74.4 |
 | 160K / 200K prefill（s）、峰值（MiB） | — | 44.8 / 60.9、21848 / 22496 |
-| 200K 投机解码（spec-generate，256 token） | — | DFlash2 k7 121.6 tok/s（每轮 7.29 token），DSpark k6 110.3（5.93）；plain 74.3；都与 plain 贪心 256/256 相同；峰值 23564 / 24048 MiB |
+| 200K 投机解码（spec-generate，256 token） | — | （v3.0.31 更正：tok/s 受 spec-generate 计时缺陷影响，作废）DFlash2 k7 121.6 tok/s（每轮 7.29 token），DSpark k6 110.3（5.93）；plain 74.3；都与 plain 贪心 256/256 相同；峰值 23564 / 24048 MiB |
 | 短 prompt top-k KL（T46，128 个位置，对 llama.cpp） | prefill 0.00152 / step 0.00260 | 0.00147 / 0.00228 |
 | num-4L E 集（6 份 5K–9K token 文档，KV8 全程开） | v3.0.22 PASS | PASS（KL 均值比 1.03–1.10，门 1.5） |
 | needle 128K–200K × 3 深度（中性措辞） | 128K 以内见 T17 | 9/9 |

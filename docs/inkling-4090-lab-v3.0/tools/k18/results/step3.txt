@@ -1,0 +1,71 @@
+# /home/hhtele/inkling-lab-v3/runs/k18/20261128T234328Z-step3
+== window k7 rows 1 /home/hhtele/inkling-lab-v3/runs/k18/20261128T224409Z-specprof
+phase 0: 62469 kernels, wall 844.2 ms, kernels 757.0 ms (90%), split attention 336.6 ms
+== window k7 rows 4 /home/hhtele/inkling-lab-v3/runs/k18/20261128T225154Z-specprof
+phase 0: 62469 kernels, wall 846.2 ms, kernels 757.6 ms (90%), split attention 337.0 ms
+driver fingerprint unchanged
+patching file crates/kernels/src/inkling.rs
+patching file crates/kernels-src/cu/inkling.cu
+    Finished `release` profile [optimized + debuginfo] target(s) in 53.43s
+driver fingerprint unchanged
+0d099bf0643508a8d7d692428f1b79b44fa5dec2993fb5d475f5de3202adb301  /home/hhtele/inkling-lab-v3/src/astral-k18/target/release/astral
+astral_ink_attn_split1_kv8	REG:55	STACK:0	LOCAL:0
+astral_ink_attn_split1	REG:48	STACK:0	LOCAL:0
+astral_ink_attn_splitt8_kv8	REG:255	STACK:128	LOCAL:0
+astral_ink_attn_splitt4_kv8	REG:168	STACK:40	LOCAL:0
+astral_ink_attn_splitt8	REG:250	STACK:0	LOCAL:0
+astral_ink_attn_splitt4	REG:128	STACK:24	LOCAL:0
+astral_ink_attn_splitm8_kv8	REG:218	STACK:0	LOCAL:0
+astral_ink_attn_splitm4_kv8	REG:168	STACK:0	LOCAL:0
+astral_ink_attn_splitm8	REG:168	STACK:0	LOCAL:0
+astral_ink_attn_splitm4	REG:118	STACK:0	LOCAL:0
+astral_ink_attn_split_kv8	REG:64	STACK:0	LOCAL:0
+astral_ink_attn_split	REG:54	STACK:0	LOCAL:0
+== ident
+verify logits f16 k6 tr rows 4 vs 1 row: 320 files, 0 differ
+verify logits f16 k6 tr rows 8 vs 1 row: 320 files, 0 differ
+verify logits f16 k7 tr rows 4 vs 1 row: 320 files, 0 differ
+verify logits f16 k7 tr rows 8 vs 1 row: 320 files, 0 differ
+verify logits kv8 k6 tr rows 4 vs 1 row: 320 files, 0 differ
+verify logits kv8 k6 tr rows 8 vs 1 row: 320 files, 0 differ
+verify logits kv8 k7 tr rows 4 vs 1 row: 320 files, 0 differ
+verify logits kv8 k7 tr rows 8 vs 1 row: 320 files, 0 differ
+t45-diff f16 tr rows 4 rc=0 row 0 identical in all 48 slots
+t45-diff f16 tr rows 8 rc=0 row 0 identical in all 48 slots
+t45-diff kv8 tr rows 4 rc=0 row 0 identical in all 48 slots
+t45-diff kv8 tr rows 8 rc=0 row 0 identical in all 48 slots
+driver fingerprint unchanged
+== prof dsp fixed k 7 tr rows 4
+run 0: prefill 204800 tok 61645.7 ms; decode 63 tok in 0.997 s = 63.2 tok/s; 9 rounds, 7.00 tokens/round, acceptance 90.5% of 63 verified drafts
+run 1: prefill 204800 tok 62555.5 ms; decode 63 tok in 0.462 s = 136.3 tok/s; 9 rounds, 7.00 tokens/round, acceptance 90.5% of 63 verified drafts
+plain decode 63 tok at 76.3 tok/s; spec output equals plain greedy for the first 64 / 64 tokens
+gridZ 1: 6048 split launches = 126.0 passes, 673.717 ms in all, 5.347 ms per pass
+   astral_ink_attn_split_kv8              1008 launches    638.677 ms     633.6 us each
+   astral_ink_attn_split                  5040 launches     35.040 ms       7.0 us each
+gridZ 2: 144 split launches = 3.0 passes, 385.525 ms in all, 128.508 ms per pass
+   astral_ink_attn_splitt4_kv8             144 launches    385.525 ms    2677.3 us each
+gridZ 8: 720 split launches = 15.0 passes, 17.168 ms in all, 1.145 ms per pass
+   astral_ink_attn_split                   720 launches     17.168 ms      23.8 us each
+all kernels 366850.581 ms; top 12 by time:
+== prof dsp fixed k 7 tr rows 8
+run 0: prefill 204800 tok 61608.8 ms; decode 63 tok in 1.021 s = 61.7 tok/s; 9 rounds, 7.00 tokens/round, acceptance 90.5% of 63 verified drafts
+run 1: prefill 204800 tok 62500.6 ms; decode 63 tok in 0.583 s = 108.0 tok/s; 9 rounds, 7.00 tokens/round, acceptance 90.5% of 63 verified drafts
+plain decode 63 tok at 76.4 tok/s; spec output equals plain greedy for the first 64 / 64 tokens
+gridZ 1: 6192 split launches = 129.0 passes, 1112.305 ms in all, 8.623 ms per pass
+   astral_ink_attn_split_kv8              1008 launches    638.338 ms     633.3 us each
+   astral_ink_attn_splitt8_kv8             144 launches    438.943 ms    3048.2 us each
+   astral_ink_attn_split                  5040 launches     35.024 ms       6.9 us each
+gridZ 8: 720 split launches = 15.0 passes, 17.240 ms in all, 1.149 ms per pass
+   astral_ink_attn_split                   720 launches     17.240 ms      23.9 us each
+all kernels 366845.399 ms; top 12 by time:
+== speed
+204800 df2 m4 | decode 63 tok in 1.057 s = 59.6 tok/s; 10 rounds|decode 63 tok in 0.404 s = 155.9 tok/s; 8 rounds | equals plain greedy for the first 64 / 64
+204800 df2 tr4 | decode 63 tok in 0.725 s = 86.9 tok/s; 10 rounds|decode 63 tok in 0.350 s = 180.1 tok/s; 8 rounds | equals plain greedy for the first 64 / 64
+204800 df2 tr8 | decode 63 tok in 0.773 s = 81.6 tok/s; 10 rounds|decode 63 tok in 0.265 s = 237.9 tok/s; 8 rounds | equals plain greedy for the first 64 / 64
+32768 df2 m4 | decode 63 tok in 0.366 s = 172.0 tok/s; 24 rounds|decode 63 tok in 0.343 s = 183.7 tok/s; 24 rounds | equals plain greedy for the first 64 / 64
+32768 df2 tr4 | decode 63 tok in 0.375 s = 168.0 tok/s; 24 rounds|decode 63 tok in 0.334 s = 188.7 tok/s; 24 rounds | equals plain greedy for the first 64 / 64
+32768 df2 tr8 | decode 63 tok in 0.397 s = 158.6 tok/s; 24 rounds|decode 63 tok in 0.380 s = 165.7 tok/s; 24 rounds | equals plain greedy for the first 64 / 64
+driver fingerprint unchanged
+rc=0
+STEP3_DONE
+S3RUN_DONE

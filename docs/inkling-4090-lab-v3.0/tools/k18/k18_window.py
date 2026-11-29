@@ -11,7 +11,7 @@ rows = db.execute("SELECT k.start, k.end, s.value FROM CUPTI_ACTIVITY_KIND_KERNE
 pre = [i for i, r in enumerate(rows) if r[2].startswith("astral_ink_attn_prefill")]
 bursts = []
 for i in pre:
-    if bursts and rows[i][0] - rows[bursts[-1][1]][1] < 1e9:
+    if bursts and rows[i][0] - rows[bursts[-1][1]][1] < 3e8:   # within a prefill: tens of ms
         bursts[-1][1] = i
     else:
         bursts.append([i, i])
@@ -28,7 +28,9 @@ for b, (s, e) in enumerate(bursts):
             break
     if not ph:
         continue
+    pre = (ph[0][0] - rows[e][1]) / 1e6
+    gaps = sorted(((ph[j][0] - ph[j - 1][1]) / 1e6 for j in range(1, len(ph))), reverse=True)[:3]
     wall = (ph[-1][1] - ph[0][0]) / 1e6
     busy = sum(r[1] - r[0] for r in ph) / 1e6
     att = sum(r[1] - r[0] for r in ph if r[2].startswith("astral_ink_attn_split")) / 1e6
-    print("phase %d: %d kernels, wall %.1f ms, kernels %.1f ms (%.0f%%), split attention %.1f ms" % (b, len(ph), wall, busy, 100 * busy / max(wall, 1e-9), att))
+    print("phase %d: %d kernels, wall %.1f ms, kernels %.1f ms (%.0f%%), split attention %.1f ms; %.1f ms from the prefill's last attention kernel, largest gaps %s ms" % (b, len(ph), wall, busy, 100 * busy / max(wall, 1e-9), att, pre, " / ".join("%.1f" % g for g in gaps)))
