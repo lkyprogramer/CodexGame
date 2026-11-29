@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.32 · 2026-11-29
+
+核实 5 份新增外部方案（GN Kernels、CIRU 增量、DCA depth 复用、循环压缩词表、T35 LPW），全文通读并对照源码与实测记录，报告在 [research/20261129/review.md](research/20261129/review.md)，来源 S50–S54。
+- 新增 K19（专家权重 L1 no-allocate）、T50（采样：T = 0 不变，T > 0 用 Gumbel 噪声的等值匹配接受）、T51（`t45-diff` 与 G2 判定脚本改为 fail-closed）、T52（LPW 写回，挂在 T35 的少遍档位，首轮 GPU 预算 ≤ 10 h）、R16（压缩词表，DEFERRED）。
+- DCA 的首遍 depth 复用在 T42 数据下上界为 decode 1.8%、verify 1.5%、2K prefill 1.9%，不过 3% 门，记 NO_BENEFIT（K3）；DM-02 并入 K13。
+- 更正：核实文档引用的 200K 投机速度 133.7 / 108.3 tok/s 与“约 9% 波动”来自已作废的计时（v3.0.31）。
+- 不做：GN 的 SASS 级调优与新平台、KV4 / 大上下文项、LCV 的任何训练。本步只改文档，未在 4090 上运行任何东西。
+
 ## v3.0.31 · 2026-11-29
 
 更正：`spec-generate` 的 decode 计时有缺陷（整轮 − 另一次 prefill），v3.0.28–v3.0.30 的长上下文投机吞吐作废。fork `6ae0d2b` 已修。

@@ -48,5 +48,10 @@
 | S47 | 仓库 `docs/Inkling_4090_Quantization_Context_Assessment_20261128.md`、`..._Implementation_Plan_20261128.md`（提交 `f8fbadd`）；SRFT（arXiv 2611.29092，`aminems/inkling-1m-mlx` `51e1653`）；LoopKV（arXiv 2611.04137）；ResidualQuant（arXiv 2610.10381，`heejunkim00/ResidualQuant` `f4c3ccc`）；KIVI（2402.02750）；KVQuant（2401.18079）；官方模型卡 `thinkingmachines/Inkling-2-Mini` | 同左 | T44、K18；核实见 [核实报告](../research/20261128b/review.md)、[kv_papers.md](../research/20261128b/kv_papers.md) |
 | S48 | 仓库 `docs/Inkling_4090_Gemini_KV_Supplement_20261128.md`（提交 `f8fbadd`） | 同左 | K18（补充 A）；其余补充有条件保留 |
 | S49 | 仓库 `docs/Inkling_4090_Unsloth_Protocol_Evaluation_Supplement_20261128.md`（提交 `f8fbadd`）；官方 `tokenizer_config.json`（`1fb4134`，sha256 `bf09342d…`） | 同左 | T48、T49、T41 追补；核实见 [judge_api_check.md](../research/20261128b/judge_api_check.md) |
+| S50 | 仓库 `docs/Inkling_4090_GN_Kernels_Data_Movement_Exploration_Plan_20261128.md`（提交 `8e5db0b`）；`gau-nernst/gn-kernels` `be171b4` | 同左 | K19、K13 的 DM-02、T51；核实见 [核实报告](../research/20261129/review.md) |
+| S51 | 仓库 `docs/Inkling_4090_CIRU_Incremental_Exploration_Plan_20261129.md`（提交 `8e5db0b`）；CIRU Unbound `632ca1b`（HF） | 同左 | T50；核实见 [核实报告](../research/20261129/review.md) |
+| S52 | 仓库 `docs/Inkling_4090_DCA_Depth_Reuse_Exploration_Plan_20261129.md`（提交 `8e5db0b`） | 同左 | K3 附注（NO_BENEFIT）；核实见 [核实报告](../research/20261129/review.md) |
+| S53 | 仓库 `docs/Inkling_4090_Loop_Compressed_Vocabulary_Assessment_20261129.md`（提交 `8e5db0b`）；BytePiece `d09ed7c` | 同左 | R16（DEFERRED）；核实见 [核实报告](../research/20261129/review.md) |
+| S54 | 仓库 `docs/Inkling_T35_LPW_Exploration_v1.md`（提交 `8e5db0b`）；arXiv 2611.33468v1；Unsloth `dd63efc`（AGPL-3.0，仅作工具） | 同左 | T52；核实见 [核实报告](../research/20261129/review.md) |
 
 v2.x 中的其他来源（Atomic、Ghost、Magnitude、CUDA Rust 等）只作方法参考（[03](03_engine_landscape.md)），不再锁定，仍保存在 `docs/atomic-inkling-4090-plan-v2.0/docs/02_evidence_register.md`。

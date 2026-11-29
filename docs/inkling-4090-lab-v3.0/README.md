@@ -1,6 +1,6 @@
 # Inkling-2-Mini × RTX 4090 自有引擎实验室 v3.0
 
-**版本：3.0.27 · 2026-11-28（Asia/Shanghai）。本包是设计与执行输入；P0 与 T07–T14 已在 4090 上执行，结果见 [07](docs/07_tasks.md) 的执行记录。v3.0.7 按用户的研究评审核实后修订了验证口径、任务与研究设计；v3.0.14 并入方案 10（新增 T22–T25、R11–R13）；v3.0.17 并入方案 11（新增 T26–T31，评估 GSQ-RCO 资产后不替换 A1）；v3.0.19 核实并编排方案 12（新增 T32–T36、R14）；v3.0.20 完成 T27、T26、T25 长上下文、T28、T32；v3.0.21 并入方案 13、MTB 方案与 TensorFold 等外部调研（新增 T37–T47、K12–K17、R15，T33 暂缓）；v3.0.22 起按新顺序执行（T41、T42、T43、T45、T46 PASS；DFlash2 + DSpark 按长度切换，T21 混合负载 257.6 tok/s；decode ≡ verify，投机输出与无草稿逐 token 相同），见 [CHANGELOG](CHANGELOG.md)。**
+**版本：3.0.32 · 2026-11-29（Asia/Shanghai）。本包是设计与执行输入；P0 与 T07–T14 已在 4090 上执行，结果见 [07](docs/07_tasks.md) 的执行记录。v3.0.7 按用户的研究评审核实后修订了验证口径、任务与研究设计；v3.0.14 并入方案 10（新增 T22–T25、R11–R13）；v3.0.17 并入方案 11（新增 T26–T31，评估 GSQ-RCO 资产后不替换 A1）；v3.0.19 核实并编排方案 12（新增 T32–T36、R14）；v3.0.20 完成 T27、T26、T25 长上下文、T28、T32；v3.0.21 并入方案 13、MTB 方案与 TensorFold 等外部调研（新增 T37–T47、K12–K17、R15，T33 暂缓）；v3.0.22 起按新顺序执行（T41、T42、T43、T45、T46 PASS；DFlash2 + DSpark 按长度切换，T21 混合负载 257.6 tok/s；decode ≡ verify，投机输出与无草稿逐 token 相同）；v3.0.28–v3.0.31 完成 T44、T48 外部方案核实与 K18 第 1–3 步、更正 `spec-generate` 计时；v3.0.32 核实 5 份外部方案（新增 K19、T50–T52、R16），见 [CHANGELOG](CHANGELOG.md)。**
 
 ## 目标
 
@@ -30,7 +30,7 @@
 1. [AGENTS](AGENTS.md)：执行合同与红线。
 2. [00 总计划](docs/00_plan.md)：第一性原理、阶段、门槛、停止规则。
 3. [07 任务](docs/07_tasks.md)：唯一的任务清单与依赖；[08 手册](docs/08_runbooks.md)：命令。
-4. 按需：[01 模型](docs/01_model.md) · [02 现场与安全](docs/02_site_and_safety.md) · [03 引擎调研](docs/03_engine_landscape.md) · [04 Astral 移植](docs/04_astral_fork.md) · [05 验证方法](docs/05_validation.md) · [06 循环研究](docs/06_loop_research.md) · [09 来源](docs/09_sources.md)。v3.0.21 的四份外部调研报告在 `research/20261128/`（子代理撰写，关键源码位置已抽查；收益数字多为推断）。v3.0.28 对 4 份新增外部方案的核实在 [research/20261128b/review.md](research/20261128b/review.md)，附两份子代理报告。
+4. 按需：[01 模型](docs/01_model.md) · [02 现场与安全](docs/02_site_and_safety.md) · [03 引擎调研](docs/03_engine_landscape.md) · [04 Astral 移植](docs/04_astral_fork.md) · [05 验证方法](docs/05_validation.md) · [06 循环研究](docs/06_loop_research.md) · [09 来源](docs/09_sources.md)。v3.0.21 的四份外部调研报告在 `research/20261128/`（子代理撰写，关键源码位置已抽查；收益数字多为推断）。v3.0.28 对 4 份新增外部方案的核实在 [research/20261128b/review.md](research/20261128b/review.md)，附两份子代理报告。v3.0.32 对 5 份新增外部方案的核实在 [research/20261129/review.md](research/20261129/review.md)。
 
 ## 包内工具
 
