@@ -1,0 +1,102 @@
+diff -ru orig/kernels/src/inkling.rs crates/kernels/src/inkling.rs
+--- a/crates/kernels/src/inkling.rs	2026-11-29 19:29:40.440000000 +0000
++++ b/crates/kernels/src/inkling.rs	2026-11-29 19:29:40.688000000 +0000
+@@ -529,7 +529,7 @@
+         }
+         need("router ids", ids.dlen(), (k * ntok) as usize)?;
+         need("router weights", weights.dlen(), (k * ntok) as usize)?;
+-        let (mut pl, mut pb, mut pi, mut pw, mut ne, mut kk, mut ws) = (logits.dptr(), bias.map_or(0, |b| b.dptr()), ids.dptr(), weights.dptr(), n_expert, k, w_scale);
++        let (mut pl, mut pb, mut pi, mut pw, mut ne, mut kk, mut ws) = (logits.dptr(), bias.map_or(0, |b| b.dptr()), ids.dptr(), weights.dptr(), n_expert, k | t47(), w_scale);
+         let mut p = [param(&mut pl), param(&mut pb), param(&mut pi), param(&mut pw), param(&mut ne), param(&mut kk), param(&mut ws)];
+         Self::go(&self.router, s, LaunchConfig { grid: (ntok, 1, 1), block: (n_expert.next_multiple_of(32), 1, 1), shared_mem_bytes: 0 }, &mut p)
+     }
+@@ -564,7 +564,7 @@
+         need("router weights", weights.dlen(), (k * ntok) as usize)?;
+         need("router counter", counter.dlen(), ntok as usize)?;
+         let (mut pw, mut px, mut kk0, mut pl, mut pb, mut pi, mut pws) = (router.qs.device_ptr(), x.dptr(), router.k, logits.dptr(), bias.map_or(0, |b| b.dptr()), ids.dptr(), weights.dptr());
+-        let (mut n, mut kk, mut ws, mut pc) = (ne, k, w_scale, counter.dptr());
++        let (mut n, mut kk, mut ws, mut pc) = (ne, k | t47(), w_scale, counter.dptr());
+         let mut p = [param(&mut pw), param(&mut px), param(&mut kk0), param(&mut pl), param(&mut pb), param(&mut pi), param(&mut pws), param(&mut n), param(&mut kk), param(&mut ws), param(&mut pc)];
+         Self::go(&self.router_fused, s, LaunchConfig { grid: (ne, ntok, 1), block: (256, 1, 1), shared_mem_bytes: 0 }, &mut p)
+     }
+@@ -1426,3 +1426,10 @@
+         Self::go(&self.moe_group_q, s, LaunchConfig { grid: (1, 1, 1), block: (1024, 1, 1), shared_mem_bytes: 0 }, &mut prm)
+     }
+ }
++
++/// T47 (scratch): ASTRAL_T47=r,tau_milli keeps ranks < r and weights >= tau * the largest one.
++fn t47() -> u32 {
++    let Ok(v) = std::env::var("ASTRAL_T47") else { return 8 << 8 };
++    let f: Vec<u32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
++    (f[0] << 8) | (f[1] << 16)
++}
+diff -ru orig/kernels-src/cu/inkling.cu crates/kernels-src/cu/inkling.cu
+--- a/crates/kernels-src/cu/inkling.cu	2026-11-29 19:29:40.460000000 +0000
++++ b/crates/kernels-src/cu/inkling.cu	2026-11-29 19:29:40.496000000 +0000
+@@ -454,6 +454,7 @@
+ extern "C" __global__ void __launch_bounds__(256) astral_ink_router_topk(const float* __restrict__ logits, const float* __restrict__ bias,
+                                                                          int* __restrict__ ids, float* __restrict__ weights,
+                                                                          unsigned n_expert, unsigned k, float w_scale) { PDL_WAIT();
++    const unsigned t47_r = (k >> 8) & 255u; const float t47_tau = (float)(k >> 16) * 1e-3f; k &= 255u;
+     // One block per token (blockIdx.x), one thread per expert. An expert's rank is the number of
+     // experts ahead of it (higher score, or equal score and lower index: a stable descending
+     // sort); ranks < k are picked.
+@@ -479,9 +480,12 @@
+     }
+     __syncthreads();
+     if (t < k) {
+-        float sum = 0.0f;
+-        for (unsigned j = 0; j < k; ++j) sum += wsel[j];   // in rank order
+-        weights[t] = wsel[t] / (sum + 1e-20f) * w_scale;
++        float top = 0.0f, sum = 0.0f;
++        for (unsigned j = 0; j < k; ++j) top = fmaxf(top, wsel[j]);
++        for (unsigned j = 0; j < k; ++j) if (j < t47_r || wsel[j] >= t47_tau * top) sum += wsel[j];
++        const bool keep = t < t47_r || wsel[t] >= t47_tau * top;
++        weights[t] = keep ? wsel[t] / (sum + 1e-20f) * w_scale : 0.0f;
++        if (!keep) ids[t] = -1;
+     }
+ }
+ 
+@@ -494,6 +498,7 @@
+                                                                           int* __restrict__ ids, float* __restrict__ weights,
+                                                                           unsigned n_expert, unsigned k, float w_scale,
+                                                                           unsigned* __restrict__ counter) { PDL_WAIT();
++    const unsigned t47_r = (k >> 8) & 255u; const float t47_tau = (float)(k >> 16) * 1e-3f; k &= 255u;
+     const unsigned e = blockIdx.x, tok = blockIdx.y, t = threadIdx.x;
+     const float4* wv = reinterpret_cast<const float4*>(w + (u64)e * K);
+     const float4* xv = reinterpret_cast<const float4*>(x + (u64)tok * K);
+@@ -533,9 +538,12 @@
+     }
+     __syncthreads();
+     if (t < k) {
+-        float sum = 0.0f;
+-        for (unsigned j = 0; j < k; ++j) sum += wsel[j];
+-        weights[t] = wsel[t] / (sum + 1e-20f) * w_scale;
++        float top = 0.0f, sum = 0.0f;
++        for (unsigned j = 0; j < k; ++j) top = fmaxf(top, wsel[j]);
++        for (unsigned j = 0; j < k; ++j) if (j < t47_r || wsel[j] >= t47_tau * top) sum += wsel[j];
++        const bool keep = t < t47_r || wsel[t] >= t47_tau * top;
++        weights[t] = keep ? wsel[t] / (sum + 1e-20f) * w_scale : 0.0f;
++        if (!keep) ids[t] = -1;
+     }
+     if (t == 0) counter[tok] = 0u;
+ }
+@@ -2073,7 +2081,7 @@
+     const unsigned tid = threadIdx.x;
+     for (unsigned e = tid; e < 256u; e += blockDim.x) { cnt[e] = 0u; cur[e] = 0u; }
+     __syncthreads();
+-    for (unsigned p = tid; p < P; p += blockDim.x) atomicAdd(&cnt[min((unsigned)max(ids[p], 0), n_expert - 1u)], 1u);
++    for (unsigned p = tid; p < P; p += blockDim.x) if (ids[p] >= 0) atomicAdd(&cnt[min((unsigned)ids[p], n_expert - 1u)], 1u);
+     __syncthreads();
+     if (tid == 0) {
+         unsigned ib = 0;
+@@ -2101,7 +2109,8 @@
+     }
+     // Rows: pick p goes to slot cur[e]++ of its expert.
+     for (unsigned p = tid; p < P; p += blockDim.x) {
+-        const unsigned e = min((unsigned)max(ids[p], 0), n_expert - 1u);
++        if (ids[p] < 0) continue;
++        const unsigned e = min((unsigned)ids[p], n_expert - 1u);
+         const unsigned slot = atomicAdd(&cur[e], 1u);
+         const unsigned i = ibase[e] + slot / QITEM_NB, b = slot % QITEM_NB;
+         if (i >= max_items) continue;
