@@ -1,0 +1,69 @@
+diff --git a/crates/cli/src/main.rs b/crates/cli/src/main.rs
+index d910b7e..b5f7fdb 100644
+--- a/crates/cli/src/main.rs
++++ b/crates/cli/src/main.rs
+@@ -595,23 +595,31 @@ fn cmd_t45_diff(path: &str, p: &str, k: &str, ids: &[String]) -> Result<bool> {
+         (m, a[..n].iter().zip(&b[..n]).all(|(x, y)| x.to_bits() == y.to_bits()))
+     };
+     let mut first = None;
++    let mut tap_bad = false;
+     for (i, ((sa, va), (sb, vb))) in ca.iter().zip(&cb).enumerate() {
+         let d = va.len();
++        // Row 0 of the (k + 1)-row capture; a slot or length mismatch counts as a difference.
+         let (m, same) = cmp(va, &vb[..d.min(vb.len())]);
++        let same = same && sa == sb && d > 0 && vb.len() == d * (k + 1);
+         if !same && first.is_none() {
+             first = Some((i, *sa));
+         }
+         println!("{}", serde_json::json!({"visit": i, "slot": sa, "slot_b": sb, "max_abs": m, "identical": same}));
+     }
++    if da.len() != db.len() {
++        return Err(bad(format!("t45-diff: {} vs {} taps", da.len(), db.len())));
++    }
+     for ((na, va), (nb, vb)) in da.iter().zip(&db) {
+         let (m, same) = cmp(va, vb);
++        let same = same && na == nb && !va.is_empty() && vb.len() >= va.len();
++        tap_bad |= !same;
+         println!("{}", serde_json::json!({"tap": na, "tap_b": nb, "max_abs": m, "identical": same}));
+     }
+     match first {
+         Some((i, slot)) => println!("first difference: visit {i} (slot {slot}) of {}", ca.len()),
+         None => println!("row 0 identical in all {} slots", ca.len()),
+     }
+-    Ok(true)
++    Ok(!ca.is_empty() && first.is_none() && !tap_bad)
+ }
+ 
+ /// `ls-diag <model> <first> <ids...|@file>`: loop self-speculation diagnosis (`ASTRAL_LS_DIAG=1`;
+diff --git a/crates/kernels-src/cu/gemv.cu b/crates/kernels-src/cu/gemv.cu
+index c27c80b..dd4d8fd 100644
+--- a/crates/kernels-src/cu/gemv.cu
++++ b/crates/kernels-src/cu/gemv.cu
+@@ -530,6 +530,8 @@ struct QItem {
+     unsigned e, n, xi[NB], yi[NB];
+ };
+ 
++__device__ __forceinline__ uint4 ld_stream16(const void* p);   // below: L1::no_allocate
++
+ template <int WT>
+ __device__ __forceinline__ void gemm_items(const u8* __restrict__ qs, const u8* __restrict__ aux, const signed char* __restrict__ xq,
+                                            const float* __restrict__ xd, float* __restrict__ y, unsigned N, unsigned K, u64 mat_qs,
+@@ -588,7 +590,7 @@ __device__ __forceinline__ void gemm_items(const u8* __restrict__ qs, const u8*
+ #pragma unroll
+             for (unsigned i = 0; i < U; ++i) {
+                 const unsigned u = base + sub + G * i;
+-                if (u < units) wv[i] = __ldg(w + u);
++                if (u < units) wv[i] = ld_stream16(w + u);
+             }
+ #pragma unroll
+             for (unsigned i = 0; i < U; ++i) {
+@@ -1058,7 +1060,8 @@ __device__ __forceinline__ void gemm_mma3(const u8* __restrict__ qs, const u8* _
+             }
+             if (tid < G2_ROWS) cp_async4(S.da + tid * 4u, abase + (u64)(row0 + tid) * (K >> 4) + (k0 >> 4));
+         }
+-        for (unsigned c = tid; c < MMA_TOK * 8u; c += blockDim.x) {
++        // Only the tiles that are multiplied (count rounded up to 8 rows).
++        for (unsigned c = tid; c < ntiles * 64u; c += blockDim.x) {
+             const unsigned j = c >> 3, part = c & 7u;
+             cp_async16(S.b + j * G3_BROWH + part * 8u, xh + (u64)xrow[j] * K + k0 + part * 8u);
+         }

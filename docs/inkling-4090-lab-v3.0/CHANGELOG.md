@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.33 · 2026-11-29
+
+- G2 PASS（fork `6ae0d2b`），K18 第 2 步的默认 verify kernel 保留；T43 Phase 3 与 200K 的投机吞吐按修正后的计时重测。
+- K18 第 4 步：每行计算约占多行注意力的 70%，加载 27%，不做 cp.async，K18 收尾。K15 上限 1.6%，NO_BENEFIT。
+- K19 + DM-02 合入（fork `3e37ec2`，逐位一致）：prefill 2048 / 512 / 100 token −12% / −24% / −28%，TTFT p50 90.7 → 68.6 ms；DSpark +1.7%，plain +0.6%。
+- T51 PASS：`t45-diff` 有差异时退出 1；新增 `tools/t16/g2_judge.py`（fail-closed，15 个负控制），`t16_g2.sh` 以它收尾。
+- 新增 `tools/k19/`、`tools/k13/k13_step0.sh`。
+
 ## v3.0.32 · 2026-11-29
 
 核实 5 份新增外部方案（GN Kernels、CIRU 增量、DCA depth 复用、循环压缩词表、T35 LPW），全文通读并对照源码与实测记录，报告在 [research/20261129/review.md](research/20261129/review.md)，来源 S50–S54。
