@@ -1,0 +1,49 @@
+diff -ru orig/model/src/inkling.rs crates/model/src/inkling.rs
+--- a/crates/model/src/inkling.rs	2026-11-29 20:57:53.520000000 +0000
++++ b/crates/model/src/inkling.rs	2026-11-29 20:57:53.816000000 +0000
+@@ -440,6 +440,8 @@
+     qa_attn: QAct,
+     qa_ff: QAct,
+     qa_last: QAct,
++    /// T39 scratch: F32 SiTU output of the teacher arm.
++    t39: DeviceBuffer<f32>,
+     /// Prefill work items: dense rows, MoE gate_up and MoE down.
+     items_dense: DeviceBuffer<u32>,
+     items_gu: DeviceBuffer<u32>,
+@@ -681,6 +683,7 @@
+             qa_attn: QAct::with_f16(ctx, (c.heads * c.head_dim) as u32, t as u32)?,
+             qa_ff: QAct::with_f16(ctx, c.n_ff_exp as u32, (t * ke) as u32)?,
+             qa_last: QAct::new(ctx, d as u32, 1)?,
++            t39: DeviceBuffer::<f32>::zeroed(ctx, c.n_ff_exp * ke)?,
+             items_dense: DeviceBuffer::<u32>::zeroed(ctx, max_items * QItem::WORDS)?,
+             items_gu: DeviceBuffer::<u32>::zeroed(ctx, max_items * QItem::WORDS)?,
+             items_dn: DeviceBuffer::<u32>::zeroed(ctx, max_items * QItem::WORDS)?,
+@@ -2066,8 +2069,15 @@
+             let mi = astral_kernels::inkling::moe_items_bound(p32, cfg.n_expert as u32);
+             ex.ops.moe_group_q(st, &s.ids, p32, k, cfg.n_expert as u32, &mut s.items_gu, &mut s.items_dn, mi)?;
+             ex.gemv.launch_items(st, &l.gate_up, &s.qa[0], nt, &mut s.gu, p32, &s.items_gu, mi)?;
+-            ex.ops.situ_q8(st, &s.gu, &mut s.qa_ff, p32, cfg.situ_beta, cfg.situ_lb)?;
+-            ex.gemv.launch_items(st, &l.down, &s.qa_ff, p32, &mut s.y, p32, &s.items_dn, mi)?;
++            if ntok == 1 && t39(ip) {
++                // T39 teacher: F32 SiTU and F32-activation GEMV on the same packed weights.
++                let ids = s.ids.view(0, k as usize)?;
++                ex.ops.situ(st, &s.gu, &mut s.t39, cfg.n_ff_exp as u32, p32, cfg.situ_beta, cfg.situ_lb)?;
++                ex.gemv.launch_ids(st, &l.down, &s.t39, cfg.n_ff_exp as u32, &mut s.y, &ids)?;
++            } else {
++                ex.ops.situ_q8(st, &s.gu, &mut s.qa_ff, p32, cfg.situ_beta, cfg.situ_lb)?;
++                ex.gemv.launch_items(st, &l.down, &s.qa_ff, p32, &mut s.y, p32, &s.items_dn, mi)?;
++            }
+         } else if use_mma() && !host_group() {
+             // Group the (token, expert) pairs by expert on the GPU: no host sync.
+             // Few tokens (verify passes): launch only as many items as can be used.
+@@ -2139,3 +2149,10 @@
+         Ok(())
+     }
+ }
++
++/// T39 (scratch): ASTRAL_T39=lo,hi runs expert-down of physical layers lo..=hi in F32 arithmetic.
++fn t39(ip: usize) -> bool {
++    let Ok(v) = std::env::var("ASTRAL_T39") else { return false };
++    let f: Vec<usize> = v.split(',').filter_map(|x| x.parse().ok()).collect();
++    f.len() == 2 && (f[0]..=f[1]).contains(&ip)
++}

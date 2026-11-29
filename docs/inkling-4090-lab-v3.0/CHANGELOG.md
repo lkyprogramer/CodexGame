@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.37 · 2026-11-29
+
+- T39 NO_BENEFIT：native 与 F32 算术 teacher 的差（layer 6 KL mean 0.00133）低于 N0（0.00201），teacher 也不更接近 llama.cpp。新增 `tools/t39/`。
+
 ## v3.0.36 · 2026-11-29
 
 - T49 PASS：按被预测 token 的角色 / 通道分组 KL（`tools/t49/`、`tests/test_t49.py`）。
