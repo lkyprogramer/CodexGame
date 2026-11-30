@@ -3,7 +3,7 @@
 范围：仓库 `docs/Inkling_4090_Final_Research_Plan_20261130.md`（GPT，1585 行）与 `docs/rtx4090_extreme_inference_architecture_plan.md`（Gemini，292 行），提交 `e32bcb1`。两份都全文读过。
 口径：沿用本包的规则——外部数字只属于其作者的模型、硬件和设置，不外推；每个候选给出“最便宜的证伪”。标记：【事实】读到的原文、源码或本包记录；【推断】我的推导；【待验证】需要实验。
 分类：ADOPT（写进计划）/ CANDIDATE（条件满足就做，先做便宜的证伪）/ HOLD（保留，写明重开条件）/ REJECT（有证据）/ BLOCKED（需要用户明确授权的动作）。
-**这次没有改任何默认代码，也没有跑 GPU 实验；结论都是静态阅读、已有记录和 CPU 计算。**
+**这次没有改任何默认代码，也没有为本次评审跑 GPU 实验；结论都是静态阅读、已有记录和 CPU 计算（同期 M1 训练在 GPU 上，与本评审无关）。**
 
 ## 0. 结论
 
@@ -27,7 +27,7 @@
 | 2611.32954 LoomKV | 引言、§II、§VIII 的 pool 结果、§IX 限制；**其余章节未读** |
 | 2610.33719 ZipFusion、2610.38210 GAAC、2605.01708 SplitZip、2602.08686 CompilerKV、2611.34147、2611.28702 HiPerfCC、2611.07535 CUDA Locality、2611.30581 Loop-PP | **只读命中检索的段落**，未读完 |
 | 2310.07240 CacheGen、2504.19874 TurboQuant（KIVI 未下载）、2611.32572 BRAID-MoE（只有 PDF） | **未读**（前两项属用户已排除的 KV4 方向；BRAID 改模型） |
-| megakernel-zoo | 本机有 clone（`95e315c`）：Mini 的 track-A/B/C 引擎差异、track-A 运行日志、playbook 前段；**playbook 其余部分、track-C 引擎源码未读** |
+| megakernel-zoo | 本机有 clone（`95e315c`）：Mini 的 track-A/B/C 引擎差异、track-A 运行日志、playbook 前 23 / 48 KB（§1–§2，含 2.2–2.9）；**§3 起的 track-B / W12、track-C 引擎源码未读** |
 | last-kernel、nvdriver、ghost-infer、cuda-rust、tilert | README 级 |
 | CompilerKV 仓库（1.2 GB） | 未读 |
 | 2610.02383、2610.31633、JetSpec 的上游引用等 | 未读 |
@@ -61,9 +61,10 @@
 ## 3. 融合与 kernel 边界（主代理阅读）
 
 - 2611.00495 在 H100 上报告：每个 kernel 边界约 1 µs 的全 SM 空闲，80 个边界合计 50–100 µs；不带 PDL 的分离 kernel 每步比有序常驻方案慢 98.1 µs；带 PDL 时反而快 60.9 µs；排序信号本身花 19–73.5 µs；填满空闲 SM 对受带宽限制的任务没有帮助（132 个 SM 里 32 个就给到 95.4% 的带宽）。【事实】
-- 与我们的数据一致：T42 的 (8.08 − 7.17) ms / 799 kernel ≈ 1.14 µs 每 kernel。【事实】这给出融合的粗略天花板，但只看总间隙，不知道它们分布在哪些边界上。
-- sm_89 没有 PDL，论文没有给出“常驻在 sm_89 上更慢”的结论；H100 的负结果也不否定 sm_89 的局部融合。所以：全模型 megakernel 没有进队列的证据（与 GPT §6.10 一致）；局部融合保持 CANDIDATE，先用 T53 的边界间隙直方图看每组上限，≥ 3% 才立项。
+- ~~与我们的数据一致：T42 的 (8.08 − 7.17) ms / 799 kernel ≈ 1.14 µs 每 kernel。~~ **v3.0.43 更正**：这是步间总间隙 ÷ kernel 数，归因错了。已用 T42 原 trace（11-28，799 kernel / 步）复核：8.08 − 7.17 = 0.91 ms 里回放内间隙只有 38.6 µs（0.5%），跨回放 866.9 µs（图与图之间的主机侧等待，含 profiler 放大）；11-29 的新 trace（991 kernel / 步）是 47 µs 与 1.10 ms。所以这个数不属于 kernel 边界。单个 kernel 的启动 / 排空成本没有测过（最短 kernel 中位约 0.9 µs，包含它自己的工作）。
+- sm_89 没有 PDL，论文没有给出“常驻在 sm_89 上更慢”的结论；H100 的负结果也不否定 sm_89 的局部融合。所以：全模型 megakernel 没有进队列的证据（与 GPT §6.10 一致）；局部融合保持 CANDIDATE；上限用 T53 ⑤ 的空 kernel 固定成本 × 去掉的 kernel 数（待测）加回放内间隙，达到 3% 才立项，不用间隙直方图单独做门（v3.0.43）。
 - megakernel-zoo 的 Mini 引擎（B200，sm_100a）【事实】：track B 相对 track A 只有 2.74 → 2.68 ms（2%），内容是“int8 head 草图加区间证书”，不是 Gemini 说的“RMSNorm × Router 预融合”；它的 playbook 里“scale-after-matvec”（norm 的 1/rms 移到 matvec 之后）是 Qwen 引擎的做法。其 track C 把草稿放进 megakernel：单序列 1.25 ms，vLLM + DSpark 1.55 ms。这些数字不外推，机制可借；track-C 源码未读，放 HOLD。
+- playbook §2 的可借线索（H100 / B200 上的测量，没有在 sm_89 验证，只当线索；本人只读了 23 / 48 KB，§3 起未读）：① 降低 CTA 共享内存用量能减少 L1 溢出。【事实，读到的例子】它的引擎分别是 −2.2%（s2）、−6.3% 与 −11.4%（s4f）、−6.3%（s7a），幅度随引擎差别很大；“128 KB L1 不剩”是 H100 / B200 的数字，4090 是 L1 + smem 合计 128 KB/SM，阈值不可直接搬；“栈占用”在我读到的段落里没有出现。先看我们的 attention / gemm 编译产物的 smem 用量（CPU，只读）。② softmax 的 IEEE 除法改倒数加 FMA 精确修正（−2.9%，它的模型）。③ 单 SM 填满带宽的在途加载数：H100 是 16 warp × 2，**B200 需要 32 warp**，不可直接搬。【待验证】
 - zoo 里对 NVFP4 decode 循环的几条逐位不变微优化：块 scale 走 FMA 流水线（不是 ALU）、两个相邻 scale 一次 `cvt.rn.f16x2.e4m3x2`、打包 `fma.rn.ftz.f32x2`。我们的 kernel 已用 `x<<7` 打包成 half2；`e4m3x2` 转换可以替换这一段（sm_89 支持），归入 K21；`fma.f32x2` 需要 sm_100，不适用【推断，未用工具链验证】。
 
 ## 4. KV 与上下文（主代理阅读，多为部分阅读）
@@ -79,7 +80,7 @@
 
 1. **OOD 编码混淆仍在，我此前“OOD ≈ 0 是真的长度泛化失败”的推断撤回**【事实，查 `m1_data.py:57–61`】：unary 编码下，训练中第 5、6 槽与读出位恒为 PAD，所以 k = 5 / 6 用的是“没见过的位置 × token 组合”，和旧的 token 编码（HOP5 / HOP6 从未训练）一样混淆。k = 5 / 6 的全部旧结论作废；k ≤ 4 的分布内结论有效（unary 记录 4 份：种子 10 / 13 / 14 / 17，另 4 份 11 / 12 / 15 / 16 在跑；外加 token 编码版）。
 2. 修法（下一步做）：新数据版本，hop 用**可变长**编码并以固定的答案标记结尾（读出位移到标记上），同时加一组“未见配对”式的 OOD；再为 ood 评估加“预测相对起点的偏移 (pred − start) mod N”直方图，用来区分“截断到 4 跳 / 读错位置 / 学不会”。没有权重落盘，所以要重跑 1 颗种子。
-3. **门初始化**：M1 的 loop message gate 初始约 0.036（由 0.02 初始化推算，**未实测**），起步时第 2、3 遍近似不工作。种子方差大、n = 32 有的种子学不会，可能就来自门何时打开。先加 forward hook 记录每次评测的门幅，再决定要不要固定初始化；外部的同类玩具实验有“全关起步几乎不动”的记录，但那是别人的设置。
+3. **门初始化**：M1 的 loop message gate 初始约 0.036（由 0.02 初始化推算，**未实测**），起步时第 2、3 遍近似不工作。种子方差大、n = 32 有的种子学不会，可能就来自门何时打开。先加 forward hook 记录每次评测的门幅，再决定要不要固定初始化；外部的同类玩具实验有“全关起步几乎不动”的记录，但那是别人的设置。v3.0.41 的探针实测初始 0.034，见 07 的 M1 v2 记录（含 v3.0.43 更正）。
 4. **筛选指标与功效**：末端准确率在 3 颗种子下没有功效（log 步数 SD ≈ 0.44，2× 差异需约 7 颗 / 臂，1.5× 约 19 颗；由 4 颗种子估计，区间很宽）。改用：n = 16、每臂 ≥ 8 颗**配对**种子、主指标 k = 3 / k = 4 的 CE 学习曲线下面积（AULC），辅以步数-到-阈值和 log-rank；eval 每 25–50 步。curriculum N = 32 先停。
 5. 匹配对照：参数、训练 FLOPs、KV 三个预算都 ≤ 5%，并加一个“等参等算力、更深且不重访”的对照（LoopTitan 的 deeper control）；JSON 现在没有 FLOPs / KV，补算并写进 `m1_check.py` 的等预算断言。两种优化器都报告自己的种子 SD。短训练对循环可能有系统性负偏，不能用几千步的结果否定 T37 / T38。
 
@@ -100,7 +101,7 @@ ncu 相关的问题不用改驱动也能回答大部分：K18 已用“只测时
 | K20 | 三 Q 头共享一次 KV 加载（SIMT 注意力；K18 未执行的 N0 部分） | N0 | plain KV8 128K / 200K 每步 ≤ 0.84 / 1.31 ms（推断，K18 第 1 步旧测）；门：全局 visit ≤ −10% 且整请求超噪声 | 先编译看寄存器 / spill，有 spill 就停；再 t45-diff + 单 kernel nsys，≈ 1–2 h GPU | **CANDIDATE（T53 后首选）** |
 | K21 | N0 小项合一次 A/B：SWA 空 split、token 首元素 4 B 拷贝、dp4a 的 magic-number 转 float、scale 对 `cvt e4m3x2` | N0 | 各 < 2%，可能合计可测 | SASS + t45-diff + 1K plain / DSpark 3 次交替 ≈ 1 h；超不出噪声就不合入 | CANDIDATE |
 | K22 | prefill：MoE 子块 / 流量（C8）与 K13 余项的注意力流水、INT8 对 FP16 累加（C9） | N0 / N1 | 宽松上界 2K prefill ≤ 11%（C8）；K13 行推断 INT8 把两个 GEMM 加到 2 倍时 +45%，不是预测 | 先看 T53 的 prefill 分 kernel 时间；流水 N0 先做（≈ 45 min），KV8 128K prefill 门 ≥ 2% | CANDIDATE（归 K13 / K22） |
-| K23 | 层内融合 / 常驻片段 | N0 | 间隙总和 ≈ 1.14 µs × kernel 数（T42） | T53 边界间隙直方图（不写代码）；单组 ≥ 3% 才立项 | CANDIDATE / HOLD |
+| K23 | 层内融合 / 常驻片段 | N0 | v3.0.43：旧“1.14 µs × kernel 数”作废（主要是跨回放等待）；改为空 kernel 固定成本 × 去掉的 kernel 数 + 回放内间隙，待测 | T53 ⑤ 的空 kernel 链与回放内间隙直方图；单组 ≥ 3% 才立项 | CANDIDATE / HOLD |
 | T54 | C1K：草稿与目标共用 Gumbel 噪声（Philox(seed, 位置, id)） | N0 | 单步接受 ≥ (1−TV)/(1+TV)；数值未知 | 零 GPU：读 runs/t50 与 T45 同 prompt 的 k1 输出，再用 dump-verify-logits 一次导出，CPU 算 C1 / C1K / C2 三条曲线；最优 Td 的 Lpos ≥ C1 × 1.05 且 ≥ 2/3 prompt 组为正才写内核。两份旧数据已试（1.21 / 1.25 与 0.91 / 0.83），样本太少，**不足以判断** | CANDIDATE（首选） |
 | T55 | 投机策略：补 plain（k = 0）分支、上下文桶、草稿源选择、两草稿状态不共享 | N0 | 选 k 部分 ≤ 2.3%；plain / 草稿源部分待 T53 | 零 GPU 用已有逐轮日志算 oracle；oracle < burst 1.5% 就只做 plain 与草稿源 | CANDIDATE |
 | T56 | Prompt Lookup / n-gram 草稿 | N0（greedy / C1） | 只在复制类负载有意义 | 零 GPU：T21 / T25 输出 token 离线匹配；命中轮 ≥ 15% 且命中平均多收 ≥ 1 token | CANDIDATE（先统计） |
@@ -122,4 +123,4 @@ ncu 相关的问题不用改驱动也能回答大部分：K18 已用“只测时
 - 2408.07978（C1K 的证明）没有读完，C1K 的 (1−TV)/(1+TV) 只核对了定理式。
 - KV、megakernel、CUDA 放置类论文多为部分阅读；T53 以外的相关判断都只到 HOLD。
 - K20 的寄存器压力、K21 各小项的实际增益、M1 门幅、A4 的逐遍激活、C1K 的真实接受率：没有测量。
-- 两个代理的中断草稿曾被标注“未审”，最终报告已覆盖；我抽查了 unary 编码、T32 的 R = 2 数值、Q8_0 的当前路径、SWA split 与 2DSD oid 比对，没有逐条复核每个引用行号。
+- 两个代理的中断草稿曾被标注“未审”，最终报告已覆盖。**v3.0.43 更正**：原文说我抽查过 Q8_0 的当前路径与 2DSD oid 比对，**没有**，那两项来自 kernels.md / spec.md 的代理结论。我自己核对过的是：SWA 空 split、8 KiB 的 token 拷贝、Policy 没有 plain 分支与 H100 回退、T50 三个均值、T32 记录、unary 的槽位与读出位、NVFP4 items kernel 源码。其余引用行号没有逐条复核；E2（CompilerKV）与 HiPerfCC 的结论只基于命中段落，保持【待验证】。
