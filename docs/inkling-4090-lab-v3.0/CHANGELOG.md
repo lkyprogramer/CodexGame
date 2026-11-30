@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.38 · 2026-11-30
+
+- 排入 T53：当前二进制的性能重测（长上下文、混合负载、prefill；中优先级，在 M1 筛选之后、T52 之前）。M1 训练底座（`tools/m1/`、`tests/test_m1.py`）随本提交进入仓库，仍在调基线，未有结论。
+
 ## v3.0.37 · 2026-11-29
 
 - T39 NO_BENEFIT：native 与 F32 算术 teacher 的差（layer 6 KL mean 0.00133）低于 N0（0.00201），teacher 也不更接近 llama.cpp。新增 `tools/t39/`。
