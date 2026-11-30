@@ -148,5 +148,96 @@ class M1Test(unittest.TestCase):
         self.assertAlmostEqual(((hi - lo) / (2 * eps)).item() / p.grad.norm().item(), 1.0, delta=0.05)
 
 
+@unittest.skipIf(torch is None, "torch / transformers not available")
+class M1TrainTest(unittest.TestCase):
+    """A failed run must not look like a full-budget run."""
+
+    @classmethod
+    def setUpClass(cls):
+        import m1_check, m1_data, m1_train
+        cls.C, cls.D, cls.T = m1_check, m1_data, m1_train
+
+    def run_one(self, hook=lambda *a: None, steps=3, stale=False):
+        import contextlib, io, json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            out = self.out = d + "/r.json"
+            if stale:
+                pathlib.Path(out).write_text('{"status": "ok"}')
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                rc = self.T.main([out, "--shape", "tiny", "--opt", "adamw", "--device", "cpu", "--batch", "2", "--steps", str(steps),
+                                  "--eval-every", "2", "--eval-size", "2", "--eval-batches", "1"], hook)
+            txt = pathlib.Path(out).read_text()
+            r = json.loads(txt, parse_constant=lambda c: self.fail("not strict JSON: " + c))
+            with contextlib.redirect_stdout(io.StringIO()):
+                chk = self.C.main([out])
+        return rc, r, buf.getvalue(), chk
+
+    def poison(self, stage, at, value=float("nan")):
+        def hook(s, step, model):
+            if s == stage and step == at:
+                p = model.lm.lm_head.weight
+                with torch.no_grad():
+                    (p.grad if stage == "grad" else p).fill_(value)
+        return hook
+
+    def failed(self, hook, processed, updates, steps=3, stale=False):
+        rc, r, out, chk = self.run_one(hook, steps, stale)
+        one = 2 * self.D.LEN
+        self.assertEqual(rc, 2)
+        self.assertEqual((r["status"], r["planned_tokens"], r["processed_tokens"], r["updates"]), ("failed", steps * one, processed * one, updates))
+        self.assertNotIn("DONE", out)
+        self.assertIn("FAILED", out)
+        self.assertGreater(r["train_seconds"], 0)
+        self.assertEqual(chk, 1)
+        return r
+
+    def test_complete_run(self):
+        rc, r, out, chk = self.run_one()
+        self.assertEqual((rc, r["status"], r["updates"], chk), (0, "ok", 3, 0))
+        self.assertEqual(r["processed_tokens"], r["planned_tokens"])
+        self.assertIn("DONE", out)
+
+    def test_nan_loss_at_step_0(self):
+        self.failed(self.poison("forward", 0), 1, 0)
+
+    def test_nan_between_log_steps(self):
+        self.assertIn("step 1", self.failed(self.poison("forward", 1), 2, 1)["error"])
+
+    def test_non_finite_gradient_blocks_the_update(self):
+        for v in (float("nan"), float("inf")):
+            seen = {}
+            def hook(s, step, model, inner=self.poison("grad", 1, v)):
+                inner(s, step, model)
+                if s == "grad" and step == 1:
+                    seen["p"], seen["before"] = model.lm.lm_head.weight, model.lm.lm_head.weight.detach().clone()
+            self.failed(hook, 2, 1)
+            self.assertTrue(torch.equal(seen["p"].detach(), seen["before"]))
+
+    def test_weights_broken_by_the_last_update(self):
+        self.failed(self.poison("update", 2), 3, 3)
+
+    def test_broken_weight_no_evaluation_can_see(self):
+        def hook(s, step, model):
+            if s == "update" and step == 2:
+                with torch.no_grad():
+                    model.lm.model.embed_tokens.weight[257].fill_(float("inf"))  # EOS never occurs in the task
+        self.assertIn("weights", self.failed(hook, 3, 3)["error"])
+
+    def test_exception_is_recorded_and_stale_result_dropped(self):
+        def hook(s, step, model):
+            if s == "forward" and step == 0:  # a killed process leaves nothing under the name
+                self.assertFalse(pathlib.Path(self.out).exists())
+            if s == "forward" and step == 1:
+                raise RuntimeError("CUDA out of memory (simulated)")
+        self.assertIn("out of memory", self.failed(hook, 1, 1, stale=True)["error"])
+
+    def test_check_rejects_old_and_missing_records(self):
+        import contextlib, io, json, tempfile
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+            pathlib.Path(d + "/old.json").write_text(json.dumps({"tokens": 19763200, "train_seconds": 0.0, "diverged": 0}))
+            self.assertEqual([self.C.main([d + "/old.json"]), self.C.main([d + "/none.json"]), self.C.main([])], [1, 1, 1])
+
+
 if __name__ == "__main__":
     unittest.main()
