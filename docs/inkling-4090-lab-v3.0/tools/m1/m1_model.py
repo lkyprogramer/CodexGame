@@ -10,6 +10,7 @@ from transformers.models.inkling2_loop.configuration_inkling2_loop import Inklin
 from transformers.models.inkling2_loop.modeling_inkling2_loop import Inkling2LoopForCausalLM
 
 VOCAB, BOS, EOS, PAD, SEP, HOP0 = 280, 256, 257, 258, 259, 260  # hop k is token HOP0 + k
+ANS = 270                                                           # answer marker of the "vlen" hop encoding
 ARMS = ("none", "stateless", "append", "mismatch", "t37")
 
 

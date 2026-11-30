@@ -62,7 +62,54 @@ def is_matrix(name, p):
         s in name for s in ("embed", "lm_head", "conv", "query", "scale", "gate.weight", "static_weight", "position_bias.proj"))
 
 
-def evaluate(model, dev_seed, device, size, batches, ks, split="dev"):
+def step_logits(model, ids, look, pos):
+    """Logits at the look positions and at pos: 1-D pos via logits_to_keep, per-sample pos (vlen) by gather."""
+    if pos.dim() == 1:
+        return model(ids, logits_to_keep=torch.cat([look, pos])).logits
+    lg = model(ids).logits
+    return torch.cat([lg.index_select(1, look), lg.gather(1, pos[..., None].expand(-1, -1, lg.size(-1)))], 1)
+
+
+def answer_logits(model, ids, pos):
+    if pos.dim() == 1:
+        return model(ids, logits_to_keep=pos).logits
+    lg = model(ids).logits
+    return lg.gather(1, pos[..., None].expand(-1, -1, lg.size(-1)))
+
+
+def gate_probe(model, ids, device):
+    """Mean |tanh| of the loop message / forget gates, per call index (one call per pass), averaged over modules."""
+    calls = {}
+
+    def hook(kind, name):
+        return lambda m, i, o: calls.setdefault((kind, name), []).append(torch.tanh(o.float()).abs().mean().item())
+    handles = [m.register_forward_hook(hook(n.rsplit(".", 1)[-1], n)) for n, m in model.named_modules()
+               if n.endswith(("message_gate_proj", "forget_gate_proj"))]
+    model.eval()
+    try:
+        with torch.no_grad(), torch.autocast(device, torch.bfloat16, enabled=device == "cuda"):
+            model(ids)
+    finally:
+        model.train()
+        for h in handles:
+            h.remove()
+    out = {}
+    for (kind, name), v in calls.items():
+        out.setdefault(kind, []).append(v)
+    return {kind: [sum(x) / len(x) for x in zip(*v)] for kind, v in out.items()}
+
+
+def offsets(pred, names, start):
+    """(pred - start) mod N as the cycle offset of the predicted node; last bucket = not a node of this cycle."""
+    size, n = names.shape
+    inv = torch.full((size, 256), -1, device=names.device).scatter_(1, names, torch.arange(n, device=names.device).expand(size, n))
+    p = pred.clamp(max=255)
+    i = inv.gather(1, p)
+    i = torch.where((pred < 256) & (i >= 0), (i - start) % n, n)
+    return torch.bincount(i.flatten(), minlength=n + 1).tolist()
+
+
+def evaluate(model, dev_seed, device, size, batches, ks, split="dev", hist=False):
     out = {}
     model.eval()
     with torch.no_grad(), torch.autocast(device, torch.bfloat16, enabled=device == "cuda"):
@@ -70,15 +117,22 @@ def evaluate(model, dev_seed, device, size, batches, ks, split="dev"):
             hit = n = 0
             byq = None                # hits per query index: later queries see earlier answers (teacher forcing)
             ce = 0.0
+            hh = None
             for b in range(batches):
-                ids, pos, _, _, ans = D.batch(split, dev_seed, b, size, device, (k,))
-                lg = model(ids, logits_to_keep=pos).logits
-                ok = lg.argmax(-1) == ans
+                ids, pos, _, _, ans, names, start = D.batch(split, dev_seed, b, size, device, (k,), meta=True)
+                lg = answer_logits(model, ids, pos)
+                pred = lg.argmax(-1)
+                if hist:
+                    o = offsets(pred, names, start)
+                    hh = o if hh is None else [x + y for x, y in zip(hh, o)]
+                ok = pred == ans
                 hit += ok.sum().item()
                 byq = ok.sum(0) if byq is None else byq + ok.sum(0)
                 ce += F.cross_entropy(lg.flatten(0, 1).float(), ans.flatten(), reduction="sum").item()
                 n += ans.numel()
             out[k] = {"acc": hit / n, "ce": ce / n, "n": n, "by_query": (byq / (n / len(byq))).tolist()}
+            if hist:
+                out[k]["offset_hist"] = hh    # N buckets of (pred - start) mod N, then "not a node of this cycle"
     model.train()
     return out
 
@@ -113,7 +167,7 @@ def train(a, res, hook):
                     g["lr"] = lr * f
             hook("forward", step, model)
             with torch.autocast(dev, torch.bfloat16, enabled=cuda):
-                lg = model(ids, logits_to_keep=torch.cat([look, pos])).logits
+                lg = step_logits(model, ids, look, pos)
             res["processed_tokens"] += ids.numel()
             tgt = torch.cat([ids[:, look + 1], ans], 1)
             ce = F.cross_entropy(lg.flatten(0, 1).float(), tgt.flatten())
@@ -135,7 +189,8 @@ def train(a, res, hook):
                 e = evaluate(model, 0, dev, a.eval_size, a.eval_batches, D.TRAIN_K, a.split)
                 finite_eval("step %d" % (step + 1), e)
                 acc = sum(v["acc"] for v in e.values()) / len(e)
-                res["evals"].append({"step": step + 1, "acc": acc, "by_k": e})
+                res["evals"].append({"step": step + 1, "acc": acc, "by_k": e,
+                                     "gate": gate_probe(model, D.batch(a.split, 1, 0, 8, dev)[0], dev) if a.gate_log else None})
                 print(a.arm, a.shape, a.opt, a.seed, step + 1, "loss %.3f acc %.4f" % (c, acc),
                       " ".join("%d:%.3f" % (k, v["acc"]) for k, v in e.items()), "%.0f tok/s" % (res["processed_tokens"] / res["train_seconds"]), flush=True)
                 t1 = time.time()
@@ -146,7 +201,7 @@ def train(a, res, hook):
     bad = [n for n, p in model.named_parameters() if not torch.isfinite(p).all()]
     if bad:
         raise NonFinite("weights after the last update: %s" % bad[:3])
-    res["ood"] = evaluate(model, 0, dev, a.eval_size, a.eval_batches, D.OOD_K, a.split)
+    res["ood"] = evaluate(model, 0, dev, a.eval_size, a.eval_batches, D.OOD_K, a.split, hist=True)
     finite_eval("ood", res["ood"])
     res["revisit"] = revisit(model, D.batch(a.split, 1, 0, 32, dev)[0]) if SHAPES[a.shape].get("passes", 3) > 1 else None
     res["B_norm"] = {n: l.B.norm().item() for n, l in model.ledgers.items()}
@@ -177,7 +232,8 @@ def main(argv=None, hook=lambda stage, step, model: None):
     ap.add_argument("--eval-batches", type=int, default=2); ap.add_argument("--split", default="dev", choices=("dev", "test"))
     ap.add_argument("--aux", type=float, default=0.01)
     ap.add_argument("--muon-experts", type=int, default=1, help="0: the 3-D expert tensors go to AdamW")
-    ap.add_argument("--enc", default="token", choices=("token", "unary"))
+    ap.add_argument("--enc", default="token", choices=("token", "unary", "vlen"))
+    ap.add_argument("--gate-log", type=int, default=0, help="1: record the message / forget gate magnitudes at every evaluation")
     ap.add_argument("--queries", type=int, default=16); ap.add_argument("--nodes", type=int, default=32); ap.add_argument("--curriculum", type=int, default=0)
     ap.add_argument("--device", default="cuda", choices=("cuda", "cpu")); ap.add_argument("--eval-size", type=int, default=256)
     a = ap.parse_args(argv)

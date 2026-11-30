@@ -157,7 +157,7 @@ class M1TrainTest(unittest.TestCase):
         import m1_check, m1_data, m1_train
         cls.C, cls.D, cls.T = m1_check, m1_data, m1_train
 
-    def run_one(self, hook=lambda *a: None, steps=3, stale=False):
+    def run_one(self, hook=lambda *a: None, steps=3, stale=False, extra=()):
         import contextlib, io, json, tempfile
         with tempfile.TemporaryDirectory() as d:
             out = self.out = d + "/r.json"
@@ -166,7 +166,7 @@ class M1TrainTest(unittest.TestCase):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
                 rc = self.T.main([out, "--shape", "tiny", "--opt", "adamw", "--device", "cpu", "--batch", "2", "--steps", str(steps),
-                                  "--eval-every", "2", "--eval-size", "2", "--eval-batches", "1"], hook)
+                                  "--eval-every", "2", "--eval-size", "2", "--eval-batches", "1", *extra], hook)
             txt = pathlib.Path(out).read_text()
             r = json.loads(txt, parse_constant=lambda c: self.fail("not strict JSON: " + c))
             with contextlib.redirect_stdout(io.StringIO()):
@@ -220,6 +220,53 @@ class M1TrainTest(unittest.TestCase):
             self.assertTrue(bool(((hop == self.D.HOP0) | (hop == self.D.PAD)).all()))
         finally:
             self.D.setup(32, 16)
+
+    def test_unary_training_never_fills_the_ood_slots(self):
+        # documents the confound: slots 5-6 and the read-out position are PAD in every training sequence
+        try:
+            self.D.setup(16, 8, "unary")
+            ids, pos, _, k, _ = self.D.batch("train", 0, 0, 64, "cpu")
+            self.assertTrue(bool((k <= 4).all()) and bool((ids[:, pos] == self.D.PAD).all()))
+            slots = torch.stack([ids[:, pos - 5 + j] for j in range(6)], -1)
+            self.assertTrue(bool((slots[..., 4:] == self.D.PAD).all()))
+        finally:
+            self.D.setup(32, 16)
+
+    def test_vlen_layout(self):
+        try:
+            self.D.setup(16, 8, "vlen")
+            for split, ks in (("train", self.D.TRAIN_K), ("dev", (5, 6))):
+                ids, pos, look, k, ans, names, start = self.D.batch(split, 0, 0, 16, "cpu", ks, meta=True)
+                self.assertEqual(ids.shape, (16, 1 + 64 + 8 * (self.D.HOPS + 4)))
+                for i in range(16):
+                    for q in range(8):
+                        b = 1 + 64 + q * (self.D.HOPS + 4)
+                        n = int(k[i, q])
+                        block = ids[i, b:b + self.D.HOPS + 4].tolist()
+                        want = [self.D.SEP, int(names[i, start[i, q]])] + [self.D.HOP0] * n + [self.D.ANS, int(ans[i, q])]
+                        self.assertEqual(block, want + [self.D.PAD] * (len(block) - len(want)))
+                        self.assertEqual(int(pos[i, q]), b + 2 + n)
+                        self.assertEqual(int(names[i, (start[i, q] + n) % 16]), int(ans[i, q]))
+        finally:
+            self.D.setup(32, 16)
+
+    def test_offsets(self):
+        names = torch.tensor([[5, 9, 7, 200]])
+        start = torch.tensor([[1]])
+        self.assertEqual(self.T.offsets(torch.tensor([[200]]), names, start), [0, 0, 1, 0, 0])
+        self.assertEqual(self.T.offsets(torch.tensor([[5]]), names, start), [0, 0, 0, 1, 0])
+        self.assertEqual(self.T.offsets(torch.tensor([[8]]), names, start), [0, 0, 0, 0, 1])      # byte, not a node
+        self.assertEqual(self.T.offsets(torch.tensor([[260]]), names, start), [0, 0, 0, 0, 1])    # special token
+
+    def test_vlen_run_records_offsets_and_gates(self):
+        for enc in ("vlen", "unary"):
+            rc, r, out, chk = self.run_one(extra=("--enc", enc, "--nodes", "16", "--queries", "4", "--gate-log", "1"))
+            self.D.setup(32, 16)
+            self.assertEqual((rc, chk), (0, 0))
+            h = r["ood"]["5"]["offset_hist"]
+            self.assertEqual((len(h), sum(h)), (17, r["ood"]["5"]["n"]))
+            g = r["evals"][-1]["gate"]
+            self.assertTrue(set(g) == {"message_gate_proj", "forget_gate_proj"} and all(0 <= x <= 1 for v in g.values() for x in v) and all(g.values()))
 
     def test_nan_loss_at_step_0(self):
         self.failed(self.poison("forward", 0), 1, 0)
