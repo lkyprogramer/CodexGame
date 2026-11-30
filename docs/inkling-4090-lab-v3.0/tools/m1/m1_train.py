@@ -68,14 +68,17 @@ def evaluate(model, dev_seed, device, size, batches, ks, split="dev"):
     with torch.no_grad(), torch.autocast(device, torch.bfloat16, enabled=device == "cuda"):
         for k in ks:
             hit = n = 0
+            byq = None                # hits per query index: later queries see earlier answers (teacher forcing)
             ce = 0.0
             for b in range(batches):
                 ids, pos, _, _, ans = D.batch(split, dev_seed, b, size, device, (k,))
                 lg = model(ids, logits_to_keep=pos).logits
-                hit += (lg.argmax(-1) == ans).sum().item()
+                ok = lg.argmax(-1) == ans
+                hit += ok.sum().item()
+                byq = ok.sum(0) if byq is None else byq + ok.sum(0)
                 ce += F.cross_entropy(lg.flatten(0, 1).float(), ans.flatten(), reduction="sum").item()
                 n += ans.numel()
-            out[k] = {"acc": hit / n, "ce": ce / n, "n": n}
+            out[k] = {"acc": hit / n, "ce": ce / n, "n": n, "by_query": (byq / (n / len(byq))).tolist()}
     model.train()
     return out
 
@@ -103,7 +106,7 @@ def train(a, res, hook):
     try:
         for step in range(a.steps):
             res["step"] = step
-            ids, pos, look, _, ans = D.batch("train", a.seed, step, a.batch, dev)
+            ids, pos, look, _, ans = D.batch("train", a.seed, step, a.batch, dev, D.curriculum(step, a.steps) if a.curriculum else D.TRAIN_K)
             f = min(1.0, (step + 1) / a.warmup) * (0.5 + 0.5 * math.cos(math.pi * step / a.steps))
             for o, b in zip(opts, base):
                 for g, lr in zip(o.param_groups, b):
@@ -174,8 +177,11 @@ def main(argv=None, hook=lambda stage, step, model: None):
     ap.add_argument("--eval-batches", type=int, default=2); ap.add_argument("--split", default="dev", choices=("dev", "test"))
     ap.add_argument("--aux", type=float, default=0.01)
     ap.add_argument("--muon-experts", type=int, default=1, help="0: the 3-D expert tensors go to AdamW")
+    ap.add_argument("--enc", default="token", choices=("token", "unary"))
+    ap.add_argument("--queries", type=int, default=16); ap.add_argument("--nodes", type=int, default=32); ap.add_argument("--curriculum", type=int, default=0)
     ap.add_argument("--device", default="cuda", choices=("cuda", "cpu")); ap.add_argument("--eval-size", type=int, default=256)
     a = ap.parse_args(argv)
+    D.setup(a.nodes, a.queries, a.enc)
     if os.path.exists(a.out):  # a killed run must not leave an older result under this name
         os.unlink(a.out)
     res = {"status": "running", "args": vars(a), "planned_tokens": a.steps * a.batch * D.LEN, "processed_tokens": 0, "updates": 0,

@@ -117,7 +117,7 @@ class M1Test(unittest.TestCase):
     def test_data(self):
         ids, pos, look, k, ans = self.D.batch("train", 0, 0, 64, "cpu")
         self.assertEqual(ids.shape, (64, self.D.LEN))
-        self.assertTrue(torch.equal(ids[:, pos + 1], ans) and torch.equal(ids[:, pos] - self.M.HOP0, k))
+        self.assertTrue(torch.equal(ids[:, pos + 1], ans) and torch.equal(ids[:, pos] - self.D.HOP0, k))
         for b in range(8):
             e = {int(ids[b, p]): int(ids[b, p + 1]) for p in range(1, 1 + 4 * self.D.N, 2)}
             self.assertEqual(len(e), self.D.N)
@@ -197,6 +197,29 @@ class M1TrainTest(unittest.TestCase):
         self.assertEqual((rc, r["status"], r["updates"], chk), (0, "ok", 3, 0))
         self.assertEqual(r["processed_tokens"], r["planned_tokens"])
         self.assertIn("DONE", out)
+
+    def test_curriculum_and_graph_size(self):
+        self.assertEqual([len(self.D.curriculum(s, 1000)) for s in (0, 99, 100, 299, 300, 999)], [1, 1, 2, 3, 4, 4])
+        try:
+            self.D.setup(16, 16)
+            ids, pos, look, k, ans = self.D.batch("train", 0, 0, 4, "cpu", (1,))
+            self.assertEqual(int(ids[0, pos[0] - 0]), self.D.HOP0 + 1)
+            self.assertEqual(ids.shape, (4, 129))
+            self.assertTrue(torch.equal(ids[:, pos + 1], ans) and (k == 1).all())
+        finally:
+            self.D.setup(32, 16)
+
+    def test_unary_hops_use_only_trained_tokens(self):
+        try:
+            self.D.setup(16, 8, "unary")
+            ids, pos, _, k, ans = self.D.batch("dev", 0, 0, 4, "cpu", (5, 6))
+            self.assertEqual(ids.shape, (4, 1 + 64 + 8 * 9))
+            self.assertTrue(torch.equal(ids[:, pos + 1], ans) and bool((k >= 5).all()))
+            hop = torch.stack([ids[:, pos - 5 + j] for j in range(6)], -1)   # the 6 slots before the answer
+            self.assertTrue(bool((hop.eq(self.D.HOP0).sum(-1) == k).all()))
+            self.assertTrue(bool(((hop == self.D.HOP0) | (hop == self.D.PAD)).all()))
+        finally:
+            self.D.setup(32, 16)
 
     def test_nan_loss_at_step_0(self):
         self.failed(self.poison("forward", 0), 1, 0)

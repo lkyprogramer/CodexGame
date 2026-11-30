@@ -1,5 +1,9 @@
 """M1 mechanism task: k-hop successor on a single random cycle, renamed every sequence.
 
+Hop encoding: "token" = one token HOP0 + k (k = 5, 6 never occur in training, so their OOD scores test the
+untrained token, not longer chains); "unary" = six slots, k STEP tokens then PAD, so OOD lengths are
+combinations of trained tokens.
+
 tokens: BOS, then N shuffled (src, dst) pairs, the same pairs again in a new order, then Q queries
 SEP start hop answer. The second listing's dst tokens are predictable one-hop look-ups and are
 trained too (induction signal); accuracy is measured on the query answers only. Node names are fresh
@@ -10,13 +14,27 @@ import hashlib
 
 import torch
 
-from m1_model import BOS, HOP0, SEP
+from m1_model import BOS, HOP0, PAD, SEP
 
-N, Q = 32, 16
+N, Q, ENC = 32, 16, "token"
+HOPS = 6                                             # slots of the unary encoding
 LEN = 1 + 4 * N + 4 * Q
 TRAIN_K = (1, 2, 3, 4)
 OOD_K = (5, 6)
 SPLITS = ("train", "dev", "test")
+
+
+def setup(n, q, enc="token"):
+    """Another graph size or hop encoding (before any batch)."""
+    global N, Q, ENC, LEN
+    assert 12 < n <= 256 and q <= n and enc in ("token", "unary")
+    N, Q, ENC = n, q, enc
+    LEN = 1 + 4 * n + q * (3 + (1 if enc == "token" else HOPS))
+
+
+def curriculum(step, steps):
+    """Hop lengths in use at this step: k joins the mix after (k - 1) tenths of the run."""
+    return tuple(k for k in TRAIN_K if step >= (k - 1) * steps // 10)
 
 
 def batch(split, seed, step, size, device, ks=TRAIN_K):
@@ -34,8 +52,12 @@ def batch(split, seed, step, size, device, ks=TRAIN_K):
     for i, e in enumerate(lists):
         o = 1 + 2 * N * i
         ids[:, o:o + 2 * N:2], ids[:, o + 1:o + 2 * N:2] = names.gather(1, e), names.gather(1, (e + 1) % N)
-    q = 1 + 4 * N
-    ids[:, q::4], ids[:, q + 1::4], ids[:, q + 2::4], ids[:, q + 3::4] = SEP, names.gather(1, start), k + HOP0, ans
-    pos = torch.arange(q + 2, LEN, 4, device=device)                      # the hop token predicts the answer
+    q, h = 1 + 4 * N, 1 if ENC == "token" else HOPS
+    b = torch.arange(q, LEN, 3 + h, device=device)
+    ids[:, b], ids[:, b + 1] = SEP, names.gather(1, start)
+    for j in range(h):
+        ids[:, b + 2 + j] = k + HOP0 if h == 1 else torch.where(k > j, HOP0, PAD)
+    ids[:, b + 2 + h] = ans
+    pos = b + 1 + h                                                       # the last hop token predicts the answer
     look = torch.arange(1 + 2 * N, 1 + 4 * N, 2, device=device)           # src tokens of the second listing predict dst
     return ids, pos, look, k, ans
