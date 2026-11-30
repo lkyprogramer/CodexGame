@@ -1,6 +1,6 @@
 # 09 · 来源登记
 
-读取日期均为 2026-11-26（S32–S39 为 2026-11-27，S41–S46 为 2026-11-28）。“锁定”是本包使用的版本；升级需要另立任务。
+读取日期均为 2026-11-26（S32–S39 为 2026-11-27，S41–S46 为 2026-11-28，S55–S58 为 2026-11-30）。“锁定”是本包使用的版本；升级需要另立任务。
 
 | ID | 来源 | 锁定 | 用途 |
 |---|---|---|---|
@@ -56,5 +56,6 @@
 | S55 | 仓库 `docs/Inkling_4090_Final_Research_Plan_20261130.md`（GPT，1585 行）与 `docs/rtx4090_extreme_inference_architecture_plan.md`（Gemini，292 行），提交 `e32bcb1` | 同左 | K20–K23、T54–T58、T52 / R4 增项；核实见 [核实报告](../research/20261130/review.md) |
 | S56 | 本轮核实的外部仓库（浅克隆，HEAD 前 10 位）：2DSD `235daccf8e`、atomic-engine `fb69fff021`、basalt（jesdga95）`dc1b6cf34d`、basalt（losingle）`aa69624810`、CompilerKV `5e2c85881e`、cuda-rust `605955c633`、GAAC `a2cbcb5eb2`、ghost-infer `b6cd02e099`、gn-kernels `dd709f643e`、inkling2-cuda-engine `a0de119c24`、InklingEngine `77a8d05340`、last-kernel `74867c26ee`、LeanSonic `fb4dd17bc9`、magnitude `efb5f4e69f`、megakernel-zoo `95e315c808`、mlx-serve `47dbf8ca36`、nvdriver `ca94124c0f`、rsi-loopers `765453d138`、SplitZip `f6960f1487`、squid5090 `124afb8511`、Strata `8db8753d55`、TandemEngine `afa079e803`、TensorFold `b6bbe11e65`、tilert `0ea19371f1` | 同左 | 各仓库的阅读范围与限制见 [核实报告](../research/20261130/review.md) §1；AGPL 等许可证只作机制参考，不复制代码 |
 | S57 | 本轮核实的论文：2611.33111、2610.19792、2611.00495、2611.32954、2610.33719、2610.38210、2605.01708、2602.08686、2611.34147、2611.28702、2611.07535、2611.30581、2611.33080、2610.02185、2605.23872、2611.34821、2611.34276、2611.30634、2611.34923、2611.21885、2611.34703、2408.07978（仅定理式） | 见报告 | 哪些读完、哪些只读命中段落或未读（2611.32572、2310.07240、2504.19874）见 [核实报告](../research/20261130/review.md) §1 |
+| S58 | [RoCoKV 原文](https://arxiv.org/html/2611.25433v1)，§2.2–2.4、图 4、表 1–2 与附录 C | arXiv:2611.25433v1。作者在 §3.1 注 1 说明计划在论文接收后公开源码，本次依据为论文 | [T61](../STRATEGY.md#rocokv) 的预算与排序对照、A40 性能及质量基线。跨遍复用为本项目扩展 |
 
 v2.x 中的其他来源（Atomic、Ghost、Magnitude、CUDA Rust 等）只作方法参考（[03](03_engine_landscape.md)），不再锁定，仍保存在 `docs/atomic-inkling-4090-plan-v2.0/docs/02_evidence_register.md`。

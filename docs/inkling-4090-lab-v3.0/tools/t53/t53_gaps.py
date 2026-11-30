@@ -6,9 +6,14 @@ Use one request with graphs enabled, including prefill (or declare --decode-only
 Group graph-node kernels by the launch correlation and process/device/context, not by graph
 definition or node ID (both are reused on replay). Require 48 split-attention kernels per
 decode replay on one stream; never guess replay boundaries from row counts or idle times.
-Discard the first two complete decode replays. Only in-replay gaps enter the K23 ranking;
-cross-replay gaps are diagnostic and can include CPU work and other CUDA operations.
-The ranking measures gaps alone, not predicted or measured end-to-end speedup.
+Discard the first two complete decode replays. Memcpy and memset nodes of the same launch are
+operations of the replay, not idle time; a pair that has one in between is not adjacent.
+Only in-replay gaps enter the K23 ranking; cross-replay gaps are diagnostic and can include CPU
+work and other CUDA operations.
+The ranking measures gaps alone, and gaps alone are not an upper bound of fusion: a kernel's CUPTI
+duration contains its own launch and drain, which fusing it away also removes. The per-kernel
+table (count, minimum, median) goes with the cost of an empty kernel measured without a profiler
+(T53 step 5, not written yet): bound = removed kernels x that cost + the gaps removed.
 """
 import argparse
 import collections
@@ -16,6 +21,7 @@ import contextlib
 import json
 from pathlib import Path
 import sqlite3
+import statistics
 import sys
 from typing import NamedTuple
 
@@ -35,6 +41,7 @@ class Kernel(NamedTuple):
     stream: int
     launch: int
     node: int
+    copy: bool = False
 
     def scope(self):
         return self.pid, self.device, self.context, self.stream
@@ -49,13 +56,25 @@ def load(path):
             raise ValueError("missing kernel replay columns: " + ", ".join(sorted(missing))
                              + "; capture with --cuda-graph-trace=node")
         fields = ", ".join("k." + c for c in columns)
-        return [Kernel(*r) for r in db.execute(
+        rows = [Kernel(*r) for r in db.execute(
             "SELECT s.value, k.start, k.end, " + fields + " FROM CUPTI_ACTIVITY_KIND_KERNEL k "
             "LEFT JOIN StringIds s ON k.shortName = s.id ORDER BY k.start, k.end, k.rowid")]
+        # Graph nodes that are not kernels. nsys creates the tables only when such work exists.
+        for name, table in (("memcpy", "CUPTI_ACTIVITY_KIND_MEMCPY"), ("memset", "CUPTI_ACTIVITY_KIND_MEMSET")):
+            have = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+            if not have:
+                continue
+            missing = set(columns) - have
+            if missing:
+                raise ValueError(f"missing {table} columns: " + ", ".join(sorted(missing)))
+            rows += [Kernel(name, *r, copy=True) for r in db.execute(
+                "SELECT k.start, k.end, " + fields + f" FROM {table} k WHERE k.graphNodeId IS NOT NULL AND k.graphNodeId != 0")]
+    rows.sort(key=lambda r: (r.start, r.end))
+    return rows
 
 
 def decode_replays(rows, decode_only=False):
-    pf_end = max((r.end for r in rows if r.name in PREFILL), default=None)
+    pf_end = max((r.end for r in rows if r.name in PREFILL and not r.copy), default=None)
     if pf_end is None and not decode_only:
         raise ValueError("no prefill marker; use --decode-only only for a decode-only capture")
     if pf_end is not None and decode_only:
@@ -66,7 +85,7 @@ def decode_replays(rows, decode_only=False):
     for r in rows:
         if pf_end is not None and r.end <= pf_end:
             continue
-        split = bool(r.name and r.name.startswith(STEP))
+        split = bool(not r.copy and r.name and r.name.startswith(STEP))
         key = r.scope()[:3] + (r.launch,)
         if not r.launch or r.node is None or r.node <= 0:
             if r.launch:
@@ -113,7 +132,10 @@ def summarize(replays):
     by = collections.defaultdict(lambda: [0, 0])
     hist = collections.Counter()
     overlaps = 0
+    dur = collections.defaultdict(list)
     for g in replays:
+        for r in g:
+            dur[r.name, r.copy].append(r.end - r.start)
         for a, b in zip(g, g[1:]):
             gap_ns = b.start - a.end
             overlaps += gap_ns < 0
@@ -126,6 +148,9 @@ def summarize(replays):
     pairs = [{"a": a, "b": b, "per_step": n / steps, "us_per_step": ns / (1000 * steps),
               "mean_us": ns / (1000 * n)} for (a, b), (n, ns) in by.items()]
     pairs.sort(key=lambda p: (-p["us_per_step"], p["a"], p["b"]))
+    kernels = [{"name": n, "copy": c, "per_step": len(d) / steps, "us_per_step": sum(d) / (1000 * steps),
+                "min_us": min(d) / 1000, "median_us": statistics.median(d) / 1000} for (n, c), d in dur.items()]
+    kernels.sort(key=lambda k: (-k["us_per_step"], k["name"]))
     total = sum(ns for _, ns in by.values()) / (1000 * steps)
     ends = [max(r.end for r in g) for g in replays]
     cross = [(b[0].start - end) / 1000 for end, b in zip(ends, replays[1:])]
@@ -133,7 +158,10 @@ def summarize(replays):
     return {
         "steps": steps,
         "gap_scope": "within_replay",
-        "busy_us": sum(r.end - r.start for g in replays for r in g) / (1000 * steps),
+        "busy_us": sum(r.end - r.start for g in replays for r in g if not r.copy) / (1000 * steps),
+        "copy_us": sum(r.end - r.start for g in replays for r in g if r.copy) / (1000 * steps),
+        "kernels_per_step": sum(not r.copy for g in replays for r in g) / steps,
+        "kernels": kernels,
         "span_us": span,
         "gap_us": total,
         "gap_share_of_span": total / span,
@@ -158,15 +186,19 @@ def main(argv=None):
         s = summarize(decode_replays(load(a.sqlite), decode_only=a.decode_only))
     except (ValueError, sqlite3.Error) as e:
         ap.error(str(e))
-    print("steps %d  kernel sum %.1f us/step  trace span %.1f us/step" %
-          (s["steps"], s["busy_us"], s["span_us"]))
+    print("steps %d  kernels %.1f/step  kernel sum %.1f us/step  copies %.1f us/step  trace span %.1f us/step" %
+          (s["steps"], s["kernels_per_step"], s["busy_us"], s["copy_us"], s["span_us"]))
     print("within-replay gaps %.1f us/step (%.1f%% of trace span), boundaries %.1f/step, overlaps %.1f/step" %
           (s["gap_us"], 100 * s["gap_share_of_span"], s["boundaries_per_step"], s["overlapped_pairs"]))
     cross = s["inter_replay"]
     print("cross-replay %.1f us/step (%d boundaries; excluded from fusion ranking)" %
           (cross["gap_us"], cross["boundaries"]))
     print("within-replay histogram per step:", {k: round(v, 1) for k, v in s["hist"].items()})
-    print("within-replay kernel gaps only (largest first; not a speedup prediction):")
+    print("kernel durations, traced (launch and drain included; min / median us):")
+    for k in s["kernels"][:a.top]:
+        print("%8.1f us  %5.1f/step  %.2f / %.2f  %s" %
+              (k["us_per_step"], k["per_step"], k["min_us"], k["median_us"], k["name"]))
+    print("within-replay gaps only (largest first; not a speedup prediction and not an upper bound of fusion):")
     for p in s["pairs"][:a.top]:
         print("%7.1f us  %5.1f/step  mean %.2f  %s -> %s" %
               (p["us_per_step"], p["per_step"], p["mean_us"], p["a"], p["b"]))

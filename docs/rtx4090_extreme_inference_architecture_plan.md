@@ -1,5 +1,7 @@
 # RTX 4090 单卡极致推理架构评估与多分支探索优化方案
 
+> 2026-11-30 后续排期、29 实机核对及任务质量采用条件统一见[单卡研究总方案](inkling-4090-lab-v3.0/STRATEGY.md)。本文保留专题分析与原始假设。
+
 > **适用基线**：[lkyprogramer/inkling-4090-engine](https://github.com/lkyprogramer/inkling-4090-engine) 与 [lkyprogramer/CodexGame (`4090-report` 分支, v3.0.38)](https://github.com/lkyprogramer/CodexGame/tree/4090-report)
 > **目标硬件**：单卡 NVIDIA RTX 4090（Ada Lovelace `sm_89`，24,564 MiB GDDR6X，1,008 GB/s 峰值带宽 / ~950 GB/s 实测 SOL，72 MB L2，128 SMs；当前宿主平台 Xeon Silver 4216 + 62.46 GiB RAM + PCIe Gen3 x16 约 8.1 GB/s）
 > **目标模型**：`Inkling-2-Mini`（26.4B 循环 MoE，24 物理层 / 48 执行槽位，核心 12 层循环 3 遍，128 专家 Top-8，8 全局槽位 + 40 SWA 槽位）

@@ -17,10 +17,16 @@ def db(path, rows):
         c.execute("CREATE TABLE CUPTI_ACTIVITY_KIND_KERNEL (start INTEGER, end INTEGER, "
                   "globalPid INTEGER, deviceId INTEGER, contextId INTEGER, streamId INTEGER, "
                   "correlationId INTEGER, graphNodeId INTEGER, shortName INTEGER)")
-        names = {n: i for i, n in enumerate(sorted({r.name for r in rows}))}
+        kernels, copies = [r for r in rows if not r.copy], [r for r in rows if r.copy]
+        names = {n: i for i, n in enumerate(sorted({r.name for r in kernels}))}
         c.executemany("INSERT INTO StringIds VALUES (?, ?)", [(i, n) for n, i in names.items()])
         c.executemany("INSERT INTO CUPTI_ACTIVITY_KIND_KERNEL VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                      [(*r[1:], names[r.name]) for r in rows])
+                      [(*r[1:9], names[r.name]) for r in kernels])
+        if copies:
+            c.execute("CREATE TABLE CUPTI_ACTIVITY_KIND_MEMCPY (start INTEGER, end INTEGER, globalPid INTEGER, "
+                      "deviceId INTEGER, contextId INTEGER, streamId INTEGER, correlationId INTEGER, graphNodeId INTEGER)")
+            c.executemany("INSERT INTO CUPTI_ACTIVITY_KIND_MEMCPY VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                          [tuple(r[1:9]) for r in copies])
 
 
 def steps(n=5, internal=100, between=300000):
@@ -51,6 +57,34 @@ class T53GapsTest(unittest.TestCase):
             self.assertEqual(r["inter_replay"]["boundaries"], 2)
             self.assertTrue(all(p["mean_us"] == 0.1 for p in r["pairs"]))
             self.assertIn("excluded from fusion ranking", q.stdout)
+
+    def test_graph_memcpy_is_an_operation_not_a_gap(self):
+        # A 900 ns copy node between kernel 1 and kernel 2 of every replay, 50 ns apart from both.
+        rows, shift = [], 0
+        for r in steps():
+            rows.append(r._replace(start=r.start + shift, end=r.end + shift))
+            if r.node == 1:
+                shift += 900
+                rows.append(G.Kernel("memcpy", rows[-1].end + 50, rows[-1].end + 950, 42, 0, 1, 7, r.launch, 1000, True))
+        host = G.Kernel("memcpy", 10, 20, 42, 0, 1, 7, 99, 0, True)  # not a graph node: ignored
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "copy.sqlite"
+            db(f, rows + [host])
+            loaded = G.load(f)
+            self.assertEqual(sum(r.copy for r in loaded), 5)
+            s = G.summarize(G.decode_replays(loaded))
+        self.assertAlmostEqual(s["gap_us"], 9.5)               # without the copy node it would be 10.4
+        self.assertAlmostEqual(s["copy_us"], 0.9)
+        self.assertEqual(s["kernels_per_step"], 96)
+        self.assertEqual(s["boundaries_per_step"], 96)
+        self.assertIn((G.STEP, "memcpy"), {(p["a"], p["b"]) for p in s["pairs"]})
+        self.assertAlmostEqual(s["busy_us"], 48.0)
+
+    def test_kernel_durations_are_reported(self):
+        s = G.summarize(G.decode_replays(steps()))
+        k = {x["name"]: x for x in s["kernels"]}
+        self.assertEqual(set(k), {G.STEP, "astral_epilogue"})
+        self.assertEqual((k[G.STEP]["per_step"], k[G.STEP]["min_us"], k[G.STEP]["median_us"]), (48, 0.5, 0.5))
 
     def test_warmup_discards_two_complete_replays(self):
         rows = steps()
