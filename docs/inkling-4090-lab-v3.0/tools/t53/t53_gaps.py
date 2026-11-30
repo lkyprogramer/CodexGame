@@ -1,84 +1,178 @@
 #!/usr/bin/env python3
-"""Kernel-boundary gap histogram of the decode steps (T53 (5), input to K23).
-usage: t53_gaps.py <nsys sqlite export> [--json OUT]
+"""T53/K23: kernel gap histogram for a single plain-decode CUDA Graph trace.
 
-Same step definition as t16/t16_kernels.py: decode starts after the last prefill kernel, the first two
-steps are dropped, steps are counted by the 48 split-attention kernels. A gap is
-start[i+1] - end[i] (clamped at 0) between consecutive kernels in start order on one stream; pairs are
-grouped by (kernel A -> kernel B). The upper bound of fusing a pair is the gap it would remove
-(no PDL on sm_89, so a fused kernel removes the boundary but adds nothing else here).
-Negative gaps (overlap) are counted separately and are 0 in the totals.
+Capture with Nsight Systems --trace=cuda --cuda-graph-trace=node, then export to SQLite.
+Use one request with graphs enabled, including prefill (or declare --decode-only).
+Group graph-node kernels by the launch correlation and process/device/context, not by graph
+definition or node ID (both are reused on replay). Require 48 split-attention kernels per
+decode replay on one stream; never guess replay boundaries from row counts or idle times.
+Discard the first two complete decode replays. Only in-replay gaps enter the K23 ranking;
+cross-replay gaps are diagnostic and can include CPU work and other CUDA operations.
+The ranking measures gaps alone, not predicted or measured end-to-end speedup.
 """
-import argparse, collections, json, sqlite3, sys
+import argparse
+import collections
+import contextlib
+import json
+from pathlib import Path
+import sqlite3
+import sys
+from typing import NamedTuple
 
 PREFILL = ("astral_ink_attn_prefill", "astral_ink_attn_prefill_kv8")
 STEP = "astral_ink_attn_split"
-BUCKETS = (0.25, 0.5, 1.0, 2.0, 4.0)   # upper edges in us, last bucket is open
+BUCKETS = (0.25, 0.5, 1.0, 2.0, 4.0)
+WARMUP = 2
+
+
+class Kernel(NamedTuple):
+    name: str
+    start: int
+    end: int
+    pid: int
+    device: int
+    context: int
+    stream: int
+    launch: int
+    node: int
+
+    def scope(self):
+        return self.pid, self.device, self.context, self.stream
 
 
 def load(path):
-    db = sqlite3.connect(path)
-    return db.execute("SELECT s.value, k.start, k.end, k.streamId FROM CUPTI_ACTIVITY_KIND_KERNEL k "
-                      "JOIN StringIds s ON k.shortName = s.id ORDER BY k.start").fetchall()
+    columns = ("globalPid", "deviceId", "contextId", "streamId", "correlationId", "graphNodeId")
+    with contextlib.closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        got = {r[1] for r in db.execute("PRAGMA table_info(CUPTI_ACTIVITY_KIND_KERNEL)")}
+        missing = set(columns) - got
+        if missing:
+            raise ValueError("missing kernel replay columns: " + ", ".join(sorted(missing))
+                             + "; capture with --cuda-graph-trace=node")
+        fields = ", ".join("k." + c for c in columns)
+        return [Kernel(*r) for r in db.execute(
+            "SELECT s.value, k.start, k.end, " + fields + " FROM CUPTI_ACTIVITY_KIND_KERNEL k "
+            "LEFT JOIN StringIds s ON k.shortName = s.id ORDER BY k.start, k.end, k.rowid")]
 
 
-def decode_rows(rows):
-    last_pf = max((i for i, r in enumerate(rows) if r[0] in PREFILL), default=-1)
-    dec = rows[last_pf + 1:]
-    steps = sum(r[0].startswith(STEP) for r in dec) / 48
-    if steps < 3:
-        raise SystemExit("too few decode steps: %.1f" % steps)
-    dec = dec[int(2 * len(dec) / steps):]
-    steps = sum(r[0].startswith(STEP) for r in dec) / 48
-    return dec, steps
+def decode_replays(rows, decode_only=False):
+    pf_end = max((r.end for r in rows if r.name in PREFILL), default=None)
+    if pf_end is None and not decode_only:
+        raise ValueError("no prefill marker; use --decode-only only for a decode-only capture")
+    if pf_end is not None and decode_only:
+        raise ValueError("prefill present in a --decode-only capture")
+    groups = collections.defaultdict(list)
+    anchors = collections.Counter()
+    unclassified = set()
+    for r in rows:
+        if pf_end is not None and r.end <= pf_end:
+            continue
+        split = bool(r.name and r.name.startswith(STEP))
+        key = r.scope()[:3] + (r.launch,)
+        if not r.launch or r.node is None or r.node <= 0:
+            if r.launch:
+                unclassified.add(key)
+            if split:
+                raise ValueError("split kernel lacks graph launch/node IDs; capture graph nodes, not eager mode")
+            continue
+        groups[key].append(r)
+        if split:
+            anchors[key] += 1
+
+    replays = []
+    scopes = set()
+    for key, count in anchors.items():
+        g = groups[key]
+        if key in unclassified:
+            raise ValueError(f"launch {key[-1]} has kernels without graph node IDs")
+        if count != 48:
+            raise ValueError(f"launch {key[-1]} has {count} split kernels, expected 48")
+        if len({r.node for r in g}) != len(g):
+            raise ValueError(f"launch {key[-1]} has duplicate graph node IDs; ambiguous replay")
+        if any(r.name is None or r.end <= r.start or None in r.scope()
+               or (pf_end is not None and r.start < pf_end) for r in g):
+            raise ValueError(f"launch {key[-1]} has incomplete or invalid kernel rows")
+        scopes.update(r.scope() for r in g)
+        replays.append(g)
+    if len(scopes) > 1:
+        raise ValueError("multiple decode process/device/context/stream scopes; capture one plain request")
+    if len(replays) <= WARMUP:
+        raise ValueError(f"too few complete decode replays: {len(replays)}; need at least {WARMUP + 1}")
+    replays.sort(key=lambda g: g[0].start)
+    # Plain decode repeats one captured graph; a truncated trace can still contain
+    # all 48 split nodes, so also require its complete node/name signature to agree.
+    first = {(r.node, r.name) for r in replays[0]}
+    if any({(r.node, r.name) for r in g} != first for g in replays[1:]):
+        raise ValueError("decode graph node set changed; trace may contain a partial replay")
+    if any(max(r.end for r in a) > b[0].start for a, b in zip(replays, replays[1:])):
+        raise ValueError("decode replays overlap; capture a single plain decode stream")
+    return replays[WARMUP:]
 
 
-def gaps(dec):
-    """[(A, B, gap_us, overlapped)] for consecutive kernels on the same stream, plus a histogram of gap sizes."""
-    last = {}
-    out, hist = [], collections.Counter()
-    for name, start, end, stream in dec:
-        if stream in last:
-            pn, pend = last[stream]
-            g = (start - pend) / 1e3
-            out.append((pn, name, max(0.0, g), g < 0))
-            hist[next((i for i, e in enumerate(BUCKETS) if max(0.0, g) <= e), len(BUCKETS))] += 1
-        last[stream] = (name, end)
-    return out, hist
-
-
-def summarize(dec, steps):
-    g, hist = gaps(dec)
-    total = sum(x[2] for x in g) / steps
-    busy = sum(e - s for _, s, e, _ in dec) / steps / 1e3
-    span = (dec[-1][2] - dec[0][1]) / steps / 1e3
-    by = collections.defaultdict(lambda: [0, 0.0])
-    for a, b, us, _ in g:
-        by[(a, b)][0] += 1
-        by[(a, b)][1] += us
-    pairs = [{"a": a, "b": b, "per_step": n / steps, "us_per_step": t / steps, "mean_us": t / n} for (a, b), (n, t) in by.items()]
-    pairs.sort(key=lambda p: -p["us_per_step"])
-    return {"steps": steps, "busy_us": busy, "span_us": span, "gap_us": total, "overlapped_pairs": sum(x[3] for x in g) / steps,
-            "gap_share_of_span": total / span, "hist": {("<=%g" % BUCKETS[i]) if i < len(BUCKETS) else ">%g" % BUCKETS[-1]: n / steps
-                                                     for i, n in sorted(hist.items())},
-            "boundaries_per_step": len(g) / steps, "pairs": pairs}
+def summarize(replays):
+    steps = len(replays)
+    by = collections.defaultdict(lambda: [0, 0])
+    hist = collections.Counter()
+    overlaps = 0
+    for g in replays:
+        for a, b in zip(g, g[1:]):
+            gap_ns = b.start - a.end
+            overlaps += gap_ns < 0
+            ns = max(0, gap_ns)
+            bucket = next((i for i, e in enumerate(BUCKETS) if ns <= e * 1000), len(BUCKETS))
+            hist[bucket] += 1
+            pair = by[(a.name, b.name)]
+            pair[0] += 1
+            pair[1] += ns
+    pairs = [{"a": a, "b": b, "per_step": n / steps, "us_per_step": ns / (1000 * steps),
+              "mean_us": ns / (1000 * n)} for (a, b), (n, ns) in by.items()]
+    pairs.sort(key=lambda p: (-p["us_per_step"], p["a"], p["b"]))
+    total = sum(ns for _, ns in by.values()) / (1000 * steps)
+    ends = [max(r.end for r in g) for g in replays]
+    cross = [(b[0].start - end) / 1000 for end, b in zip(ends, replays[1:])]
+    span = (ends[-1] - replays[0][0].start) / (1000 * steps)
+    return {
+        "steps": steps,
+        "gap_scope": "within_replay",
+        "busy_us": sum(r.end - r.start for g in replays for r in g) / (1000 * steps),
+        "span_us": span,
+        "gap_us": total,
+        "gap_share_of_span": total / span,
+        "overlapped_pairs": overlaps / steps,
+        "hist": {("<=%g" % BUCKETS[i]) if i < len(BUCKETS) else ">%g" % BUCKETS[-1]: n / steps
+                 for i, n in sorted(hist.items())},
+        "boundaries_per_step": sum(hist.values()) / steps,
+        "pairs": pairs,
+        "inter_replay": {"boundaries": len(cross), "gap_us": sum(cross) / steps,
+                         "mean_us": sum(cross) / len(cross) if cross else None},
+    }
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser()
-    ap.add_argument("sqlite"); ap.add_argument("--json"); ap.add_argument("--top", type=int, default=25)
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("sqlite")
+    ap.add_argument("--json")
+    ap.add_argument("--top", type=int, default=25)
+    ap.add_argument("--decode-only", action="store_true")
     a = ap.parse_args(argv)
-    dec, steps = decode_rows(load(a.sqlite))
-    s = summarize(dec, steps)
-    print("steps %.1f  busy %.1f us  span %.1f us  gaps %.1f us/step (%.1f%% of span)  boundaries %.1f/step  overlapped %.1f/step"
-          % (s["steps"], s["busy_us"], s["span_us"], s["gap_us"], 100 * s["gap_share_of_span"], s["boundaries_per_step"], s["overlapped_pairs"]))
-    print("histogram per step:", {k: round(v, 1) for k, v in s["hist"].items()})
-    print("upper bound us/step if this boundary disappeared (largest first):")
+    try:
+        s = summarize(decode_replays(load(a.sqlite), decode_only=a.decode_only))
+    except (ValueError, sqlite3.Error) as e:
+        ap.error(str(e))
+    print("steps %d  kernel sum %.1f us/step  trace span %.1f us/step" %
+          (s["steps"], s["busy_us"], s["span_us"]))
+    print("within-replay gaps %.1f us/step (%.1f%% of trace span), boundaries %.1f/step, overlaps %.1f/step" %
+          (s["gap_us"], 100 * s["gap_share_of_span"], s["boundaries_per_step"], s["overlapped_pairs"]))
+    cross = s["inter_replay"]
+    print("cross-replay %.1f us/step (%d boundaries; excluded from fusion ranking)" %
+          (cross["gap_us"], cross["boundaries"]))
+    print("within-replay histogram per step:", {k: round(v, 1) for k, v in s["hist"].items()})
+    print("within-replay kernel gaps only (largest first; not a speedup prediction):")
     for p in s["pairs"][:a.top]:
-        print("%7.1f us  %5.1f/step  mean %.2f  %s -> %s" % (p["us_per_step"], p["per_step"], p["mean_us"], p["a"], p["b"]))
+        print("%7.1f us  %5.1f/step  mean %.2f  %s -> %s" %
+              (p["us_per_step"], p["per_step"], p["mean_us"], p["a"], p["b"]))
     if a.json:
         with open(a.json, "w") as f:
-            json.dump(s, f, indent=1)
+            json.dump(s, f, indent=1, allow_nan=False)
     return 0
 
 
