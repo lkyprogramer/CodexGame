@@ -1,0 +1,45 @@
+/home/hhtele/inkling-lab-v3/venv-train/lib/python3.11/site-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+/home/hhtele/inkling-lab-v3/venv-train/lib/python3.11/site-packages/transformers/modeling_utils.py:3289: FutureWarning: `gradient_checkpointing_disable` is deprecated and will be removed in v6. Use `activation_checkpointing_disable` instead.
+  warnings.warn(
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw02_gaps.py:249: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  return float(loss), [p.grad.detach().float().clone() for p in params]
+[W1201 09:35:30.726332878 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 1845493760 bytes (free: 1636302848, total: 25280839680).
+[W1201 09:35:31.982182728 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2097152 bytes (free: 2621440, total: 25280839680).
+[W1201 09:35:31.200519732 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2097152 bytes (free: 2621440, total: 25280839680).
+[W1201 09:35:31.214073523 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 169869312 bytes (free: 170393600, total: 25280839680).
+[W1201 09:35:31.214241255 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 169869312 bytes (free: 170393600, total: 25280839680).
+bf16 repeat: loss equal True, routes equal True, gradient equal True
+Traceback (most recent call last):
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw02_gaps.py", line 376, in <module>
+    freeroute(sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 64)
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw02_gaps.py", line 352, in freeroute
+    loss_f, g_f = measure(model, params, ids)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw02_gaps.py", line 248, in measure
+    loss.backward()
+  File "/home/hhtele/inkling-lab-v3/venv-train/lib/python3.11/site-packages/torch/_tensor.py", line 623, in backward
+    torch.autograd.backward(
+  File "/home/hhtele/inkling-lab-v3/venv-train/lib/python3.11/site-packages/torch/autograd/__init__.py", line 395, in backward
+    _engine_run_backward(
+  File "/home/hhtele/inkling-lab-v3/venv-train/lib/python3.11/site-packages/torch/autograd/graph.py", line 1072, in _engine_run_backward
+    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hhtele/inkling-lab-v3/venv-train/lib/python3.11/site-packages/torch/autograd/function.py", line 366, in apply
+    return user_fn(self, *args)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw_model.py", line 97, in backward
+    dx, dw = ctx.mod.vjp(x, ctx.idx, w, dy)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw_model.py", line 186, in vjp
+    W1, W2 = self.chunk_weights(es, x.dtype)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw_model.py", line 157, in chunk_weights
+    first = self.w13.dense_many(es, dtype)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw_model.py", line 72, in dense_many
+    v = self.t.e4m3.index_select(0, c.reshape(-1)).view(*block.shape, 32) * block[..., None]
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 162.00 MiB. GPU 0 has a total capacity of 23.54 GiB of which 162.50 MiB is free. Including non-PyTorch memory, this process has 23.38 GiB memory in use. Of the allocated memory 22.72 GiB is allocated by PyTorch, and 194.55 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
