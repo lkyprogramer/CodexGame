@@ -59,7 +59,7 @@
 | S58 | [RoCoKV 原文](https://arxiv.org/html/2611.25433v1)，§2.2–2.4、图 4、表 1–2 与附录 C | arXiv:2611.25433v1。作者在 §3.1 注 1 说明计划在论文接收后公开源码，本次依据为论文 | [T61](../STRATEGY.md#rocokv) 的预算与排序对照、A40 性能及质量基线。跨遍复用为本项目扩展 |
 | S59 | 仓库三份文档（提交 `81dd605`）：`Inkling_4090_Engine_Optimization_Assessment_20261201.md`、`..._GR8_Independent_Optimization_Plan_20261130.md`、`..._KV_Independent_Exploration_Plan_20261130.md` | 见 [核实](../research/20261201/review.md) | T62、T60 的 KVX-00 / pi-adapted、GR8 / KV 处置表 |
 | S62 | v3.0.48 补读：2605.07721、2607.15456、2610.02383、2609.29812、2610.10381（正文与附录）；gr8 `8a6c3df7`、cql-handoff、antidoom、Loop-SGLang、vllm-rlt 源码（部分） | 同左 | T62、R4 / T61 的先验；见 [核实](../research/20261201/review.md) §8 |
-| S63 | 仓库 `docs/Inkling_4090_Automated_Research_Platform_Architecture_Plan_20261201.md`（提交 `8ec53d5`、`f3c122d`） | 全文已读，**未与代码核对，未实施**；单维护者 lab-research CLI（run / status / replay）、URL 交接包、P0–P5。其中“T59-B 未合入”“T37 阶段 A 无最终筛选”已过时（见 07） | 提案，不改变 M1 → T59-B → T53 → T52 的顺序 |
+| S63 | 仓库 `docs/Inkling_4090_Automated_Research_Platform_Architecture_Plan_20261201.md`。早版 `8ec53d5`、`f3c122d`，本轮评审基线 `6e48c60d`。 | v3.0.52 对照 `cbfeb12f` 的 KV 与投机路径、T62 CPU 枚举和 29 只读权限。早版的 T37/T59 状态以 07 的运行记录为准。 | [T63](07_tasks.md#t63-foundation) 为已排期的零 GPU 首个交付，CLI 和框架待实施。GPU 实验按 T53/T52、T60 等既有窗口。 |
 | S60 | 论文：2611.19446、2611.34147、2610.28577、2609.37725、2602.22603、2611.37942、2611.32954、2602.08686、2611.35534（图与参考文献未读） | 正文版本见 [核实](../research/20261201/review.md) §1 | 不采用 / DEFERRED 的依据，与 R4、T61 的先验 |
 | S61 | pi-adapted：`harness-hub/Inkling-2-Mini-pi-adapted` `14b5b5a` 与 GGUF `610e917`；`metazero/...-pi-adapted-GGUF` `22aa54b` | 卡片已读，权重未下载未加载 | T60 行为候选 |
 

@@ -5,7 +5,7 @@
 > **适用基线**：[lkyprogramer/inkling-4090-engine](https://github.com/lkyprogramer/inkling-4090-engine) 与 [lkyprogramer/CodexGame (`4090-report` 分支, v3.0.38)](https://github.com/lkyprogramer/CodexGame/tree/4090-report)
 > **目标硬件**：单卡 NVIDIA RTX 4090（Ada Lovelace `sm_89`，24,564 MiB GDDR6X，1,008 GB/s 峰值带宽 / ~950 GB/s 实测 SOL，72 MB L2，128 SMs；当前宿主平台 Xeon Silver 4216 + 62.46 GiB RAM + PCIe Gen3 x16 约 8.1 GB/s）
 > **目标模型**：`Inkling-2-Mini`（26.4B 循环 MoE，24 物理层 / 48 执行槽位，核心 12 层循环 3 遍，128 专家 Top-8，8 全局槽位 + 40 SWA 槽位）
-> **权限假设**：具备从应用层、Rust 运行时、CUDA/PTX 内核到 Linux 内核驱动（KMD / VFIO / NVML）的**最底层完全修改权限**
+> **29 的执行边界（2026-12-01）**　日常研究使用用户态引擎与 CUDA 工具。驱动、模块参数、时钟和全机权限维持现状。本文涉及底层权限的设想归隔离环境研究，29 的窗口与权限以 [Lab 现场规范](inkling-4090-lab-v3.0/docs/02_site_and_safety.md#ncu-on-demand) 和 [07 台账](inkling-4090-lab-v3.0/docs/07_tasks.md) 为准。
 > **制定日期**：2026-11-30
 
 ---
@@ -37,9 +37,9 @@ $$\text{TPS}_{\text{eff}} = \frac{\bar{\alpha}_{\text{spec}} \cdot \eta_{\text{l
 | **2. 碎片化 Kernel 启动空隙** | 799 个 kernel/步，CUDA Graph 下空隙仍占 **~11%（~0.91 ms）**；ShortConv/Router/Mix 等小核占 **~12%** | 持久/分块融合核可压至 **<3% 空隙** | `sm_89` 缺乏 Hopper PDL，799 次同步与中间激活 HBM 往返开销大 |
 | **3. 长上下文 Verify 计算墙** | 64K FP8 8-row Verify：`897 µs` 中 **627 µs（70%）为计算**，仅 239 µs（27%）为访存；200K 8 行占轮次主耗时 | Tensor Core FP8/INT8 QK MMA + FP16 累加 | 标量/SIMT 路径已达算力上限（K18 step 4 已证伪 `cp.async` 访存优化） |
 | **4. Prefill `mma3` 算力墙** | 2K Prefill 中 NVFP4 `mma3`（45.5%）+ Q8_0 `mma3`（17.3%）合计占 **62.8%** | `sm_89` 原生 INT8 / FP8 Tensor Core（330–660 TOPS） | 未启用原生 INT8/FP8 整数长归约核，且 MoE Prefill 归约仍可进一步去锁 |
-| **5. 硬件可观测性盲区与字节上限** | 因 `RmProfilingAdminOnly=1` **零 `ncu` 数据**（L2 命中率未知）；当前 `UD-Q4_K_XL` 单步有效搬运 **~3.0 GB/tok**（理论纯 Decode 上限 ~336 tok/s）；DSpark 上限 **114K** | 解除驱动锁获取真实 L2/Stall 计数；3-bit/混合量化压至 **~2.1 GB/tok**（纯 Decode 上限 ~450 tok/s） | 缺少硬件计数器导致微架构调优“盲打”；现有 Q8_0 Attention 占比过高推高总字节数 |
+| **5. 硬件可观测性盲区与字节上限** | 72 MiB 是 L2 容量。旧版对 `UD-Q4_K_XL` 的约 3.0 GB/token 与约 336 tok/s 上限为推算，DSpark 的 114K 限制属当时配置。L2 sector 命中与 DRAM 实读缺测。 | 用 T53 时间线、编译资源和热点 kbench 筛选。需要区分缓存复用与访存等待时，按 F1 申请针对该热点的诊断。旧稿的 3-bit/混合量化目标约 2.1 GB/token、约 450 tok/s，同样待测。 | 独立记录实际采集范围、是否改变实现选择和无 profiler 的整请求结果。 |
 
-> **关键认知跃迁**：纯靠常规单算子小修小补（如 K14/K15/K3 均因收益 <3% 被否决）已逼近当前 `UD-Q4_K_XL + 3-Loop + 799-kernel` 范式的边际拐点。要将 4090 性能推向极致（例如 **1K 混合推测向 400–550+ tok/s 突破、纯 Decode 向 210–260+ tok/s 突破、Prefill 翻倍至 2–3×、长上下文稳守 200K–512K**），必须同时在**微架构/内核范式、量化/原生整数计算、二维推测与循环动力学、分层 KV 与最底层驱动权限**五个层面开启多分支协同探索。
+> **关键认知跃迁**：纯靠常规单算子小修小补（如 K14/K15/K3 均因收益 <3% 被否决）已逼近当前 `UD-Q4_K_XL + 3-Loop + 799-kernel` 范式的边际拐点。要将 4090 性能推向极致（例如 **1K 混合推测向 400–550+ tok/s 突破、纯 Decode 向 210–260+ tok/s 突破、Prefill 翻倍至 2–3×、长上下文稳守 200K–512K**），可从微架构、量化、推测、循环和分层 KV 中按真实任务证据选一个候选，硬件计数器按 F1 的条件启用。
 
 ---
 
@@ -66,7 +66,7 @@ $$\text{TPS}_{\text{eff}} = \frac{\bar{\alpha}_{\text{spec}} \cdot \eta_{\text{l
 | [LoomKV (arXiv:2611.32954)](https://arxiv.org/abs/2611.32954) | per-head 3-bit 高字节**完全无损压缩**（BF16 压至 71%，FP8 压至 85–87%）+ 原地解压融合核 + 分层换出 | 轻量校准 | 无损扩展 8 个全局槽位与 DSpark 114K 上限 | Branch E |
 | [CompilerKV (arXiv:2602.08686)](https://arxiv.org/abs/2602.08686) | 离线 CQL 编译 **<100 KB 查表**常驻 L2，单轮长文 Prefill KV 压至 1.56%–6.25%（128K RULER 保持高分，解码提速 2.45×+） | 离线编译 / 可迁移 | 单轮超长文档（128K–1M）的极速显存/带宽破壁模式 | Branch E |
 | [Letting Models Manage Context (arXiv:2611.34147)](https://arxiv.org/abs/2611.34147) | 模型自主折叠事件 + **Suffix KV Reuse**（未改后缀近似复用，减少 4–15% Prefill，8K–32K 紧预算收益最大） | 模型能力 / 引擎支持 | 适配 24 GB 多轮 Agent 长周期任务 | Branch E |
-| [QuixiAI/nvdriver](https://github.com/QuixiAI/nvdriver) | 净室 Rust 驱动：`unpriv_profiling=1`、**`unlock_ada_tensor=1`**（Pre-GSP 解锁 Ada FP32 累加）、ReBAR1 / BAR1 P2P | 无（内核模块） | 行使最底层权限解锁 `ncu`、探索 Ada 隐藏算力与多卡 P2P | Branch F |
+| [QuixiAI/nvdriver](https://github.com/QuixiAI/nvdriver) | 净室 Rust 驱动：`unpriv_profiling=1`、**`unlock_ada_tensor=1`**（Pre-GSP 解锁 Ada FP32 累加）、ReBAR1 / BAR1 P2P | 无（内核模块） | 隔离环境的驱动研究参考。29 的计数器权限依据原厂 R610 和 Lab F1 条件 | Branch F |
 | [CUDA Locality (arXiv:2611.07535v1)](https://arxiv.org/html/2611.07535v1) | 开源驱动 `_kbusUpdateStaticBar1VAMapping_TU102` 连续页合并修复（`cuMemCreate` 提速 **7.02×**）+ 预热内存池 | 无（驱动补丁） | 消除 `crates/mem` 动态 VMM 分配引发的驱动屏障与 TLB 抖动 | Branch F |
 
 ### 2.2 明确排除 / 降级项（避坑清单，避免浪费研发周期）
@@ -180,13 +180,13 @@ $$\text{TPS}_{\text{eff}} = \frac{\bar{\alpha}_{\text{spec}} \cdot \eta_{\text{l
 
 ### Branch F：最底层驱动、硬件解锁与可观测性分支（行使最底层权限的降维打击）
 
-> **前提说明**：原 `02_site_and_safety.md` 为保护实验机设定了“绝对不动驱动”红线；现既已开放**最底层修改权限**，本分支是撬动上述所有分支精度与物理天花板的**最高杠杆支点**（高风险内核改动务必先在 VFIO 虚拟机或隔离环境验证）。
+> 29 的 F1 由 Lab 按热点单次评估。下文 F2/F3 的硬件与驱动设想限于另行决定的隔离环境，29 执行顺序以 07 为准。
 
 - **第一性原理目标**：打破“零 `ncu` 观测盲区”、拓宽 RTX 4090 物理带宽与隐藏算力上限、消除驱动层 VMM 内存管理抖动。
 - **核心技术方案**：
-  1. **F1（立即执行，零风险）：解除 `RmProfilingAdminOnly=1`，打通 `ncu` 硬件计数器闭环**
-     - 在 `/etc/modprobe.d/nvidia.conf` 配置 `options nvidia NVreg_RestrictProfilingToAdminUsers=0`（或直接以 root 运行 `ncu`），第一时间采集四大核心真相：
-       1. **72 MB L2 Cache 对 3-Loop Core 权重的真实命中率**（验证第 2、3 遍循环权重究竟有多少留在 L2，指导 L2 持久化策略 `cudaAccessPropertyPersisting` 与 Tile 调度）；
+  1. **F1　关键路径存在未决问题时定向使用 ncu**
+     - 先用同一真实负载的 nsys、ptxas 和 CUDA event 单变量对照。若仍有会改变实现选择的两种解释，按[计数器权限与测量条件](inkling-4090-lab-v3.0/docs/02_site_and_safety.md#ncu-on-demand)申请独占短测。在以下问题中只选与该决策直接相关的一项。
+       1. 对固定访问序列比较三遍 core 的 L2 sector 命中与 DRAM 读取，注明测量 kernel、访问类型及前序缓存条件，再判断是否值得调整 tile 或缓存策略。
        2. `Q8_0 T=1 multi_mma`（540 GB/s）的精确 Warp Stall 归因（`stall_long_scoreboard` vs `stall_lg_throttle` vs `stall_barrier`）；
        3. `NVFP4` MoE（830 GB/s）与 950 GB/s SOL 之间的最后 120 GB/s 损耗去向；
        4. 799 个 kernel 在 CUDA Graph 下的精确 SM 占用率与波次尾部损耗。
@@ -218,7 +218,7 @@ $$\text{TPS}_{\text{eff}} = \frac{\bar{\alpha}_{\text{spec}} \cdot \eta_{\text{l
 
 | 探索分支 | 攻击的核心物理项 | 理论端到端收益（相对 `v3.0.38`） | 精度/无损性 | 工程复杂度 | 硬件/系统风险 | 推荐优先级 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Branch F1/F2**（`ncu` 解锁 + 显存超频锁频） | 观测盲区 + 物理带宽 $BW_{\text{peak}}$ | **+7%–12%** 全局线性提速 + 100% 精准归因 | 严格 bit-exact | 极低（1–2 天） | 低（控温稳压） | **P0（立刻执行）** |
+| **Branch F1/F2** | F1 定向硬件归因，F2 为隔离环境的物理带宽研究 | F1 的产物是可复核的指标，F2 的收益需独立验证 | 按实际候选验证 | 取决于热点 | F1 窗口及账号权限单独核准 | 29 按需 F1，F2 仅作隔离研究 |
 | **Branch C1/C2/C4**（Draft Calib + StairCut + Radix Top-p） | $\bar{\alpha}_{\text{spec}}$ 与采样延迟 | 采样/混合推测 **+15%–30%**，长上下文零倒挂 | **严格无损** | 低（1 周） | 极低 | **P0（立刻执行）** |
 | **Branch D1**（`LoopCD-Hidden` 减深度） | 循环深度 $\eta_{\text{loop}}$ | 2-Loop 提速 **+25%–33%**（若 KL/评测过线） | 近似（需基准门禁） | 极低（2–3 天） | 极低 | **P0（立刻验证）** |
 | **Branch A1/A3**（SM89 Attn 重写 + TC Verify Attn） | $BW_{\text{eff}}$ + Verify $T_{\text{compute}}$ | 1K Plain **+12%–16%**；200K Verify **+35%–55%** | 严格无损 / 极低 KL | 中高（2–3 周） | 低 | **P1（核心主攻）** |
@@ -230,7 +230,7 @@ $$\text{TPS}_{\text{eff}} = \frac{\bar{\alpha}_{\text{spec}} \cdot \eta_{\text{l
 | **Branch F3/F4**（VMM 驱动补丁 + `nvdriver` Ada 解锁） | 驱动屏障 + FP32-acc 隐藏算力 | VMM 分配 **7×**；若 Ada 解锁成功 Prefill 最高 **~1.5–2×** | 严格无损 | 极高（内核级） | **极高（须 VFIO）** | **P3（沙箱探索）** |
 
 > **叠加效应理论上限推演（单卡 RTX 4090）**：
-> - **严格无损路线（F1/F2 + A1/A2/A3 + C1/C2/C4 + B2）**：1K Plain Decode 有望从 150.5 tok/s 推升至 **205–230 tok/s**；T21 混合推测从 257.6 tok/s 推升至 **340–400 tok/s**；200K DFlash2 从 192.5 tok/s 推升至 **270–310 tok/s**；Prefill 提速 **2×+**。
+> - **严格无损路线（旧版含 F2 带宽假设的理论外推，29 排期独立）**：1K Plain Decode 有望从 150.5 tok/s 推升至 **205–230 tok/s**；T21 混合推测从 257.6 tok/s 推升至 **340–400 tok/s**；200K DFlash2 从 192.5 tok/s 推升至 **270–310 tok/s**；Prefill 提速 **2×+**。
 > - **极限全栈路线（叠加 B1 SQ4 + B3 TFQ3 字节压缩 + D1/D2 2-Loop + C3 2DSD）**：1K Plain Decode 理论可冲击 **280–340 tok/s**，混合推测理论可冲击 **450–600+ tok/s**（在消费级 RTX 4090 上逼近甚至局部追平 RTX 5090 默认推理水平）。
 
 ---
@@ -238,17 +238,17 @@ $$\text{TPS}_{\text{eff}} = \frac{\bar{\alpha}_{\text{spec}} \cdot \eta_{\text{l
 ## 五、分阶段执行路线图与实验门禁规范
 
 ### Phase 0（第 1–2 周）：观测闭环与零成本“快赢”收割
-1. **解除 `ncu` 权限（F1）**：开启 `NVreg_RestrictProfilingToAdminUsers=0`，完成 `v3.0.38` 全量 `ncu` 基线画像（重点输出 72 MB L2 命中率与 `multi_mma` Stall 报告），并跑完既定的 **T53 全面重测**。
-2. **立即验证 3 项低成本高回报改动**：
+1. **T53 性能基线与 F1 条件**。用时间线、真实热点 kbench 和无 profiler A/B 完成已登记测量。只有指定的缓存或 stall 证据会改变实现决策时，再申请该次采集。
+2. **低成本候选沿各自任务门安排**
    - 落地 **Draft Calibration 标量温度校准（C1）**（尤其在 T50 采样模式下实测）；
    - 落地 **`LoopCD-Hidden`（D1）**，在 `2-Loop + LoopCD` 与 `3-Loop` 之间跑 KL、Passkey、代码与数学评测；
-   - 测试 **GDDR6X 稳定超频与锁频（F2）**，确立新物理带宽基线。
+   - F2 的物理带宽假设留在独立硬件环境。29 使用现有时钟，记录实际频率与温度。
 3. **启动 StairCut 阶梯表采集（C2）**：自动扫描 4090 上不同上下文与验证行数的真实延迟曲线。
 
 ### Phase 1（第 3–6 周）：微架构重铸与计算墙破壁（纯工程无损主线）
 1. **重写 SM89 Attention 投影核（A1）与 Tensor-Core 多行 Verify Attention（A3）**：参考 `gn-kernels` 与 `TensorFold`，消灭 540 GB/s 带宽洼地与 70% SIMT 计算墙。
 2. **Prefill 双核升级（B1 + B2）**：落地 `Strata` 风格的**无原子 MoE 归约**，并启动 `Shifter Quantization (SQ4)` 原生 INT8 Prefill 核原型。
-3. **Scoped Persistent Megakernel（A2）**：基于 `ncu` 真实 L2 数据，先落地 **Track B 加载期预计算**与 **单 Slot 微核融合**，再推进 **Track C 核内融合 DSpark**。
+3. **Scoped Persistent Megakernel（A2）**：依据真实请求的时间分解与受控消融，有需要时补 F1 的缓存证据，先落地 **Track B 加载期预计算**与 **单 Slot 微核融合**，再推进 **Track C 核内融合 DSpark**。
 
 ### Phase 2（第 7–12 周）：字节墙、循环深度与长上下文协同突破
 1. **权重表示升级（B3）**：结合 `llama.cpp v1.1.0 --target-size` 与 `TFQ3` 打造 14–16 GB 级极致混合量化包，并引入 **4-bit 独立草稿 LM Head** + **Grouped Radix Top-p**。

@@ -139,7 +139,7 @@ T53 同时测 prefill 图的 capture、instantiate、launch、执行、同步与
 
 短对话、长文拷贝、代码生成和高熵工具参数应分桶。对每桶比较真 plain、加载草稿的 plain、单 DSpark、单 DFlash2；在容量允许时再测双草稿静态切换。先固定 k，记录真实提交的 token 数、已向客户端交付的数、拒绝数和尾轮丢弃数。核心成本是同桶 **总轮次时间 / 实际提交 token 总数**，最后再加 prefill 和工具时间。平均接受率相同的两种方案，可能因 verify 行数、专家并集和尾轮浪费而有相反的净收益。
 
-当前 burst 策略可根据接受长度调 k，轮次图内还会生成给下一轮用的草稿。要同时标记 `verified_k`、`drafted_next_k`、draft、verify、commit、同步和交付的时间。T55 先离线估算有限策略表（plain/草稿/k），再在未见混合轨迹上配对，计入切换和冷启动成本。oracle 相对 burst 优势不足 1.5% 时，只做 plain 与草稿源门控。T57 先量 DFlash2 head 的整轮占比，低于 5% 则结案。通过才测草稿端 4-bit 或 shortlist，记录提案召回、接受损失和每提交 token 用时。目标 head 始终完整。[实际策略](https://github.com/lkyprogramer/inkling-4090-engine/blob/6d735ca80b4798a7c7e043257e217134e8fe2225/crates/model/src/dspark.rs) · [轮次图与提交](https://github.com/lkyprogramer/inkling-4090-engine/blob/6d735ca80b4798a7c7e043257e217134e8fe2225/crates/model/src/inkling.rs#L1069)
+当前 burst 策略可根据接受长度调 k，轮次图内还会生成给下一轮用的草稿。要同时标记 `verified_k`、`drafted_next_k`、draft、verify、commit、同步和交付的时间。T55 先列出日志中已试的动作、接受数和成本，替代动作按支持范围估计。留出混合轨迹用相同前史对 burst 配对，计入切换和冷启动。裁剪动态 k 只适用于能证明收益上界或配对实测区间上界低于 1.5% 的域，缺测留待验证。[T55 判据](docs/07_tasks.md#t55-evidence) T57 先量 DFlash2 head 的整轮占比，低于 5% 则结案。通过才测草稿端 4-bit 或 shortlist，记录提案召回、接受损失和每提交 token 用时。目标 head 始终完整。[实际策略](https://github.com/lkyprogramer/inkling-4090-engine/blob/6d735ca80b4798a7c7e043257e217134e8fe2225/crates/model/src/dspark.rs) · [轮次图与提交](https://github.com/lkyprogramer/inkling-4090-engine/blob/6d735ca80b4798a7c7e043257e217134e8fe2225/crates/model/src/inkling.rs#L1069)
 
 T56 的 prompt lookup 保持 `DEFERRED`。v3.0.41 在 T21 的 16 条短提示对话上做了 CPU 匹配，n=8/4 的命中轮不足 15%，未达联合门；n=2 的 sc 字面两个数值达标（19.0%、1.12），但“多于同轮 DSpark”没有配对测量（用的是全部轮平均 3.12），所以未判定；n=16 未跑（v3.0.43 更正）。代码编辑、RAG 和长文复制等负载没有留存的输出 token，收集相应轨迹后再测。[T56 执行记录](docs/07_tasks.md)
 
@@ -232,7 +232,7 @@ T58 先做 LoopCD-Hidden 的 L0/L1 与早退 margin 测量，保持 decode 路�
 
 | 阶段 | 交付与依赖 | 何时停止或前进 |
 |---|---|---|
-| 立即，CPU | 核对 M1 后继队列、脚本身份与外层负控。T59/T60 准备历史反例、独立 oracle、实际客户端与任务清单。T53 准备双版本和输入锁。T54 读旧输出、T55 算 oracle、T56 的复制类轨迹准备也可并行 | 补齐身份并验证负控制。T53 的性能准备可独立推进 |
+| 立即，CPU | 核对 M1 后继队列、脚本身份与外层负控。[T63](docs/07_tasks.md#t63-foundation) 接 T62 的逐项 CPU 回执，并与 T59/T60 共用真实 pi 的 8 题 tiny、工具初态、独立 verifier 与 KVX-00 逐轮账本。T53 准备双版本和输入锁。T54 读旧输出、T55 核查已观测动作覆盖、T56 的复制类轨迹准备也可并行 | 补齐身份并验证负控制。T53 的性能准备可独立推进 |
 | 窗口一，M1 | 先确认 vlen 八种子结果，再用单 GPU 进程配对筛 T37。T38 的梯度参考和更新实现就绪后再配对。保留各臂有效预算、泛化及计时 | 以训练退出码、guard 返回码和种子验收确认完成。筛选有效结束或到停止线后交回 GPU 窗口 |
 | 窗口二，T53 | 约 2 GPU·h 为原估算，按第 5 节固定长度/版本交替。交付每桶重复结果、占用、当前热点和一次 K18/K13 投入判断 | 旧控制臂/当前运行不可比、某长度 OOM 或波动盖过差异，单列该桶；不借别的运行填数 |
 | 后续既定模型窗口，T52 | T53 后做 LPW 前置。没有合格深度信号或 packed backward 时结束此方向。数据、教师和候选的生成与训练分时用卡 | LPW01/02 及教师采集计入 ≤10 GPU·h 首轮总额。入口通过后使用剩余额度筛选 S11/W31/W33 并测 B0 |

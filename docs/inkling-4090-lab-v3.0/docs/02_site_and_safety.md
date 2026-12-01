@@ -53,10 +53,20 @@
 
 | 风险 | 说明 | 本包的处理 |
 |---|---|---|
-| 性能计数器权限 | Nsight Compute 读取 GPU 计数器，默认需要 root 或驱动模块参数 `NVreg_RestrictProfilingToAdminUsers=0`。修改该参数属于改驱动配置 | **不做**。用 CUDA event 计时、`kbench`、Nsight Systems 的 CUDA trace（不需要计数器）；确实需要 ncu 时请用户决定 |
+| 性能计数器权限 | 29 使用 R610，当前普通研究账号无 profiling 节点读权限。全机参数 `NVreg_RestrictProfilingToAdminUsers=0` 会向所有已有 GPU 访问权的普通用户开放计数器。 | 保持现有配置，用时间线和事件计时推进。定向采集按[下列条件](#ncu-on-demand)单独决定。 |
 | 时钟与功耗 | `nvidia-smi -lgc/-pl/-pm` 改变 GPU 状态 | 禁止；只读取并记录时钟 |
 | GPU 故障恢复 | Xid 或卡死后的 `nvidia-smi -r` / 模块重载 | 禁止；停止实验，记录 `dmesg` 中可读的部分（若无权限则记“无法读取”），通知用户 |
 | 容器 | tqllm 的 Docker 镜像使用宿主驱动，镜像内的 CUDA 12.8+ 用户态库要求驱动 ≥ 570 | 610 满足要求，不改驱动；但只有在用户同意后才运行 |
+
+<a id="ncu-on-demand"></a>
+
+### 29 的 ncu 按需诊断
+
+2026-12-01 只读核对，驱动 `610.57.04`、ncu `2023.3.1`、`RmProfilingAdminOnly=1`，`hhtele` 对现有 `profiler-context` 和 `profiler-device` 设备节点均无读权限。默认采 nsys CUDA 时间线、`-Xptxas -v` 编译资源、真实形状的 kbench/CUDA event，再以无 profiler 的配对请求计净收益。L2 命中率、DRAM 实读和 warp stall 在回执注明“未采集”。[K18 单变量对照](../tools/k18/results/step0.txt)
+
+启用条件是 T53 或同身份的真实请求已定位关键路径，现有计时与单变量消融仍无法区分两种会导致不同实现选择的解释。例如，长上下文 attention 是否应减少 DRAM 读取，还是增加在途加载。申请列出一个 kernel、代表形状、基准/候选、能区分解释的指标与短窗口上限。由维护者另行批准后，管理员可在独占窗口只给研究账号临时授予所需的 R610 节点访问权限，先核实 `profiler-context` 是否支持本机工具的目标指标。若需设备级权限，再单独决定范围。窗口结束后收回临时授权并复核权限。Lab 自动化维持现有驱动、全机参数与时钟配置。[NVIDIA 对 R610 权限作用域的说明](https://developer.nvidia.com/nvidia-development-tools-solutions-err_nvgpuctrperm-permission-issue-performance-counters)
+
+72 MiB 是 L2 容量。命中率按特定 kernel/范围和 sector 请求计算，可同采实际 DRAM 字节或相应 stall。记录工具、指标分母、预热、replay 与 cache-control。本机 ncu 默认按 kernel 回放、清缓存并尝试锁基础时钟。研究热态复用时用 application 或适用的 range replay 重现同一前序，记录 `--cache-control none`，并用 `--clock-control none` 保持 Lab 时钟设置。对照臂沿用相同条件。采集结果解释机制，采用由无 profiler 的整请求和对应任务检验。[Nsight Compute 缓存控制](https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#cache-control)
 
 ## 4. 生产窗口
 
