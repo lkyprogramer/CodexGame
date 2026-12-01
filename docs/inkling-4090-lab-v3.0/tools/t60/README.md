@@ -52,3 +52,19 @@ T60_TEST_NODE=/Users/luo/.nvm/versions/node/v22.19.0/bin/node \
 T60_QCB_ROOT="$qcb_root" T60_TEST_ISOLATED=1 \
 python3 -B -m unittest discover -s tests -p 'test_t60*.py'
 ```
+
+## R01 实测与离线复判
+
+R01 的两臂使用同一受测二进制，`base` 表示 plain，`cand` 表示默认 DSpark k=6。原始采集程序的退出码为 1，代表有任务未通过。判定器能在保留这个失败分母的情况下逐请求核对实际服务。[分题结果](results/r01_20261201.md) · [台账与暂停项目](../../docs/07_tasks.md#r01-handoff)
+
+将 29 的 `gpu-01/pi-controller-R01.tar.gz` 解包到 `$CONTROL`，将 29 的 `gpu-01/pi-R01` 服务归档放在 `$ENGINE`。从 Lab 包根目录使用已有归档即可复算，`$OUT` 为本次新建目录。
+
+```bash
+for arm in base cand; do
+  python3 -IB tools/t60/check_arm_engine.py "$CONTROL/pi-R01/$arm" "$ENGINE/$arm" > "$OUT/$arm.joined.json"
+  python3 -IB tools/t60/kvx00.py measure --arm-dir "$CONTROL/pi-R01/$arm" --engine-dir "$ENGINE/$arm" \
+    --tokens "$CONTROL/pi-R01/$arm.tokens.json" --output "$OUT/$arm.kvx.json"
+done
+```
+
+新实验在所属服务退出前，用 `kvx00.py collect --url "$URL" --arm-dir "$ARM_DIR" --output "$TOKEN_FILE"` 保留其实际 prompt IDs。R01 的清单在 `c7b660b8`；当前清单新增了初始工作区时间。用当前清单对 R02 单独编号，避免混用两次实验的输入身份。
