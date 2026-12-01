@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.48 · 2026-12-01
+
+- 补读（review.md §8）：5 篇循环模型 KV 论文、Loop-SGLang / vllm-rlt、gr8 / cql / antidoom 源码、论文图（SVG 转 PDF 逐张看）。
+- 更正：`sm_89 没有 FP8 MMA` 过宽（专有的是 MXFP8 block_scale）；NOOA prefill 节省 1.0–15.1%；SpecZip 接受率 98.96–101.46%。
+- T62：gr8 的规则比我们保守 1 行；`Session::reset` 不清草稿环，GPU 验证须用脏环；oracle 补三类压力用例（72 组）。
+- R4 / T61：MELT、LLA、CDB 一致指向未训练共享不可用；ResidualQuant 登记为有损备选（DEFERRED，门为 T53 的全局层读占比）。
+
 ## v3.0.47 · 2026-12-01
 
 - T62 第 0 步（CPU 读窗 oracle `tools/t62/oracle.py` 与单测）完成，结果与负控见 07。

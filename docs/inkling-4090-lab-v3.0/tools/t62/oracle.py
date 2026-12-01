@@ -50,6 +50,51 @@ def check(P, W, nblk, chunk, capacity, tmax, skip):
                 return False
     return True
 
+def simulate(segments, W, nblk, capacity, tmax, extra=0, dirty=True):
+    """Prefill 'segments' of chunk sizes in order (several calls = incremental prefill), then one
+    draft round after each call. Returns False if a round reads a missing or stale row.
+    dirty: the ring starts full of rows of an earlier request (Session::reset does not clear it).
+    extra: skip this many rows more than the rule allows (negative control)."""
+    rows, is_ring = ring_rows(W, nblk, tmax, capacity)
+    slot = lambda p: p % rows if is_ring else p
+    owner = {r: "old" for r in range(rows)} if dirty else {}
+    pos = 0
+    for sizes in segments:
+        P = pos + sum(sizes)
+        limit = max(0, first_row_read(P, W, nblk, capacity) - 1) + extra
+        for t in sizes:
+            if not pos + t <= limit:  # whole chunk below the limit is skipped
+                for p in range(pos, pos + t):
+                    owner[slot(p)] = p
+            pos += t
+        # the first round after this call; the block's own keys are written by the draft itself
+        seen = dict(owner)
+        for p in range(pos, min(pos + nblk, capacity)):
+            seen[slot(p)] = p
+        for lo, L in reader_rows(pos, W, nblk, capacity):
+            if any(seen.get(slot(k)) != k for k in range(lo, L)):
+                return False
+    return True
+
+def stress():
+    """Dirty ring, incremental prefill, halved and tiny chunks."""
+    plans = [[[2048] * 6], [[2047, 1] * 4], [[1] * 40 + [2048] * 5], [[1024] * 9 + [512, 256, 1]],
+             [[2048] * 3, [300], [2048, 2048, 7], [1]], [[4096 // 2] * 2, [1] * 5, [2048] * 4],
+             [[5], [2048] * 5, [2, 1, 1]], [[1024] * 7, [1024, 512]]]
+    n = bad = neg = neg_caught = 0
+    for W in (16, 128, 2048):
+        for nblk in (1, 4, 8):
+            for segs in plans:
+                cap = sum(map(sum, segs)) + 64
+                n += 1
+                bad += not simulate(segs, W, nblk, cap, 2048)
+                # negative control: skip a row past the rule, only meaningful if it removes a read row
+                total = cap - 64
+                if total > W + 2048 + 1:
+                    neg += 1
+                    neg_caught += not simulate(segs, W, nblk, cap, 2048, extra=W + 2048)
+    return n, bad, neg, neg_caught
+
 def main():
     W_list, B_list = (4, 16, 128, 2048), (1, 4, 8)
     n = bad = 0
@@ -81,7 +126,9 @@ def main():
     s = skipped_chunks(204800, 2048, 8, 2048, 204800 + 2048)
     print("cases", n, "bad", bad, "| negative control: one extra chunk caught", neg_caught, "/", neg_total)
     print("P=204800 W=2048 B=8 chunk=2048: skip", s, "of", 204800 // 2048)
-    return 1 if bad or neg_caught != neg_total else 0
+    sn, sbad, sneg, scaught = stress()
+    print("stress (dirty ring, incremental prefill, odd chunks): cases", sn, "bad", sbad, "| over-skip caught", scaught, "/", sneg)
+    return 1 if bad or neg_caught != neg_total or sbad or scaught != sneg else 0
 
 if __name__ == "__main__":
     sys.exit(main())
