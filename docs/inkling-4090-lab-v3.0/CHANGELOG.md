@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.70 · 2026-12-01
+
+- **K20 三 Q 头共享 K/V 的单步分片注意力（原型，`ASTRAL_ATTN_HEADS3=1`，默认关）**：二进制 `4a12c4a8…`（`k20-heads` `ccb2ea4`，补丁 `tools/k20/k20.patch`，未推、未合并）。`splith3_kv8` 167 寄存器、无 spill，比 `splitm4_kv8` 168 略小。逐位一致：T20 B + D 的 f16 / KV8 各 1,176 文件 0 差异，`t45-diff` 在 30,000 / 65,528 / 130,936 / 200,696 全同且路径标记存在；65K / 128K / 200K 的 token 列表 off / on 相同。global visit −16.8% / −18.3%，decode 128K +6.2% / 200K +8.3%；**按 04 原文的门判 NO_BENEFIT**：200K、256 token 的整请求 +0.181 s 没超出散布 0.229 s（128K n 256 / 1,024 与 200K n 1,024 超出）。是否放宽门由用户决定，默认不改。
+- **v1 门比 04 的宽**（`k20.sh`，`5af39ce`：只看单步 ≥ 1%，没有 visit 与整请求）。v2 门（`k20_v2.sh`，`3633b4e`）在 v2 运行前提交；v1 的 128K 长文本 token 比较因脚本变量 `$L_$m` 写错被覆盖，v2 重做。v1 与 v2 的回执在 `tools/k20/results/`。
+- **更正（文字与归档，不改门、题池与已冻结哈希）**：`data_contract.json` 的模板与“第二公式”说法、Java 没有变异测试、`mutants_check` 静默跳过 1 道 0 变异题（`code-dev-0009`）、沙箱 Java 路径没有 `RLIMIT_AS` 与 seccomp；FP32 余弦的 1e-4 误差使 `cos ≥ 0.9999` 这半个门很弱；gap3 bf16 成因是推断；LPW01 修正键数字未在沙箱重判；`t52-token-ids` 首次单测 20 过 1 败（错在我的测试辅助函数，改测试后 21 / 21），该二进制没有跑 G2，`Cargo.lock` 取自 `inkling-host-0457bc1/candidate`；`gaps2` 归档补回 `tiny_a.err`、`tiny_b.err`；07 补 v3.0.67–69 与 K20 的执行记录行；`tools/t52/README.md` 的 LPW03 状态与 `data_contract.json` 的 LPW 预算（约 4.2 h）更新。
+
+
 ## v3.0.69 · 2026-12-01
 
 - **T52 LPW02 收尾运行（门先提交 `a71d8f3`，`tools/t52/final_contract.json`）**：32 条完整短样本（引擎 R3，精确 token id）的 R1 / R3 完整训练（累积 8、warmup + 衰减）与新进程重载逐位一致；R1 累积 8 在 256 / 512 / 1,024 每步 34.78 / 36.67 / 39.27 s；`final_input` 的 eps 1e-4 重门 8 / 8。GPU 约 1.1 h，LPW02 累计约 3.4 h，超过 §6.3 建议的 2 h（粗估）。

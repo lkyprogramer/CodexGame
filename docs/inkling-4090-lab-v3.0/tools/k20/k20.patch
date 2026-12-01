@@ -1,0 +1,193 @@
+diff --git a/crates/kernels-src/cu/inkling.cu b/crates/kernels-src/cu/inkling.cu
+index d881980..ccbc54c 100644
+--- a/crates/kernels-src/cu/inkling.cu
++++ b/crates/kernels-src/cu/inkling.cu
+@@ -1366,6 +1366,141 @@ extern "C" __global__ void __launch_bounds__(128) astral_ink_attn_splitm8_kv8(
+     float* __restrict__ part, const int* __restrict__ pos_p, unsigned heads, unsigned kv_heads, unsigned n_rel,
+     unsigned extent, unsigned window, float scale, unsigned capacity, unsigned max_splits, unsigned rows, unsigned nz) { attn_splitm_body<true, 8, 8>(q, r, sink, kc, vc, rel_bias, part, pos_p, heads, kv_heads, n_rel, extent, window, scale, capacity, max_splits, rows, nz); }
+ 
++// K20: one decode step, the H = heads / kv_heads query heads of one KV head per block. Every key's
++// K / V is loaded and decoded once for all H heads (attn_split_body loads it once per head). Per
++// head the arithmetic is attn_split_body<KV8, GK>'s (same chunks, key groups, masks, updates), so
++// the part written for each head is bit-identical to that kernel's. Global slots only (window 0);
++// one row (ntok == 1). blockIdx.x = kv head; blockIdx.z = 0.
++template <bool KV8, unsigned GK, unsigned H>
++__device__ __forceinline__ void attn_splith_body(
++    const float* __restrict__ q, const float* __restrict__ r, const float* __restrict__ sink,
++    const __half* __restrict__ kc, const __half* __restrict__ vc, const float* __restrict__ rel_bias,
++    float* __restrict__ part, const int* __restrict__ pos_p, unsigned heads, unsigned kv_heads, unsigned n_rel,
++    unsigned extent, unsigned window, float scale, unsigned capacity, unsigned max_splits, unsigned rows) { PDL_WAIT();
++    constexpr unsigned HD = 128;
++    (void)window;
++    const unsigned kvh = blockIdx.x, sp = blockIdx.y;
++    const unsigned pos = min((unsigned)pos_p[0], capacity - 1u);
++    if (sp * ATT_CHUNK > pos) return;
++    const unsigned warp = threadIdx.x >> 5, lane = threadIdx.x & 31u;
++    const unsigned width = kv_heads * HD;
++    float4 qv[H];
++    float rs[H], sk[H], m[H], l[H], a0[H], a1[H], a2[H], a3[H];
++#pragma unroll
++    for (unsigned i = 0; i < H; ++i) {
++        const unsigned h = kvh * H + i;
++        qv[i] = reinterpret_cast<const float4*>(q + (u64)h * HD)[lane];
++        rs[i] = lane < n_rel ? r[(u64)h * n_rel + lane] : 0.0f;
++        sk[i] = sink[h];
++        m[i] = -INFINITY; l[i] = 0.0f; a0[i] = 0.0f; a1[i] = 0.0f; a2[i] = 0.0f; a3[i] = 0.0f;
++    }
++    for (unsigned start = sp * ATT_CHUNK; start <= pos; start += gridDim.y * ATT_CHUNK) {
++    const unsigned end = min(pos + 1, start + ATT_CHUNK);
++    for (unsigned j0 = start + warp; j0 < end; j0 += 4u * GK) {
++        float4 kf[GK];
++        uint2 vr[GK];
++        float ks[GK], vsc[GK];
++        unsigned dist[GK];
++#pragma unroll
++        for (unsigned u = 0; u < GK; ++u) {
++            const unsigned j = j0 + 4u * u;
++            const bool ok = j < end;
++            const unsigned jj = ok ? j : j0;
++            const u64 prow = kv_row(jj, rows);
++            const u64 row = prow * width + (u64)kvh * HD;
++            ks[u] = scale;
++            if constexpr (KV8) {
++                kf[u] = e4m3x4(reinterpret_cast<const unsigned*>(reinterpret_cast<const unsigned char*>(kc) + row)[lane]);
++                vr[u].x = reinterpret_cast<const unsigned*>(reinterpret_cast<const unsigned char*>(vc) + row)[lane];
++                const u64 si = prow * kv_heads + kvh;
++                ks[u] *= kv8_scales(kc, rows, width)[si];
++                vsc[u] = kv8_scales(vc, rows, width)[si];
++            } else {
++                const uint2 kr = reinterpret_cast<const uint2*>(kc + row)[lane];
++                vr[u] = reinterpret_cast<const uint2*>(vc + row)[lane];
++                const float2 k01 = __half22float2(*reinterpret_cast<const __half2*>(&kr.x));
++                const float2 k23 = __half22float2(*reinterpret_cast<const __half2*>(&kr.y));
++                kf[u] = make_float4(k01.x, k01.y, k23.x, k23.y);
++                vsc[u] = 1.0f;
++            }
++            dist[u] = pos - jj;
++        }
++#pragma unroll
++        for (unsigned i = 0; i < H; ++i) {
++            float sc[GK];
++#pragma unroll
++            for (unsigned u = 0; u < GK; ++u) {
++                float tt = ks[u] * (qv[i].x * kf[u].x + qv[i].y * kf[u].y + qv[i].z * kf[u].z + qv[i].w * kf[u].w);
++                if (lane < n_rel && dist[u] < extent) tt = fmaf(rel_bias[(u64)dist[u] * n_rel + lane], rs[i], tt);
++                sc[u] = tt;
++            }
++#pragma unroll
++            for (int o = 16; o > 0; o >>= 1) {
++#pragma unroll
++                for (unsigned u = 0; u < GK; ++u) sc[u] += __shfl_xor_sync(0xffffffffu, sc[u], o);
++            }
++            float mx = m[i];
++#pragma unroll
++            for (unsigned u = 0; u < GK; ++u) {
++                sc[u] = (j0 + 4u * u < end) ? sc[u] - sk[i] : -INFINITY;
++                mx = fmaxf(mx, sc[u]);
++            }
++            const float c = expf(m[i] - mx);
++            l[i] *= c; a0[i] *= c; a1[i] *= c; a2[i] *= c; a3[i] *= c;
++#pragma unroll
++            for (unsigned u = 0; u < GK; ++u) {
++                const float p = expf(sc[u] - mx);
++                float4 vf;
++                float pv = p;
++                if constexpr (KV8) {
++                    vf = e4m3x4(vr[u].x);
++                    pv = p * vsc[u];
++                } else {
++                    const float2 v01 = __half22float2(*reinterpret_cast<const __half2*>(&vr[u].x));
++                    const float2 v23 = __half22float2(*reinterpret_cast<const __half2*>(&vr[u].y));
++                    vf = make_float4(v01.x, v01.y, v23.x, v23.y);
++                }
++                l[i] += p;
++                a0[i] = fmaf(pv, vf.x, a0[i]); a1[i] = fmaf(pv, vf.y, a1[i]);
++                a2[i] = fmaf(pv, vf.z, a2[i]); a3[i] = fmaf(pv, vf.w, a3[i]);
++            }
++            m[i] = mx;
++        }
++    }
++    }
++    __shared__ float wm[4], wl[4], wacc[4][HD];
++    const unsigned d = threadIdx.x;   // 128 threads = HD
++#pragma unroll
++    for (unsigned i = 0; i < H; ++i) {
++        if (lane == 0) { wm[warp] = m[i]; wl[warp] = l[i]; }
++        wacc[warp][lane * 4 + 0] = a0[i]; wacc[warp][lane * 4 + 1] = a1[i];
++        wacc[warp][lane * 4 + 2] = a2[i]; wacc[warp][lane * 4 + 3] = a3[i];
++        __syncthreads();
++        const float M = fmaxf(fmaxf(wm[0], wm[1]), fmaxf(wm[2], wm[3]));
++        float* out = part + ((u64)(kvh * H + i) * max_splits + sp) * (HD + 2);
++        float acc = 0.0f, L = 0.0f;
++#pragma unroll
++        for (unsigned w = 0; w < 4; ++w) {
++            const float f = wm[w] == -INFINITY ? 0.0f : expf(wm[w] - M);
++            acc = fmaf(wacc[w][d], f, acc);
++            L = fmaf(wl[w], f, L);
++        }
++        out[2 + d] = acc;
++        if (d == 0) { out[0] = M; out[1] = L; }
++        __syncthreads();   // the next head reuses wm / wl / wacc
++    }
++}
++extern "C" __global__ void __launch_bounds__(128) astral_ink_attn_splith3(
++    const float* __restrict__ q, const float* __restrict__ r, const float* __restrict__ sink,
++    const __half* __restrict__ kc, const __half* __restrict__ vc, const float* __restrict__ rel_bias,
++    float* __restrict__ part, const int* __restrict__ pos_p, unsigned heads, unsigned kv_heads, unsigned n_rel,
++    unsigned extent, unsigned window, float scale, unsigned capacity, unsigned max_splits, unsigned rows, unsigned nz) { attn_splith_body<false, 4, 3>(q, r, sink, kc, vc, rel_bias, part, pos_p, heads, kv_heads, n_rel, extent, window, scale, capacity, max_splits, rows); }
++extern "C" __global__ void __launch_bounds__(128) astral_ink_attn_splith3_kv8(
++    const float* __restrict__ q, const float* __restrict__ r, const float* __restrict__ sink,
++    const __half* __restrict__ kc, const __half* __restrict__ vc, const float* __restrict__ rel_bias,
++    float* __restrict__ part, const int* __restrict__ pos_p, unsigned heads, unsigned kv_heads, unsigned n_rel,
++    unsigned extent, unsigned window, float scale, unsigned capacity, unsigned max_splits, unsigned rows, unsigned nz) { attn_splith_body<true, 8, 3>(q, r, sink, kc, vc, rel_bias, part, pos_p, heads, kv_heads, n_rel, extent, window, scale, capacity, max_splits, rows); }
++
+ template <bool KV8>
+ __device__ __forceinline__ void attn_split1_body(
+     const float* __restrict__ q, const float* __restrict__ r, const float* __restrict__ sink,
+diff --git a/crates/kernels/src/inkling.rs b/crates/kernels/src/inkling.rs
+index f8e7159..b4a2ea4 100644
+--- a/crates/kernels/src/inkling.rs
++++ b/crates/kernels/src/inkling.rs
+@@ -94,6 +94,8 @@ pub struct InklingOps {
+     attn_split: Function,
+     attn_split_kv8: Function,
+     attn_splitm: [Function; 4],
++    /// K20: one decode row, three query heads per block (f16, KV8). `ASTRAL_ATTN_HEADS3=1`.
++    attn_splith3: [Function; 2],
+     attn_merge: Function,
+     attn_split1: Function,
+     attn_split1_kv8: Function,
+@@ -177,6 +179,13 @@ fn attn_rows() -> u32 {
+     })
+ }
+ 
++/// K20 (`ASTRAL_ATTN_HEADS3=1`, off by default): a plain decode step on a global slot with 3 query
++/// heads per KV head uses one block per KV head and loads each key once for its three heads.
++fn attn_heads3() -> bool {
++    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ON.get_or_init(|| std::env::var_os("ASTRAL_ATTN_HEADS3").is_some())
++}
++
+ /// u16 elements of one K or V cache of `rows` positions: f16 rows of `width`, or with `kv8`
+ /// (T44) `rows * width` e4m3 bytes followed by `rows * kv_heads` f32 scales (amax / 448).
+ pub fn kv_cache_len(width: usize, kv_heads: usize, rows: usize, kv8: bool) -> usize {
+@@ -239,6 +248,7 @@ impl InklingOps {
+             moe_group_q: f("astral_ink_moe_group_q")?,
+             attn_split: f("astral_ink_attn_split")?,
+             attn_split_kv8: f("astral_ink_attn_split_kv8")?,
++            attn_splith3: [f("astral_ink_attn_splith3")?, f("astral_ink_attn_splith3_kv8")?],
+             attn_splitm: [f("astral_ink_attn_splitm4")?, f("astral_ink_attn_splitm8")?, f("astral_ink_attn_splitm4_kv8")?, f("astral_ink_attn_splitm8_kv8")?],
+             attn_merge: f("astral_ink_attn_merge")?,
+             attn_split1: f("astral_ink_attn_split1")?,
+@@ -1037,6 +1047,11 @@ impl InklingOps {
+         if chunk_loop && ntok > 1 && a.window == 0 && rows_per_block > 1 {
+             let f = &self.attn_splitm[usize::from(rows_per_block == 8) + 2 * usize::from(a.kv8)];
+             Self::go(f, s, LaunchConfig { grid: (a.heads, max_splits, ntok.div_ceil(rows_per_block)), block: (128, 1, 1), shared_mem_bytes: 0 }, &mut p)?;
++        } else if chunk_loop && ntok == 1 && a.window == 0 && a.heads == 3 * a.kv_heads && attn_heads3() {
++            // K20: three query heads of one KV head per block; every key is loaded once for all three.
++            static SEEN: std::sync::Once = std::sync::Once::new();
++            SEEN.call_once(|| eprintln!("K20 heads3 path taken (kv8 {})", a.kv8));
++            Self::go(&self.attn_splith3[usize::from(a.kv8)], s, LaunchConfig { grid: (a.kv_heads, max_splits, 1), block: (128, 1, 1), shared_mem_bytes: 0 }, &mut p)?;
+         } else {
+             let f = match (chunk_loop, a.kv8) {
+                 (true, false) => &self.attn_split,
