@@ -6,7 +6,9 @@
 # t20_judge.sh: num-3 for set B prefill / decode / verify k = 1, 3, 7; set D is a known FAIL).
 # T20 was missing in T16 round 1, which hid a decode regression (07, T16 round 2).
 set -u
-source "$HOME/inkling-lab-v3/env.sh"; P="$LAB/pkg/tools"; R="$LAB/runs"
+source "$HOME/inkling-lab-v3/env.sh"
+P=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd) || exit 1
+R="$LAB/runs"
 SINCE=$(date -u +%Y%m%dT%H%M%SZ); rc=0
 echo "binary: $(sha256sum "$LAB/src/astral/target/release/astral")"
 guard || exit 3

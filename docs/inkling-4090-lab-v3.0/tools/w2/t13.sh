@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -uo pipefail
 source "$HOME/inkling-lab-v3/env.sh"
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
 guard || exit 3
 A1="$MODELS/unsloth/Mainline_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf"; AST="$LAB/src/astral/target/release/astral"; R="$LAB/runs"
 W=$(cat "$R/w2/LATEST") || exit 1
 O="$W/t13"
 mkdir -p "$O" || exit 1
 : > "$O/STATUS"
-budget=$(python3 - "$W/seq/manifest.json" "$O" "$LAB/pkg/tools/t16/g2_cases.json" <<'PY'
+budget=$(python3 - "$W/seq/manifest.json" "$O" "$HERE/../t16/g2_cases.json" <<'PY'
 import json
 from pathlib import Path
 import sys
