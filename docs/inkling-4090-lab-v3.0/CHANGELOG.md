@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.49 · 2026-12-01
+
+- T37 阶段 A 8 / 8 完成，筛选不通过（AULC 差中位 +0.596，p 0.87），记 NO_BENEFIT，按预注册不跑阶段 B。
+- T59-B 经 4090 HTTP 验证（基线负控失败、候选全过）后合入 fork main `cbfeb12`；`tools/t59/` 归档脚本、二进制哈希与原始输出。
+
 ## v3.0.48 · 2026-12-01
 
 - 补读（review.md §8）：5 篇循环模型 KV 论文、Loop-SGLang / vllm-rlt、gr8 / cql / antidoom 源码、论文图（SVG 转 PDF 逐张看）。
