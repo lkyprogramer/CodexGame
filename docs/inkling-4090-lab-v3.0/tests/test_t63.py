@@ -95,6 +95,84 @@ class T63(unittest.TestCase):
             "%s  %s\n" % (lab.sha((run_dir / f).read_bytes()), f) for f in lab.RUN_FILES))
         self.assertIn("tool files changed", " ".join(lab.verify(plan_dir, run_dir)))
 
+    def replan(self, plan_dir, run_dir, change):
+        """Edit the plan, then refresh plan_id, run.json and evidence so that only the edit is wrong."""
+        path = plan_dir / "plan.json"
+        plan = json.loads(path.read_text())
+        change(plan)
+        body = {k: v for k, v in plan.items() if k != "plan_id"}
+        plan["plan_id"] = lab.sha(lab.canon(body))
+        path.write_text(json.dumps(plan))
+        run = json.loads((run_dir / "run.json").read_text())
+        run["plan_id"] = plan["plan_id"]
+        (run_dir / "run.json").write_text(json.dumps(run, indent=1, sort_keys=True) + "\n")
+        self.refresh(run_dir)
+
+    def refresh(self, run_dir):
+        (run_dir / "evidence.sha256").write_text("".join(
+            "%s  %s\n" % (lab.sha((run_dir / f).read_bytes()), f) for f in lab.RUN_FILES))
+
+    def test_plan_that_drops_a_case_is_rejected_by_verify_and_run(self):
+        plan_dir, run_dir = self.fresh("t62")
+
+        def drop(plan):
+            victim = next(i for i, c in enumerate(plan["cases"]) if c["id"].startswith("base/"))
+            del plan["cases"][victim]
+            plan["n_cases"] -= 1
+            self.rewrite_rows(run_dir, victim)
+        self.replan(plan_dir, run_dir, drop)
+        self.assertIn("plan differs from the cases", " ".join(lab.verify(plan_dir, run_dir)))
+        self.assertEqual(lab.main(["run", str(plan_dir), str(self.tmp / "again")]), 2)
+
+    def rewrite_rows(self, run_dir, drop_index):
+        path = run_dir / "positions.jsonl"
+        rows = path.read_text().splitlines()
+        del rows[drop_index]
+        path.write_text("\n".join(rows) + "\n")
+
+    def test_plan_with_a_repeated_id_is_rejected(self):
+        plan_dir, run_dir = self.fresh("t62")
+        self.replan(plan_dir, run_dir, lambda plan: plan["cases"].append(dict(plan["cases"][0])))
+        self.assertIn("plan repeats a case id", " ".join(lab.verify(plan_dir, run_dir)))
+
+    def test_plan_with_no_controls_is_rejected_by_verify(self):
+        plan_dir, run_dir = self.fresh("t62")
+
+        def drop(plan):
+            plan["cases"] = [c for c in plan["cases"] if not c["control"]]
+            plan["n_cases"], plan["n_controls"] = len(plan["cases"]), 0
+        self.replan(plan_dir, run_dir, drop)
+        self.assertIn("plan has no negative control", " ".join(lab.verify(plan_dir, run_dir)))
+
+    def test_unexpected_case_and_metrics_mismatch_are_rejected(self):
+        plan_dir, run_dir = self.fresh("t62")
+        path = run_dir / "positions.jsonl"
+        rows = path.read_text().splitlines()
+        extra = dict(json.loads(rows[0]), id="base/extra")
+        path.write_text("\n".join(rows + [json.dumps(extra, sort_keys=True)]) + "\n")
+        self.refresh(run_dir)
+        self.assertIn("unexpected cases", " ".join(lab.verify(plan_dir, run_dir)))
+        plan_dir, run_dir = self.fresh("t62", "m")
+        metrics = json.loads((run_dir / "metrics.json").read_text())
+        metrics["counts"]["pass"] += 1
+        (run_dir / "metrics.json").write_text(json.dumps(metrics, indent=1, sort_keys=True) + "\n")
+        self.refresh(run_dir)
+        self.assertIn("metrics.json does not match", " ".join(lab.verify(plan_dir, run_dir)))
+
+    def test_archived_receipts_match_the_current_recipes(self):
+        base = PKG / "tools" / "t63" / "results"
+        for recipe in ("t62", "t53"):
+            self.assertEqual(lab.verify(base / recipe / "plan", base / recipe / "run"), [], recipe)
+
+    def test_t53_registers_prefill_and_fill_receipts(self):
+        plan = lab.make_plan("t53")
+        ids = [c["id"] for c in plan["cases"]]
+        count = lambda prefix: sum(i.startswith(prefix) for i in ids)
+        self.assertEqual((count("matrix/"), count("fill/"), count("kv8/"), count("prefill/"), count("rows/")),
+                         (96, 6, 18, 18, 6))
+        self.assertEqual((count("pf/"), count("t21/"), count("fill_t21/")), (39 + 3, 6, 6))
+        self.assertEqual(plan["n_controls"], 10)
+
     def test_plan_without_controls_is_refused(self):
         recipe = importlib.import_module("recipe_t62")
         original = recipe.cases

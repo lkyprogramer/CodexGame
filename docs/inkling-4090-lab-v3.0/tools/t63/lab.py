@@ -6,8 +6,9 @@
   lab.py verify PLAN_DIR RUN_DIR         offline check; exit 1 on any missing / duplicate / changed item
   lab.py replay PLAN_DIR RUN_DIR NEW_DIR rerun into a new directory and compare with the old outcomes
 
-A receipt is accepted only if it covers exactly the frozen case ids once each, every negative
-control failed, at least one control exists, and every file hash matches.
+A receipt is accepted only if the plan still equals the case list its recipe emits, it covers exactly
+those case ids once each, every negative control failed, at least one control exists, and every
+file hash matches.
 """
 import argparse, hashlib, json, platform, sys, time
 from contextlib import redirect_stderr, redirect_stdout
@@ -72,6 +73,20 @@ def read_plan(plan_dir):
     return plan
 
 
+def plan_problems(plan):
+    """A plan is not trusted: its case list must equal what the recipe emits today."""
+    problems = []
+    ids = [c["id"] for c in plan["cases"]]
+    if len(ids) != len(set(ids)):
+        problems.append("plan repeats a case id")
+    if not any(c["control"] for c in plan["cases"]):
+        problems.append("plan has no negative control")
+    fresh = make_plan(plan["recipe"])
+    if plan["cases"] != fresh["cases"] or any(plan.get(k) != fresh[k] for k in ("schema", "n_cases", "n_controls")):
+        problems.append("plan differs from the cases its recipe emits")
+    return problems
+
+
 def cmd_plan(args):
     out = Path(args.plan_dir)
     out.mkdir(parents=True)  # a plan directory is never overwritten
@@ -116,6 +131,9 @@ def metrics_of(plan, rows):
 
 def cmd_run(args):
     plan = read_plan(args.plan_dir)
+    bad = plan_problems(plan)
+    if bad:
+        raise ValueError("; ".join(bad))
     if plan["blobs"] != blobs(load_recipe(plan["recipe"])):
         raise ValueError("tool files changed since the plan was frozen")
     out = Path(args.run_dir)
@@ -141,8 +159,8 @@ def cmd_run(args):
 
 def verify(plan_dir, run_dir):
     """All problems of a receipt, as strings; empty means accepted."""
-    problems = []
     plan = read_plan(plan_dir)
+    problems = plan_problems(plan)
     run_dir = Path(run_dir)
     for name in RUN_FILES + ("evidence.sha256",):
         if not (run_dir / name).is_file():
@@ -189,8 +207,6 @@ def verify(plan_dir, run_dir):
         want = "fail" if c["control"] else "pass"
         if row.get("outcome") != want:
             problems.append(("negative control did not fail: " if c["control"] else "case failed: ") + row["id"])
-    if plan["n_controls"] < 1 or not any(c["control"] for c in plan["cases"]):
-        problems.append("plan has no negative control")
     metrics = json.loads((run_dir / "metrics.json").read_text())
     if not problems and metrics != metrics_of(plan, rows):
         problems.append("metrics.json does not match the rows")

@@ -9,6 +9,10 @@ import oracle
 
 FILES = ("t63/recipe_t62.py", "t63/lab.py", "t62/oracle.py", "../tests/test_t62.py")
 REAL_CAP = 204800 + 2048
+PLANS = [[[2048] * 6], [[2047, 1] * 4], [[1] * 40 + [2048] * 5], [[1024] * 9 + [512, 256, 1]],
+         [[2048] * 3, [300], [2048, 2048, 7], [1]], [[4096 // 2] * 2, [1] * 5, [2048] * 4],
+         [[5], [2048] * 5, [2, 1, 1]], [[1024] * 7, [1024, 512]]]
+
 
 
 def cases():
@@ -37,12 +41,9 @@ def cases():
                 s = oracle.skipped_chunks(P, W, B, 2048, cap)
                 if s * 2048 + 2048 <= P:
                     add("extra_chunk", {"W": W, "B": B, "P": P, "cap": cap}, control=True)
-    plans = [[[2048] * 6], [[2047, 1] * 4], [[1] * 40 + [2048] * 5], [[1024] * 9 + [512, 256, 1]],
-             [[2048] * 3, [300], [2048, 2048, 7], [1]], [[4096 // 2] * 2, [1] * 5, [2048] * 4],
-             [[5], [2048] * 5, [2, 1, 1]], [[1024] * 7, [1024, 512]]]
     for W in (16, 128, 2048):
         for B in (1, 4, 8):
-            for k, segs in enumerate(plans):
+            for k, segs in enumerate(PLANS):
                 cap = sum(map(sum, segs)) + 64
                 add("stress", {"W": W, "B": B, "plan": k, "cap": cap})
                 total = cap - 64
@@ -79,11 +80,6 @@ def execute(i):
     else:
         raise ValueError(k)
     return ("pass" if ok else "fail"), None
-
-
-PLANS = [[[2048] * 6], [[2047, 1] * 4], [[1] * 40 + [2048] * 5], [[1024] * 9 + [512, 256, 1]],
-         [[2048] * 3, [300], [2048, 2048, 7], [1]], [[4096 // 2] * 2, [1] * 5, [2048] * 4],
-         [[5], [2048] * 5, [2, 1, 1]], [[1024] * 7, [1024, 512]]]
 
 
 def summary(rows):
