@@ -1,0 +1,169 @@
+"""Exercise the T53 collector with CPU command fixtures."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOLS = Path(__file__).resolve().parents[1] / "tools/t53"
+
+ASTRAL = """#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+import time
+import sys
+command = sys.argv[1]
+n = int(sys.argv[-2])
+length = len(Path(sys.argv[-1][1:]).read_text().split())
+mode = os.environ["FIXTURE_MODE"]
+if mode == "missing":
+    sys.exit(0)
+if mode == "wrong-length":
+    length -= 1
+print("tokens:" if command == "generate" else "spec tokens:", json.dumps([1] * n))
+if command == "generate":
+    timing = f"prompt {length} tok in 0.100 s; decode {n-1} tok at 123.4 tok/s"
+    if "ASTRAL_WARM_PREFILL" in os.environ:
+        warm = os.environ["ASTRAL_WARM_PREFILL"]
+        print(f"prefill {warm} tokens: 30.0 ms (166666 tok/s)")
+else:
+    timing = f"run 0: prefill {length} tok 100.0 ms; decode {n-1} tok in 0.400 s = 300.0 tok/s; 80 rounds, 1.50 tokens/round, acceptance 50.0% of 150 verified drafts"
+    if "ASTRAL_SPEC_NO_CHECK" not in os.environ:
+        print(f"plain decode {n-1} tok at 123.4 tok/s; spec output equals plain greedy for the first {n} / {n} tokens")
+print(timing)
+print("cache=" + os.environ.get("ASTRAL_KV8", "f16"))
+if mode == "duplicate":
+    print(timing)
+print("cache=" + os.environ.get("ASTRAL_KV8", "f16"))
+if mode == "bad-rc":
+    sys.exit(42)
+if "T53_FIXTURE_RUNNING" in os.environ:
+    sentinel = Path(os.environ["T53_FIXTURE_RUNNING"])
+    sentinel.write_text(str(os.getpid()))
+    ack = sentinel.with_suffix(".sampled")
+    for _ in range(200):
+        if ack.exists():
+            break
+        time.sleep(0.01)
+    else:
+        sys.exit("fixture monitor never sampled the test process")
+    ack.unlink()
+    sentinel.unlink()
+"""
+
+SMI = """#!/usr/bin/env python3
+import os
+from pathlib import Path
+import sys
+if sys.argv[1].startswith("--query-gpu"):
+    print("555.55, 1 MiB")
+else:
+    sentinel = Path(os.environ["T53_FIXTURE_RUNNING"])
+    if sentinel.exists():
+        pid = sentinel.read_text()
+        if pid:
+            if os.environ["FIXTURE_MODE"] != "no-memory":
+                print(pid + ", 1024")
+            sentinel.with_suffix(".sampled").touch()
+    print("100, 8192")
+"""
+
+
+class T53CollectionTest(unittest.TestCase):
+    def prepare(self, root):
+        for name in ("venv/bin", "runs/t17/inputs", "inkling-lab-v3"):
+            (root / name).mkdir(parents=True)
+        (root / "venv/bin/python").symlink_to(sys.executable)
+        (root / "runs/t17/inputs/ids.json").write_text(json.dumps([1] * 204800))
+        (root / "inkling-lab-v3/env.sh").write_text(
+            f"LAB='{root}'\nMODELS='{root / 'models'}'\nguard() {{ return 0; }}\n"
+        )
+        for name, script in (("astral", ASTRAL), ("nvidia-smi", SMI)):
+            runner = root / name
+            runner.write_text(script)
+            runner.chmod(0o755)
+        return {**os.environ, "HOME": str(root), "OUT": str(root / "output"),
+                "REP": "1", "LENS": "1000", "PATH": f"{root}{os.pathsep}{os.environ['PATH']}",
+                "T53_FIXTURE_RUNNING": str(root / "running")}
+
+    def collect(self, root, env, part, mode):
+        env = {**env, "FIXTURE_MODE": mode}
+        if part not in ("matrix", "kv8"):
+            env.pop("T53_FIXTURE_RUNNING")
+        return subprocess.run(
+            ["bash", str(TOOLS / "t53.sh"), str(root / "astral"), str(root / "astral"), part],
+            capture_output=True, text=True, env=env, timeout=30,
+        )
+
+    def test_prefill_requires_child_status_unique_requested_length_and_tokens(self):
+        for mode in ("success", "bad-rc", "wrong-length", "duplicate", "missing"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                env = self.prepare(root)
+                result = self.collect(root, env, "prefill", mode)
+                output = root / "output"
+                self.assertEqual(result.returncode == 0, mode == "success", result.stderr)
+                statuses = (output / "STATUS").read_text()
+                self.assertEqual(" DONE" in statuses, mode == "success", statuses)
+                self.assertEqual(" FAILED" in statuses, mode != "success", statuses)
+                rows = (output / "stages.tsv").read_text()
+                self.assertIn("prefill_old_130944_1", rows)
+                if mode == "bad-rc":
+                    self.assertIn("prefill_cur_2048_1\t42\t0\tFAIL", rows)
+                if mode == "success":
+                    self.assertEqual(len((output / "prefill.txt").read_text().splitlines()), 6)
+                else:
+                    self.assertFalse((output / "prefill.txt").exists())
+
+    def test_matrix_memory_belongs_to_live_inference_pid(self):
+        for mode in ("success", "no-memory"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                env = self.prepare(root)
+                result = self.collect(root, env, "matrix", mode)
+                output = root / "output"
+                self.assertEqual(result.returncode == 0, mode == "success", result.stderr)
+                self.assertEqual(" DONE" in (output / "STATUS").read_text(), mode == "success")
+                mem = (output / "m_cur_plain_1000_1.mem").read_text().splitlines()
+                if mode == "success":
+                    self.assertTrue(mem)
+                    self.assertEqual(set(mem), {"1024"})
+                    self.assertIn("sampled peak 1024 MiB", (output / "matrix.txt").read_text())
+                else:
+                    self.assertFalse(mem)
+                    self.assertIn("m_cur_plain_1000_1-memory\t0\t1\tFAIL",
+                                  (output / "stages.tsv").read_text())
+
+    def test_kv8_supplement_alternates_both_formats(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = self.prepare(root)
+            env["REP"] = "2"
+            process = self.collect(root, env, "kv8", "success")
+            output = root / "output"
+            statuses = (output / "stages.tsv").read_text()
+            self.assertEqual(process.returncode, 0, process.stderr + statuses)
+            self.assertLess(statuses.index("plain_32768_f16_1"), statuses.index("plain_32768_kv8_1"))
+            self.assertGreater(statuses.index("plain_32768_f16_2"), statuses.index("plain_32768_kv8_2"))
+            self.assertIn("cache=f16", (output / "plain_32768_f16_1.log").read_text())
+            self.assertIn("cache=1", (output / "df2_32768_kv8_1.log").read_text())
+            self.assertEqual(len((output / "kv8.txt").read_text().splitlines()), 24)
+
+    def test_existing_output_directory_is_never_reused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = self.prepare(root)
+            (root / "output").mkdir()
+            status = root / "output/STATUS"
+            status.write_text("old evidence")
+            result = self.collect(root, env, "prefill", "success")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("requires a new output directory", result.stderr)
+            self.assertEqual(status.read_text(), "old evidence")
+
+
+if __name__ == "__main__":
+    unittest.main()
