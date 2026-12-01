@@ -103,8 +103,13 @@ def run_mode(args, arm, mode):
         ]
         if mode == "plain":
             command.append("--no-draft")
-        with (args.output / ("serve-%s-%s.log" % (arm, mode))).open("w") as log:
-            server = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+        log_path = args.output / ("serve-%s-%s.log" % (arm, mode))
+        server_env = dict(os.environ)
+        server_env.pop("ASTRAL_PREFILL_LOG", None)
+        if arm == "cand":
+            server_env["ASTRAL_PREFILL_LOG"] = "1"
+        with log_path.open("w") as log:
+            server = subprocess.Popen(command, env=server_env, stdout=log, stderr=subprocess.STDOUT)
             verified = ready(server, args.port, url, args.ready_timeout)
             if not verified:
                 print("%s did not come up as PID %d" % (label, server.pid), flush=True)
@@ -129,6 +134,20 @@ def run_mode(args, arm, mode):
                             break
                     else:
                         completed = True
+                if completed and arm == "cand":
+                    with (args.output / ("%s-%s-protocol.txt" % (arm, mode))).open("w") as output:
+                        result = subprocess.run(
+                            [sys.executable, "-I", str(args.tools / "t59/t59_protocol_http.py"), url,
+                             "--prefill-log", str(log_path), "--mode", "plain" if mode == "plain" else "spec"],
+                            env={**os.environ, **bypass}, stdout=output, stderr=subprocess.STDOUT,
+                        )
+                    line = "%s rc=%d" % (label, result.returncode)
+                    with (args.output / "protocol_exit_codes.txt").open("a") as codes:
+                        print(line, file=codes)
+                    print("%s protocol rc=%d" % (label, result.returncode), flush=True)
+                    completed = serving(server, args.port)
+                    if not completed:
+                        print("%s lost its listener during protocol" % label, flush=True)
     except (OSError, subprocess.SubprocessError) as error:
         if isinstance(error, OSError) and error.errno == errno.EADDRINUSE:
             print("%s port %d is already occupied" % (label, args.port), flush=True)

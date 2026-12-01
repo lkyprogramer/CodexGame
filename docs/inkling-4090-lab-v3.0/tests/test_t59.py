@@ -29,6 +29,7 @@ home = Path.home()
 arm = Path(sys.argv[0]).name.rsplit("-", 1)[1]
 mode = "plain" if "--no-draft" in sys.argv else "draft"
 cell = f"{arm}-{mode}"
+print("prefill environment=" + os.environ.get("ASTRAL_PREFILL_LOG", "disabled"), flush=True)
 if cell == os.environ["NOSERVER"]:
     if os.environ["STALE"] == "models":
         (home / "cand-starting").touch()
@@ -72,6 +73,21 @@ url = sys.argv[1] + "/v1/models"
 with urllib.request.urlopen(url, timeout=2) as response:
     mode = json.load(response)["data"][0]["id"]
 test = Path(sys.argv[0]).stem
+if test == "t59_protocol_http":
+    assert mode.startswith("cand-"), mode
+    flags = dict(zip(sys.argv[2::2], sys.argv[3::2]))
+    assert flags["--mode"] == ("plain" if mode.endswith("-plain") else "spec"), flags
+    assert "prefill environment=1" in Path(flags["--prefill-log"]).read_text()
+    checks = ["nested_tool_keys", "thinking_budget", "half_close", "rst_prefill"]
+    how = os.environ["HOW"] if mode + "-protocol" == os.environ["CELL"] else ""
+    if how == "silent":
+        sys.exit(0)
+    if how == "item":
+        checks[-1] = checks[0]
+    for check in checks:
+        print(f"PASS {check}: stub acceptance fixture")
+    print("T59_PROTOCOL PASS (0 failures)")
+    sys.exit(int(how == "rc"))
 test = {"t59b_http":"t59b", "t59_http":"t59a", "t50_http":"t50"}[test]
 cell = f"{mode}-{test}"
 text = (Path(os.environ["RES"]) / (cell + ".txt")).read_text()
@@ -138,7 +154,7 @@ def run(cell="", how="", noserver="", stale=False, build="", testfail="", guard=
             path = tools / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.symlink_to(PKG / "tools" / relative)
-        for relative in ("t59/t59b_http.py", "t59/t59_http.py", "t50/t50_http.py"):
+        for relative in ("t59/t59b_http.py", "t59/t59_http.py", "t50/t50_http.py", "t59/t59_protocol_http.py"):
             put(tools / relative, CLIENT)
         for arm, commit in (("base", "d735c91"), ("cand", "cbfeb12")):
             put(lab / "scratch/t59" / arm / "target/release/astral",
@@ -157,7 +173,7 @@ exit 0
             port = check.getsockname()[1]
         env = dict(os.environ, HOME=str(home), PATH="%s:%s" % (home / "bin", os.environ["PATH"]), RES=str(RES),
                    CELL=cell, HOW=how, NOSERVER=noserver, STALE=str(stale), BUILD=build, TESTFAIL=testfail,
-                   T59_PORT=str(port), T59_READY_TIMEOUT="3")
+                   T59_PORT=str(port), T59_READY_TIMEOUT="3", ASTRAL_PREFILL_LOG="parent sentinel")
         stop = threading.Event()
         listened = threading.Event()
         fail = []
@@ -202,7 +218,8 @@ exit 0
         assert not fail, fail
         assert stale != "models" or (home / "stale-proved").is_file()
         directory = Path((lab / "runs/t59/LATEST").read_text().strip())
-        evidence = {path.name: path.read_text() for path in directory.glob("*.txt")}
+        evidence = {path.name: path.read_text()
+                    for path in directory.iterdir() if path.suffix in (".txt", ".log")}
         return result.returncode, result.stdout + result.stderr, evidence
 
 
@@ -290,6 +307,9 @@ class EndToEnd(unittest.TestCase):
         rc, out, evidence = self.go()
         self.assertEqual(rc, 0, out)
         self.assertIn("T59_VERDICT PASS (12 cells, 0 errors)", out)
+        self.assertIn("T59_PROTOCOL_VERDICT PASS (2/2 cells passed, 0 errors)", out)
+        for mode in tv.MODES:
+            self.assertIn("prefill environment=disabled", evidence["serve-base-%s.log" % mode])
         rows = evidence["lifecycle.txt"].splitlines()
         self.assertEqual(len(rows), 4)
         for row in rows:
@@ -325,6 +345,15 @@ class EndToEnd(unittest.TestCase):
             self.assertRegex(out, r"cand plain pid=[1-9]\d* ready=0 completed=0 rc=42")
             self.assertNotIn("cand plain", evidence["exit_codes.txt"])
             self.assertNotIn("T59_VERDICT PASS", out)
+
+    def test_supplemental_cells_are_required_and_have_independent_verdict(self):
+        for mode, how in (("plain", "silent"), ("draft", "item"), ("draft", "rc")):
+            with self.subTest(mode=mode, how=how):
+                rc, out, evidence = self.go(cell=f"cand-{mode}-protocol", how=how)
+                self.assertNotEqual(rc, 0, out)
+                self.assertIn("T59_VERDICT PASS (12 cells, 0 errors)", out)
+                self.assertIn("T59_PROTOCOL_VERDICT FAIL (1/2 cells passed, 1 errors)", out)
+                self.assertIn(f"cand {mode} rc={int(how == 'rc')}", evidence["protocol_exit_codes.txt"])
 
     def test_successful_client_cannot_mask_server_exit(self):
         rc, out, evidence = self.go(cell="cand-plain-t50", how="server exits")

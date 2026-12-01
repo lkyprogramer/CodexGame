@@ -119,10 +119,50 @@ def judge(d, archived=False):
     return rep, err
 
 
+def judge_protocol(run):
+    """Check two supplemental live results without changing the historical matrix."""
+    checks = {"nested_tool_keys", "thinking_budget", "half_close", "rst_prefill"}
+    codes, rep, err = {}, [], []
+    try:
+        for line in (run / "protocol_exit_codes.txt").read_text().splitlines():
+            entry = re.fullmatch(r"cand (draft|plain) rc=(-?\d+)", line)
+            if not entry or entry[1] in codes:
+                raise ValueError("bad or repeated line: " + line)
+            codes[entry[1]] = int(entry[2])
+    except (OSError, ValueError) as error:
+        err.append("protocol exit codes: %s" % error)
+    for mode in MODES:
+        label = "cand %s protocol" % mode
+        try:
+            lines = (run / ("cand-%s-protocol.txt" % mode)).read_text().splitlines()
+            outcomes = [
+                match[1] for match in (re.fullmatch(r"PASS (\w+): (.+)", line) for line in lines[:-1])
+                if match
+            ]
+            if not lines or lines[-1] != "T59_PROTOCOL PASS (0 failures)" or len(outcomes) != len(checks):
+                raise ValueError("no complete passing protocol result")
+            if set(outcomes) != checks or len(lines) != len(checks) + 1:
+                raise ValueError("protocol checks are missing, repeated or unknown")
+            if codes.get(mode) != 0:
+                raise ValueError("missing or nonzero exit code %s" % codes.get(mode))
+        except (OSError, ValueError) as error:
+            err.append("%s: %s" % (label, error))
+        else:
+            rep.append("%s rc=0 passed %d / %d" % (label, len(checks), len(checks)))
+    return rep, err
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--archived"]):
         sys.exit(__doc__)
-    rep, err = judge(sys.argv[1], "--archived" in sys.argv[2:])
+    archived = "--archived" in sys.argv[2:]
+    rep, err = judge(sys.argv[1], archived)
     print("\n".join(rep + ["ERROR " + e for e in err]))
     print("T59_VERDICT %s (%d cells, %d errors)" % ("FAIL" if err else "PASS", len(rep), len(err)))
-    sys.exit(1 if err else 0)
+    if archived:
+        sys.exit(1 if err else 0)
+    protocol_rep, protocol_err = judge_protocol(Path(sys.argv[1]))
+    print("\n".join(protocol_rep + ["ERROR " + e for e in protocol_err]))
+    print("T59_PROTOCOL_VERDICT %s (%d/2 cells passed, %d errors)" %
+          ("FAIL" if protocol_err else "PASS", len(protocol_rep), len(protocol_err)))
+    sys.exit(1 if err or protocol_err else 0)

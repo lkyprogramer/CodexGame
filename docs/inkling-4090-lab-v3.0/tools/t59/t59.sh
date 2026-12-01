@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build and archive both binaries, then run historical 12-cell T59-B HTTP acceptance.
-# The external exit status requires both the supervised server lifecycle and the cell verdict.
+# The exit status requires the supervised lifecycles, historical matrix, and two candidate protocol cells.
 # usage: t59.sh BASE_COMMIT CAND_COMMIT
 set -u
 source "$HOME/inkling-lab-v3/env.sh" || exit 2
