@@ -1,0 +1,10 @@
+{
+ "stage": "LPW02 closing runs (v3.0.69)",
+ "frozen": "2026-12-01, committed with lpw02_final.py before any run",
+ "regate_gap4": "tiny, FP32, fresh seed 20261206: directional derivatives of model.final_input arg0 along 8 random directions at eps 1e-4: every ratio in [0.97, 1.03]; directions with |analytic| < 0.1 x the median |analytic| are reported, not gated, at most 2 of them; control: 0.1-scaled backward must be rejected for every gated direction. Design chosen AFTER the v1 FAIL at eps 1e-2 (ratio 0.511), which stays a FAIL in the record; eps 1e-3 and 1e-5 are reported",
+ "samples": "32 complete short samples from the LPW01 pool, the 32 ids with the smallest archived R3 total_tokens among untruncated runs (<= 768 total), regenerated with the engine at R3 greedy through return_token_ids (branch t52-token-ids, binary d0143cf9): content equals the archive 32 / 32, stop_token_id is the model stop id, prompt_ids + token_ids + stop is the training sequence",
+ "masked_loss": "completion-only loss (prompt rows masked) on one sample: chunked (chunk 64) vs one independent full cross-entropy over the same rows, rel <= 1e-5",
+ "train": "R = 1 and R = 3, 32 samples in archive order, accumulation 8 (4 updates), AdamW lr 5e-5 (0.9, 0.95), clip 1.0, LPW_CHUNK 4; lr clock = consumed completion tokens / total completion tokens at the middle of each window, 5% linear warmup then linear decay to 0: every step finite, LoRA changed, base bytes sha256 unchanged, device headroom >= 2048 MiB, host RSS <= 49152 MiB, a fresh process reloads the saved LoRA and reproduces loss, logits (4 positions) and LoRA gradients with rel <= 1e-6",
+ "acc": "R = 1, lengths 256 / 512 / 1024, real text, accumulation 8, 5 warmup + 20 timed optimizer steps, lr 5e-5 constant: finite, base bytes unchanged, headroom >= 2048 MiB, RSS <= 49152 MiB; median seconds per step reported. R = 2, and R = 3 at 256 / 512, are NOT run (budget); R = 3 at 1024 was measured in v3.0.65 (80.78 s / step)",
+ "not_covered": "layer 6 visit 1 VJP 0.063 (cause unknown); real-model gap4 for message controllers beyond the tiny model"
+}
