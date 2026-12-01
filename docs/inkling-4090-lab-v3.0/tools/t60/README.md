@@ -18,10 +18,37 @@ python3 -IB tools/t60/tiny.py --qcb-root "$qcb_root" verify-at002 "$scratch/work
 T60_QCB_ROOT="$qcb_root" T60_SHOW_CPU_TRACE=1 python3 -B tests/test_t60_tiny.py
 ```
 
-校准回执保留实际工具读写、各公开测试退出码及隐藏测试回执。CPU 夹具的 request ID 仅供关联顺序。四组操控分别为已知正确解、空解、修复了 False 但忽略未知键的可信错解、导入失败。另检查修改公开测试文件会被拒绝。8 题输入已核对。真实 Pi、引擎事件和其余七题的提交判定未运行。
+校准回执保留实际工具读写、各公开测试退出码及隐藏测试回执。CPU 夹具的 request ID 仅供关联顺序。四组操控分别为已知正确解、空解、修复了 False 但忽略未知键的可信错解、导入失败。另检查修改公开测试文件会被拒绝。8 题输入已核对。8 个独立判题均通过已知正确解并拒绝空解。AT002 另在本机非嵌套 Seatbelt 里，用真实 Pi 和回环假模型执行读、改、公开测试和独立判题。两臂各 4 次 SSE，均正常终止，首请求原始字节相同。其余 7 个判题的已知正确解和空解也在独立 Seatbelt 中复验。真实模型和 GPU 未运行。
 
-## Pi 接入合同
+## 真实 Pi 启动
 
-锁定同版本的 Pi 1.6.0 和任务工具集合。控制机核对过 `--version`，并在空配置目录核对了清单中的参数。为每次尝试复制工作区，非特权工具进程只能看到本次工作区。隐藏测试、参考解、其它试验、用户配置和宿主目录留在工具环境之外。Pi 配置目录隔离与操作系统文件访问隔离分别落实。固定实际送达引擎的 system prompt 日期行、采样配置与输出预算，两臂使用同样的工具、题序和初态。工具超时与模型超时共享原来的 60 秒尝试预算，独立复验最多 30 秒。每题每臂一次，完整双臂上限 24 分钟，装载和取消清理另计。
+控制机运行已安装的 Pi 1.6.0、Node v22.19.0 和 Python 3.11+ 标准库。QCB 源包保留在控制器侧。推荐在控制机装载 Pi，通过 SSH 把单个 29 实验服务的回环端口转发到控制机回环端口。这样可独立限制文件工具访问，并继续以 29 的实验服务作为唯一模型。每臂使用自己的服务和事件目录，逐臂执行。两臂的 `--output` 使用同一父目录下的两个新目录，便于 Pi 复用同一个物理工作区。
 
-捕获真实 Pi JSON 事件、Astral 请求 ID、工具结果、工具副作用、最终提交及进程退出码。控制端在独立环境按冻结原件重验提交和受保护文件。`verify-at002` 的通过只表示 AT002 产物正确。自主完成、协议、预算、KVX-00 和逐轮引擎耗时由真实 T60 运行另行归档。
+启动服务时将 `ASTRAL_REQUEST_LOG` 指向该臂新建的日志文件。先在服务端核对实际监听 PID、可执行文件 SHA-256 与模型身份，再提供相应的 T59 live 归档。本驱动复算外层退出 0、历史矩阵 12 格和补测 2 格，并要求提供的服务 SHA 等于该归档候选 SHA。随后通过转发端点核对模型 ID 与上下文容量。归档中的 d735c91 是负控，历史 cbfeb12 结果缺完整 live 补测，两者的原有回执不提供 T60 准入。比较相同引擎的两个模式可共用该引擎的通过回执，两项不同的引擎须各自持有合格候选回执。只有一项合格时按单臂报告，不计算跨版本增益。
+
+从冻结的 Lab checkout 运行一臂。
+
+```bash
+python3 -IB tools/t60/run_pi.py \
+  --pi /Users/luo/.nvm/versions/node/v22.19.0/bin/pi \
+  --node /Users/luo/.nvm/versions/node/v22.19.0/bin/node \
+  --qcb-root "$qcb_root" --output "$new_arm_dir" --arm cand \
+  --url "http://127.0.0.1:$forwarded_port/v1" --engine-listen-port "$engine_port" \
+  --model "$served_model_id" --context "$served_context" \
+  --t59-run "$accepted_t59_dir" --server-sha256 "$observed_server_sha256"
+```
+
+默认使用非嵌套 macOS Seatbelt 环境。已有等效隔离时可传 `--isolation-launcher`。该可执行文件接收含 `read`、`write`、`metadata` 和 `loopback_port` 的一个 JSON 参数，后接命令及参数。它须保持工作目录和精简环境、开放指定本次工作区及运行时、隐藏宿主和其他任务，且只开放指定回环端口。`metadata` 是 Pi 继承的日志文件所需的逐项元数据权限。保留内容读取和重新打开写入的隔离。判题的端口为 null，判题环境不访问模型。启动前用两个本地监听器验证允许端口可达、另一端口不可达，并检查试验区可写，控制器标记文件不可读，控制器区不可写。之后用已知正确解验证独立判题环境。受控 Codex 进程中实测嵌套 `sandbox-exec` 被系统拒绝。现场应使用非嵌套启动或已有的等效隔离。
+
+驱动为 Pi 配置私有应用目录、临时目录和精简环境。隐藏测试、参考解和真实凭据保留在工具进程可见范围之外。每臂按清单顺序运行 8 题，固定日期、temperature=0、reasoning_effort=none、单次回复最多 1024 token。每题只尝试一次，默认禁用 Pi 自动重试。每次最多用 60 秒运行 Pi、30 秒独立判题，模型装载和取消清理另计。遇到超时或未闭合 SSE 时，停止后续题并保留分母，等待调度者确认服务已释放。
+
+每题归档原始 Pi JSONL、实际 HTTP 请求与 SSE 响应、有效参数、请求 ID、usage、工具事件、提交及判题。临时 `paired-workspace` 仅在本臂运行期间持有，每题先封存提交再清理初态。Pi 会把工作区绝对路径写入请求。对同模型配置的两个对照臂，比较每题 `http-001.request.json` 原始字节和 `first_request_sha256`。
+
+通过本地检查的真实运行仅记 `capture_status=PASS`，这时 `autonomous_complete` 为空。控制器还须绑定实际服务 PID 与二进制 SHA，使用每题 `http.jsonl.request_id` 与该臂引擎 `ASTRAL_REQUEST_LOG` 的 `(boot, request_id)` 逐项配对，再确定资格、自主完成与 KVX-00。控制端与 GPU 端各自保留时间基准。
+
+```bash
+T60_TEST_PI=/Users/luo/.nvm/versions/node/v22.19.0/bin/pi \
+T60_TEST_NODE=/Users/luo/.nvm/versions/node/v22.19.0/bin/node \
+T60_QCB_ROOT="$qcb_root" T60_TEST_ISOLATED=1 \
+python3 -B -m unittest discover -s tests -p 'test_t60*.py'
+```

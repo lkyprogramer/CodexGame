@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Materialize frozen T60 tiny inputs and independently verify AT002's file submission."""
+"""Materialize frozen T60 tiny inputs and independently verify submitted files."""
 import argparse
 import hashlib
 import json
@@ -52,27 +52,28 @@ def case_inputs(qcb_root, case):
     return task
 
 
-def verify_at002(task, submitted, timeout):
+def verify(task, case, submitted, timeout, run=subprocess.run):
     original = snapshot(task / "workspace")
     actual = snapshot(submitted)
     delivery = {
         "artifact_correct": False,
         "changed_files": sorted(p for p in original.keys() | actual.keys() if original.get(p) != actual.get(p)),
     }
-    if any(path != AT002_EDIT for path in delivery["changed_files"]) or AT002_EDIT not in actual:
-        return {**delivery, "error": "AT002 permits modifying only the existing app/config.py"}
-    if actual[AT002_EDIT][0] != original[AT002_EDIT][0]:
-        return {**delivery, "error": "AT002 source executable bit changed"}
+    (allowed,) = case["allowed_changes"]
+    if any(path != allowed for path in delivery["changed_files"]) or allowed not in actual:
+        return {**delivery, "error": f"{case['case_id']} permits modifying only the existing {allowed}"}
+    if actual[allowed][0] != original[allowed][0]:
+        return {**delivery, "error": "source executable bit changed"}
 
     # Copy only the permitted source file into a fresh starter workspace.
-    source = (submitted / AT002_EDIT).read_bytes()
-    if digest(source) != actual[AT002_EDIT][1]:
+    source = (submitted / allowed).read_bytes()
+    if digest(source) != actual[allowed][1]:
         return {**delivery, "error": "submitted file changed during collection"}
     with tempfile.TemporaryDirectory(prefix="t60-at002-verify-") as tmp:
-        scratch = Path(tmp)
+        scratch = Path(tmp).resolve()
         replay = scratch / "workspace"
         shutil.copytree(task / "workspace", replay)
-        (replay / AT002_EDIT).write_bytes(source)
+        (replay / allowed).write_bytes(source)
         hidden = scratch / "test_task.py"
         shutil.copyfile(task / "hidden_tests/test_task.py", hidden)
         argv = [sys.executable, "-I", "-B", "-S", "-c",
@@ -80,17 +81,17 @@ def verify_at002(task, submitted, timeout):
                 "sys.argv = [sys.argv[2], '-v']; runpy.run_path(sys.argv[0], run_name='__main__')",
                 str(replay), str(hidden)]
         try:
-            result = subprocess.run(argv, cwd=replay, env={"PATH": os.defpath, "HOME": str(scratch)},
+            result = run(argv, cwd=replay, env={"PATH": os.defpath, "HOME": str(scratch)},
                                     timeout=timeout, capture_output=True, text=True)
         except subprocess.TimeoutExpired:
             return {**delivery, "verifier_exit_code": 124, "error": "hidden verifier timed out"}
-    expected = {"test_precedence_explicit_falsy", "test_none_is_missing", "test_unknown"}
-    passing = set(re.findall(r"^(test_\w+) \(__main__\.Tests\.\1\) \.\.\. ok$", result.stderr, re.MULTILINE))
-    complete = re.search(r"^Ran 3 tests? in ", result.stderr, re.MULTILINE) and result.stderr.rstrip().endswith("\nOK")
+    expected = set(case["hidden_tests"])
+    passing = set(re.findall(r"^(test_\w+) \(__main__\.\w+\.\1\) \.\.\. ok$", result.stderr, re.MULTILINE))
+    complete = re.search(rf"^Ran {len(expected)} tests? in ", result.stderr, re.MULTILINE) and result.stderr.rstrip().endswith("\nOK")
     return {
         **delivery,
         "artifact_correct": bool(delivery["changed_files"] and result.returncode == 0 and passing == expected and complete),
-        "source_sha256": actual[AT002_EDIT][1],
+        "source_sha256": actual[allowed][1],
         "verifier_exit_code": result.returncode,
         "hidden_tests_passed": len(passing),
         "hidden_tests_expected": len(expected),
@@ -106,13 +107,17 @@ def main():
     materialize = commands.add_parser("materialize")
     materialize.add_argument("case_id")
     materialize.add_argument("workspace", type=Path)
-    verify = commands.add_parser("verify-at002")
-    verify.add_argument("workspace", type=Path)
+    independent = commands.add_parser("verify")
+    independent.add_argument("case_id")
+    independent.add_argument("workspace", type=Path)
+    at002 = commands.add_parser("verify-at002")
+    at002.add_argument("workspace", type=Path)
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_text())
     cases = {case["case_id"]: case for case in manifest["cases"]}
     qcb_root = args.qcb_root.resolve()
-    response = {"scope": "AT002_artifact_only" if args.command == "verify-at002" else "frozen_input"}
+    verifying = args.command in ("verify", "verify-at002")
+    response = {"scope": "artifact_only" if verifying else "frozen_input"}
     try:
         if len(cases) != 8 or len(manifest["cases"]) != 8:
             raise ValueError("expected eight distinct frozen cases")
@@ -130,12 +135,16 @@ def main():
             response.update({"case_id": args.case_id, "workspace": str(args.workspace.resolve()),
                              "prompt": str(task / "prompt.md")})
         else:
-            task = case_inputs(qcb_root, cases["AT002"])
-            response.update({"case_id": "AT002", **verify_at002(task, args.workspace, manifest["budget"]["verifier_seconds"])})
+            requested = "AT002" if args.command == "verify-at002" else args.case_id
+            if requested not in cases:
+                raise ValueError(f"case is not in the frozen manifest: {requested}")
+            case = cases[requested]
+            task = case_inputs(qcb_root, case)
+            response.update({"case_id": requested, **verify(task, case, args.workspace, manifest["budget"]["verifier_seconds"])})
     except (OSError, ValueError) as error:
         response["error"] = str(error)
     print(json.dumps(response, ensure_ascii=False, sort_keys=True))
-    if args.command == "verify-at002" and "error" not in response:
+    if verifying and "error" not in response:
         return 0 if response["artifact_correct"] else 1
     return 2 if "error" in response else 0
 
