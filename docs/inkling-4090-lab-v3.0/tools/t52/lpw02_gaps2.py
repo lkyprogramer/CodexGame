@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T52 LPW02 gap reruns (v3.0.67). usage: lpw02_gaps2.py tiny | fullce MODEL IDS | routes MODEL IDS | causal MODEL IDS
+"""T52 LPW02 gap reruns (v3.0.67). usage: lpw02_gaps2.py tiny | tiny64 | ce32 MODEL IDS | fullce MODEL IDS | routes MODEL IDS | causal MODEL IDS
 Gates are in gaps2_contract.json (committed with this script, before any run). exit 1 on FAIL."""
 import math
 import re
@@ -261,8 +261,111 @@ def causal(path, idsf):
             return
 
 
+# ---- v2 (after the v1 FAIL, see gaps2_contract.json amendment_v2) -------------------------------------------------
+
+def tiny64():
+    """gap4 v2: FP64 copies of the captured modules, eps 1e-4 and 1e-5, fresh seed."""
+    torch.use_deterministic_algorithms(True)
+    torch.set_num_threads(4)
+    torch.manual_seed(20261205)
+    config, ref, pk = G.build_tiny(G.CFG_BANK)
+    ref.eval()
+    TYPES = ("Inkling2LoopShortConvolution", "Inkling2LoopDynamicShortConvolution", "Inkling2LoopMessageGate",
+             "Inkling2LoopMessageAttentionResidual", "Inkling2LoopBlockAttentionResidual", "Inkling2LoopGatedOutputProjection",
+             "Inkling2LoopSoftcappedSwiGLU")
+    ids = torch.randint(0, 250, (1, 24), generator=torch.Generator().manual_seed(10))
+    cap, seen, hs = [], set(), []
+    for name, mod in ref.named_modules():
+        pos = (type(mod).__name__, re.sub(r"\.layers\.\d+\.", ".layers.N.", name))
+        if pos[0] in TYPES and pos not in seen:
+            seen.add(pos)
+
+            def pre(m, args, kwargs, name=name, pos=pos):
+                if not any(torch.is_tensor(a) and a.numel() == 0 for a in args) and not any(c[0] == name for c in cap):
+                    cap.append((name, m, tuple(a.detach().clone() if torch.is_tensor(a) else a for a in args),
+                                {k: (v.detach().clone() if torch.is_tensor(v) else v) for k, v in kwargs.items()}))
+            hs.append(mod.register_forward_pre_hook(pre, with_kwargs=True))
+    with torch.no_grad():
+        L.forward_hidden(ref, ids)
+    for h in hs:
+        h.remove()
+    ref.double()
+    gen = torch.Generator().manual_seed(124)
+
+    def dbl(x):
+        return x.double() if torch.is_tensor(x) and x.is_floating_point() else x
+    cap = [(n, m, tuple(dbl(a) for a in args), {k: dbl(v) for k, v in kw.items()}) for n, m, args, kw in cap]
+    tested, bad, ctl = 0, [], 0
+    for name, mod, args, kwargs in cap:
+        slots = [("arg%d" % i, i, None) for i, a in enumerate(args) if torch.is_tensor(a) and a.is_floating_point()] + \
+                [(k, None, k) for k, v in kwargs.items() if torch.is_tensor(v) and v.is_floating_point()]
+        for slot in slots:
+            x0 = (args[slot[1]] if slot[1] is not None else kwargs[slot[2]]).clone()
+
+            def call(x):
+                a, kw = list(args), dict(kwargs)
+                if slot[1] is not None:
+                    a[slot[1]] = x
+                else:
+                    kw[slot[2]] = x
+                o = mod(*a, **kw)
+                return [t for t in (o if isinstance(o, tuple) else (o,)) if torch.is_tensor(t) and t.is_floating_point()]
+            with torch.no_grad():
+                cots = [torch.randn(o.shape, generator=gen, dtype=torch.float64) for o in call(x0)]
+
+            def scalar(x):
+                return sum((o * c).sum() for o, c in zip(call(x), cots))
+            x = x0.clone().requires_grad_(True)
+            s = scalar(x)
+            if not s.requires_grad:
+                continue
+            (g,) = torch.autograd.grad(s, x)
+            xc = x0.clone().requires_grad_(True)
+            (gc,) = torch.autograd.grad(scalar(0.9 * xc.detach() + 0.1 * xc), xc)
+            v = torch.randn(x0.shape, generator=gen, dtype=torch.float64) * (x0.abs().mean() + 1e-3)
+            an, anc = float((g * v).sum()), float((gc * v).sum())
+            if abs(an) <= 1e-6:
+                print("  %-56s %s: analytic %.1e, NOT TESTED" % (name, slot[0], an)); continue
+            rs = []
+            for eps in (1e-4, 1e-5):
+                with torch.no_grad():
+                    rs.append(float((scalar(x0 + eps * v) - scalar(x0 - eps * v)) / (2 * eps)) / an)
+            ok = all(0.97 <= r <= 1.03 for r in rs)
+            tested += 1
+            if not ok:
+                bad.append((name, slot[0], rs))
+            ctl += not all(0.97 <= r * an / anc <= 1.03 for r in rs) if anc else 1
+            print("  %-56s %s: analytic %.4e ratios 1e-4 %.5f, 1e-5 %.5f%s" % (name, slot[0], an, rs[0], rs[1], "" if ok else "  <-- FAIL"), flush=True)
+    check("gap4 v2 per-operator input gradients (FP64)", not bad, "%d tested, failing %s" % (tested, bad[:3]))
+    check("gap4 v2 control rejected everywhere", ctl == tested and tested > 0, "%d of %d" % (ctl, tested))
+
+
+def ce32(path, idsf):
+    model, params = G.setup(path)
+    G.lora_init(params, 5)
+    ids = G.real_ids(idsf, 576)[:, 512:576]
+    model.float(); torch.cuda.empty_cache()
+
+    def lora(fn):
+        for p in params:
+            p.grad = None
+        loss = fn(); loss.backward()
+        return float(loss), torch.cat([p.grad.float().reshape(-1) for p in params]).cpu()
+    full = lambda: F.cross_entropy(model.logit_softcap(model.lm_head(L.forward_hidden(model, ids)[0, :-1]).float()), ids[0, 1:])
+    lf, gf = lora(full)
+    for chunk in (16, 24):
+        lc, gc = lora(lambda: L.chunked_loss(model, L.forward_hidden(model, ids), ids, chunk=chunk))
+        check("gap3 v2 FP32 chunk %d vs full" % chunk, abs(lc - lf) / lf <= 1e-5 and rel(gc, gf) <= 1e-3 and float(F.cosine_similarity(gc, gf, 0)) >= 0.9999,
+              "loss rel %.2e, gradient rel %.3e, cosine %.7f" % (abs(lc - lf) / lf, rel(gc, gf), float(F.cosine_similarity(gc, gf, 0))))
+    with torch.no_grad():
+        h = L.forward_hidden(model, ids)
+        rows = F.cross_entropy(model.logit_softcap(model.lm_head(h[0, :-1]).float()), ids[0, 1:], reduction="none")
+    for nm, v in (("mean of chunk means", torch.stack([rows[a:a + 24].mean() for a in range(0, 63, 24)]).mean()), ("last row dropped", rows[:-1].sum() / rows.shape[0])):
+        check("gap3 v2 control (%s) rejected" % nm, abs(float(v) - lf) / lf > 1e-5, "rel %.2e" % (abs(float(v) - lf) / lf))
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
-    {"tiny": tiny, "fullce": lambda: fullce(*sys.argv[2:4]), "routes": lambda: routes(*sys.argv[2:4]), "causal": lambda: causal(*sys.argv[2:4])}[mode]()
+    {"tiny": tiny, "tiny64": tiny64, "ce32": lambda: ce32(*sys.argv[2:4]), "fullce": lambda: fullce(*sys.argv[2:4]), "routes": lambda: routes(*sys.argv[2:4]), "causal": lambda: causal(*sys.argv[2:4])}[mode]()
     print("RESULT", "FAIL %s" % G.FAILS if G.FAILS else ("MEASURED" if mode == "routes" else "PASS"))
     sys.exit(1 if G.FAILS else 0)

@@ -7,5 +7,10 @@
  "gap3": "real A4, 256 real tokens, chunked_loss with chunk 64 (4 chunks) and chunk 100 (3 chunks) vs one independent full cross-entropy: loss rel <= 1e-5, LoRA gradient rel <= 1e-3 and cosine >= 0.9999 for both chunk sizes. Controls (loss only): mean of per-chunk means, and chunked loss without its last row, must each differ from the full loss by rel > 1e-5",
  "gap7": "measurement, no gate: route sets compared as sets over the forward pass only (no checkpoint recomputes): share of rows whose top-k set differs, mean set difference, bf16 repeat as zero control",
  "gap8": "real A4, 1,536 real tokens (the sliding window of 1,024 truncates), positions 256, 1100, 1532: gradient to later input positions exactly 0, to earlier > 0. OOM is reported as CANNOT RUN, not as PASS",
- "gpu_budget": "about 0.3 GPU h for these runs"
+ "gpu_budget": "about 0.3 GPU h for these runs",
+ "amendment_v2": {
+  "why": "v1 (the gates above) ended FAIL for two items and both stay FAIL in the record: gap3 (bf16: LoRA gradient rel 1.0e-2 while the loss agrees to 1e-7; FP32 diagnosis 4.1e-6) and gap4 model.final_input arg0 (ratio 0.511 at eps 1e-2; the diagnosis shows the finite-difference step is outside the linear range: FP32 and FP64 ratios go to 1.000 at eps 1e-4). The v1 gates tested the bf16 head and a large FD step; the v2 gates test the same claims in FP32 / FP64 on fresh inputs. The gates below are committed before their run; the design was changed after seeing the v1 outcome",
+  "gap3_v2": "real A4 in FP32, 64 tokens taken from position 512 (not the v1 tokens), LoRA seed 5: chunked (16 and 24) vs full cross-entropy: loss rel <= 1e-5, LoRA gradient rel <= 1e-3, cosine >= 0.9999; the two loss controls rejected; plus the whole-chunk bf16 rel reported (measurement)",
+  "gap4_v2": "tiny modules, FP64 copies (seed 20261205), eps 1e-4 and 1e-5 (ratio at both in [0.97, 1.03] required), same position coverage (v1) and the 0.1-backward control; the packed experts stay FP32 as in v1 (not repeated)"
+ }
 }
