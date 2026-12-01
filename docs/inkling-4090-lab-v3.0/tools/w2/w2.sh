@@ -20,11 +20,13 @@ st() { echo "$1 rc=$2" | tee -a "$O/STATUS"; }
 SP=$!; for i in $(seq 1 240); do curl -sf http://127.0.0.1:18999/health >/dev/null && break; sleep 1; done
 "$PY" -I "$LAB/src/astral/bench/llamacpp_compare/greedy_reference.py" http://127.0.0.1:18999 "$W1/v2-llama.json" "$O/seq" 500 > "$O/refseq.txt" 2>&1; st refseq $?
 kill $SP; wait $SP 2>/dev/null
+verdict_rc=0
 for f in "$O"/seq/*.ids; do
   i=$(basename "$f" .ids)
-  "$AST" score "$A1" $(cat "$f") > "$O/seq/score_$i.txt" 2>&1
-  "$AST" cmp-prefill "$A1" $(cat "$f") > "$O/seq/cmp_$i.txt" 2>&1
+  "$AST" score "$A1" "@$f" > "$O/seq/score_$i.txt" 2>&1 || verdict_rc=1
+  "$AST" cmp-prefill "$A1" "@$f" > "$O/seq/cmp_$i.txt" 2>&1 || verdict_rc=1
 done
-"$PY" -I "$LAB/src/astral/bench/llamacpp_compare/teacher_forced_verdicts.py" "$O/seq" --v56-only > "$O/v567.json"; st v567 $?
+"$PY" -I "$LAB/src/astral/bench/llamacpp_compare/teacher_forced_verdicts.py" "$O/seq" --v56-only > "$O/v567.json" || verdict_rc=1
+st v567 "$verdict_rc"
 guard; st guard-end $?
 echo DONE
