@@ -30,12 +30,15 @@ c=post(m,"/v1/chat/completions")[1]["choices"][0]["message"]["content"]; s=c[10:
 R["chat stop stream"]=stream(dict(m,stop=s),"/v1/chat/completions")[0]==c.split(s)[0]
 t0=time.time(); post(dict(B,max_tokens=3)); base=time.time()-t0
 for n,k in (("non-stream disconnect frees the GPU",{}),("stream disconnect frees the GPU",{"stream":True})):
-    with raw(dict(B,max_tokens=6000,**k)) as x:
-        time.sleep(1.5)
-        # Cancellation uses an explicit reset. A FIN is also how a client
-        # closes its write half while continuing to read a valid response.
-        x.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-    time.sleep(0.5)
-    t0=time.time(); post(dict(B,max_tokens=3)); d=time.time()-t0; R[n]=d<base+2; print(n,round(d,2),"idle",round(base,2))
+    R[n]=True
+    # A client that goes away either resets the connection (RST) or just closes it (FIN). A FIN is
+    # also how a client ends its write half while it still reads, so the server may only act on it
+    # after a write to the peer fails. Both must free the GPU.
+    for style in ("fin","rst"):
+        with raw(dict(B,max_tokens=6000,**k)) as x:
+            time.sleep(1.5)
+            if style=="rst": x.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        time.sleep(0.5)
+        t0=time.time(); post(dict(B,max_tokens=3)); d=time.time()-t0; R[n]&=d<base+2; print(n,style,round(d,2),"idle",round(base,2))
 for k,v in R.items(): print(v,k)
 ok=all(R.values()); print("T59B",ok); sys.exit(0 if ok else 1)
