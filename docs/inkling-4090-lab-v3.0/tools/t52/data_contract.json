@@ -1,0 +1,45 @@
+{
+ "stage": "LPW00 data contract for LPW03 (problems and scorer frozen; teacher answers NOT generated)",
+ "frozen": "2026-12-01 (v3.0.68), before any model saw a problem of this pool",
+ "generator": "lpw_data2.py build_all(), seed 20261202; independent of the LPW01 pool (other seed, templates and prompts)",
+ "build_sha256": "70bf0f36604d6cccd9012adf9a71c7cd32b8fdca5757fd4b0c0e60e8f2d5e168",
+ "splits": {
+  "train": 1024,
+  "dev": 128,
+  "screen": 256
+ },
+ "quota_train_dev_screen": {
+  "code": [
+   384,
+   48,
+   96
+  ],
+  "math": [
+   256,
+   32,
+   64
+  ],
+  "struct": [
+   256,
+   32,
+   64
+  ],
+  "retr": [
+   128,
+   16,
+   32
+  ]
+ },
+ "code_languages": "Java about 2/3, Python about 1/3 (LPW 7.1: Java first, Python kept); struct contains tool-call problems (train S_tool, screen S_tool2)",
+ "split_rule": "math / struct / retrieval: whole templates, no template in two splits; code: pipeline signature (ordered operation names and aggregate) hashed to a split. The single list operations are shared by all splits, so code splits are not independent at the operation level",
+ "key_checks": "code: two implementations (generated Python, interpreter over the description) agree on 200 random inputs per problem, every step changes the answer on at least 2 tests, all Java references compile and pass in the sandbox, a wrong solution of the right type is rejected; math: second formula; struct and retrieval: keys re-derived from the prompt text by a separate parser",
+ "scorer": "0 / 1; code runs only in sandbox.py (refuses root), result line carries a nonce; a retrieval answer needs the exact set of fact numbers and the prompt says so",
+ "teacher_plan": {
+  "status": "NOT_RUN",
+  "requires": "LPW02 PASS and LPW01 PASS before LPW03",
+  "rule": "answers are not filtered by correctness; store prompt ids, output ids, stop token, truncation and the failure reason per problem (return_token_ids of engine branch t52-token-ids)",
+  "open": "LPW 5.3 asks for HF N-B0 teachers in the first round. Greedy HF generation without a KV cache is expensive (not measured). An engine teacher is a separate cross-backend branch with a same-depth control and is not mixed into the first round; the choice is not made here",
+  "budget": "LPW total limit 10 GPU h, about 3.1 h used (rough); train size may be reduced to 512 (the plan's minimum)"
+ },
+ "known_limits": "few templates in dev and screen (math 2 / 3, struct 2 / 2, retrieval 1 / 1); both code implementations and the English statement have one author, so a statement that disagrees with both implementations is not ruled out (this was the LPW01 rle defect); prompt lengths not tokenized yet; the screen split must not be used before LPW03 is frozen"
+}

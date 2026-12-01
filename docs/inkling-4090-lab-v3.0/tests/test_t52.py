@@ -4,11 +4,14 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 T52 = Path(__file__).resolve().parents[1] / "tools" / "t52"
 sys.path.insert(0, str(T52))
 
 import lpw_data as D  # noqa: E402
+import lpw_data2 as D2  # noqa: E402
+import sandbox  # noqa: E402
 
 
 class T52Data(unittest.TestCase):
@@ -50,6 +53,54 @@ class T52Data(unittest.TestCase):
         self.assertEqual(tol["fp32_impl_rel"], 1e-3)
         self.assertEqual(tol["fd_lo"], 0.97)
         self.assertEqual(tol["checkpoint_rel"], 1e-6)
+
+
+class T52Data2(unittest.TestCase):
+    """LPW00 data contract (train / dev / screen). Executes only our own reference code, never model output."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = D2.build_all()
+        cls.contract = json.loads((T52 / "data_contract.json").read_text())
+        cls.all = [p for s in D2.SPLITS for p in cls.data[s]]
+
+    def test_pool_is_the_frozen_one(self):
+        got = hashlib.sha256(json.dumps(self.data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        self.assertEqual(got, self.contract["build_sha256"])
+        self.assertEqual({s: len(v) for s, v in self.data.items()}, self.contract["splits"])
+        for f, q in self.contract["quota_train_dev_screen"].items():
+            self.assertEqual([sum(p["family"] == f for p in self.data[s]) for s in D2.SPLITS], q)
+
+    def test_groups_and_prompts_do_not_cross_splits(self):
+        self.assertEqual(len({p["prompt"] for p in self.all}), len(self.all))
+        for f in D2.QUOTA:
+            g = [{p["sig"] for p in self.data[s] if p["family"] == f} for s in D2.SPLITS]
+            self.assertFalse(g[0] & g[1] or g[0] & g[2] or g[1] & g[2], f)
+        old = {p["prompt"] for p in D.build()}
+        self.assertFalse(old & {p["prompt"] for p in self.all})
+
+    def test_every_code_step_matters(self):
+        for p in self.all:
+            if p["family"] == "code":
+                a = p["answer"]
+                ops = [(o, tuple(q)) for o, q in a["ops"]]
+                for i in range(len(ops)):
+                    n = sum(D2.interp(ops[:i] + ops[i + 1:], a["agg"], t["args"]) != t["want"] for t in a["tests"])
+                    self.assertGreaterEqual(n, 2, p["id"])
+
+    def test_text_derived_keys(self):
+        for p in self.all:
+            if p["family"] == "struct":
+                self.assertEqual(D2.struct_derive(p["sig"], p["prompt"]), p["answer"]["json"], p["id"])
+            if p["family"] == "retr":
+                q = p["prompt"].rsplit("\n\n", 1)[0]
+                self.assertEqual(D2.retr_derive(p["sig"], q), {k: p["answer"][k] for k in ("answer", "cite")}, p["id"])
+
+    def test_sandbox_refuses_root(self):
+        with mock.patch("os.geteuid", return_value=0), mock.patch("subprocess.Popen") as popen:
+            with self.assertRaises(SystemExit):
+                sandbox.run({"s.py": "print(1)"}, ["/usr/bin/python3", "/work/s.py"])
+            popen.assert_not_called()
 
 
 if __name__ == "__main__":
