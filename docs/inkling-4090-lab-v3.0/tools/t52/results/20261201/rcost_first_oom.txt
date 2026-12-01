@@ -1,0 +1,18 @@
+/home/hhtele/inkling-lab-v3/venv-train/lib/python3.11/site-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+RCOST passes 1 len 256: median 4.25 s/step (n=6, min 4.24 max 4.25, first 6.59) smi peak 19654 MiB reserved 18.72 GiB
+RCOST passes 1 len 1024: median 4.83 s/step (n=6, min 4.81 max 4.84, first 4.89) smi peak 19994 MiB reserved 19.05 GiB
+[W1201 08:10:39.090860416 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 4718592, total: 25280839680).
+[W1201 08:10:39.090947879 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 4718592, total: 25280839680).
+Traceback (most recent call last):
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw02_rcost.py", line 21, in <module>
+    model = L.load_text_model(PATH, passes=passes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw_model.py", line 302, in load_text_model
+    setattr(model.model.layers[i].mlp.experts, proj, ExpertWeights(parts, device, tables))
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw_model.py", line 48, in __init__
+    self.scales = parts["weight_scale"].view(torch.uint8).to(device)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 22.00 MiB. GPU 0 has a total capacity of 23.54 GiB of which 4.50 MiB is free. Including non-PyTorch memory, this process has 23.53 GiB memory in use. Of the allocated memory 22.98 GiB is allocated by PyTorch, and 88.32 MiB is reserved by PyTorch but unallocated.
