@@ -18,6 +18,6 @@ CONFIGS="astral-ar astral-dspark" bash "$P/t14/t14.sh" || rc=1
 "$LAB/venv/bin/python" -I "$R/t14_report.py" "$(cat "$R/t14/LATEST")"
 bash "$P/t20/t20.sh" > "$R/t16/t20.out" 2>&1; bash "$P/t20/t20_judge.sh" | grep -E "repeat|num-3"
 # T51: fail-closed verdict over the raw outputs (T20 set D may fail, everything else must pass).
-"$LAB/venv/bin/python" -I "$P/t16/g2_judge.py" "$R" --since "$SINCE" || rc=1
+"$LAB/venv/bin/python" -I "$P/t16/g2_judge.py" "$R" --since "$SINCE" --teacher-judge "$LAB/src/astral/bench/llamacpp_compare/teacher_forced_verdicts.py" || rc=1
 guard || exit 3
 echo "g2 verdict rc=$rc"; exit $rc

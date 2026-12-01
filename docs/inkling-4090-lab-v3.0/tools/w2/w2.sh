@@ -18,13 +18,13 @@ st() { echo "$1 rc=$2" | tee -a "$O/STATUS"; }
 # V5/V6/V7 reference: 16 chat prompts, 500 greedy tokens from llama-server
 "$BIN/llama-server" -m "$A1" -ngl 99 -c 4096 --host 127.0.0.1 --port 18999 -np 1 > "$O/llama-server.log" 2>&1 &
 SP=$!; for i in $(seq 1 240); do curl -sf http://127.0.0.1:18999/health >/dev/null && break; sleep 1; done
-"$PY" -I "$R/refseq.py" http://127.0.0.1:18999 "$W1/v2-llama.json" "$O/seq" 500 > "$O/refseq.txt" 2>&1; st refseq $?
+"$PY" -I "$LAB/src/astral/bench/llamacpp_compare/greedy_reference.py" http://127.0.0.1:18999 "$W1/v2-llama.json" "$O/seq" 500 > "$O/refseq.txt" 2>&1; st refseq $?
 kill $SP; wait $SP 2>/dev/null
 for f in "$O"/seq/*.ids; do
   i=$(basename "$f" .ids)
   "$AST" score "$A1" $(cat "$f") > "$O/seq/score_$i.txt" 2>&1
   "$AST" cmp-prefill "$A1" $(cat "$f") > "$O/seq/cmp_$i.txt" 2>&1
 done
-"$PY" -I "$R/v567.py" "$O/seq" > "$O/v567.json"; st v567 $?
+"$PY" -I "$LAB/src/astral/bench/llamacpp_compare/teacher_forced_verdicts.py" "$O/seq" --v56-only > "$O/v567.json"; st v567 $?
 guard; st guard-end $?
 echo DONE

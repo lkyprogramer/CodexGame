@@ -3,13 +3,14 @@
 number must be present and finite; anything missing, extra-failed, unparsable or older than --since
 is a failure. T14 (speed) is not judged here; set D of T20 is a known FAIL and only has to be
 complete. --selftest damages copies of the run and requires a failure for each.
-usage: g2_judge.py RUNS_DIR [--since YYYYmmddTHHMMSSZ] [--selftest]   (exit 0 pass, 1 fail)"""
+usage: g2_judge.py RUNS_DIR --teacher-judge ENGINE_SCRIPT [--since YYYYmmddTHHMMSSZ] [--selftest]"""
 import argparse
 import json
 import math
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -17,8 +18,6 @@ W2 = ["pip", "llama-ub1", "n0-builtin", "astral-dump", "n0", "astral-kld", "refs
 T19 = ["guard-start", "ids-c", "cseq", "manifest", "ll-single", "ll-batch", "as1", "as2", "verify-model", "generate", "guard-end"]
 T20 = ["guard-start", "ids", "bseq", "manifest", "ll-single", "ll-batch", "as", "as2-repeat-d", "verify-k1", "verify-k3",
        "verify-k7", "generate", "guard-end"]
-V8_PROMPT_COUNT = 16
-V8_CHECKED_CAP = 512  # tools/w2/t13.sh: spec-generate token cap
 T20B = ["b_prefill", "b_decode", "b_verify1", "b_verify3", "b_verify7"]
 
 
@@ -59,28 +58,102 @@ def v4(w):
     return "KL mean %.5f (limit %.5f), p99 %.4f (limit %.4f)" % (a["kld_mean"], lim_m, a["kld_p99"], lim_p)
 
 
-def v56(w):
-    d = load(w / "v567.json")
-    if d["V5"] is not True or d["V6"] is not True or sorted(r["i"] for r in d["rows"]) != list(range(16)):
+def v56(w, contract, teacher_judge, report="v567.json"):
+    d = load(w / report)
+    prompts = contract["prompt_lengths"]
+    if teacher_judge:
+        run = subprocess.run([sys.executable, "-I", str(teacher_judge), str(w / "seq"), "--v56-only"],
+                             check=True, text=True, capture_output=True)
+        if json.loads(run.stdout) != d or d["policy"] != "tfv-2" or d["pass"] is not True or d["errors"]:
+            raise ValueError("V5 / V6 stored report differs from raw rejudge")
+    if d["V5"] is not True or d["V6"] is not True:
         raise ValueError("V5 / V6")
-    if not all(r["v5"] is True and r["v6"] is True and num(r["n_gen_checked"]) > 0 for r in d["rows"]):
-        raise ValueError("V5 / V6 row")
+    seen = set()
+    for row in d["rows"]:
+        i = row["i"]
+        if type(i) is not int or not 0 <= i < len(prompts) or i in seen:
+            raise ValueError("V5 / V6 incorrect or duplicate case")
+        seen.add(i)
+        plen, count = prompts[i], contract["v56_tokens"]
+        if row["v5"] is not True or row["v6"] is not True or row["plen"] != plen or row["n_gen_checked"] != count:
+            raise ValueError(f"V5 / V6 invalid coverage for case {i}")
+        if teacher_judge and row["generated_range"] != [plen - 1, plen + count - 2]:
+            raise ValueError(f"V5 / V6 incorrect generated positions for case {i}")
+        positions = {}
+        for disagreement in row["disagree"]:
+            pos = disagreement["gen_pos"]
+            if type(pos) is not int or not 0 <= pos < count or pos in positions:
+                raise ValueError(f"V5 / V6 invalid disagreement position {pos} for case {i}")
+            positions[pos] = num(disagreement["ref_margin"])
+            if not 0 <= positions[pos] <= 1 or not 0 <= num(disagreement["astral_margin"]) <= 1:
+                raise ValueError(f"V6 exceeds margin for case {i}")
+        first = min(positions, default=None)
+        if row["v5_first_div"] != first or (first is not None and first < 128 and positions[first] >= 0.5 and (teacher_judge or positions[first] != 0.5)):
+            raise ValueError(f"V5 / V6 conflicting first disagreement for case {i}")
+    if seen != set(range(len(prompts))):
+        raise ValueError(f"V5 / V6 missing cases {sorted(set(range(len(prompts))) - seen)}")
 
 
-def v8(w):
-    fs = {f.name: f for f in (w / "t13").glob("spec_*.txt")}
-    want = {"spec_p%02d.txt" % i for i in range(V8_PROMPT_COUNT)}
-    if fs.keys() != want:
-        raise ValueError("V8: missing=%s unexpected=%s" % (sorted(want - fs.keys()), sorted(fs.keys() - want)))
-    for name, f in sorted(fs.items()):
-        m = re.search(r"!= plain argmax at (\d+) / (\d+) positions, largest logit gap ([0-9.]+)\s*$", f.read_text())
+def v8(w, contract, archived=False):
+    count = contract["v8_tokens"]
+    t13 = w / "t13"
+    want = {f"spec_p{i:02d}.txt" for i in range(len(contract["prompt_lengths"]))}
+    if archived and not t13.exists():
+        lines = (w / "t13_v8.txt").read_text().splitlines()
+        if len(lines) != 2 * len(want) or any(not re.fullmatch(
+            r"plain decode 511 tok at [0-9.]+ tok/s; spec output equals plain greedy for the first \d+ / 512 tokens", line
+        ) for line in lines[::2]):
+            raise ValueError("V8: malformed archived ordered summaries")
+        records = list(zip(sorted(want), lines[1::2]))
+    else:
+        fs = {f.name: f for f in t13.glob("spec_*.txt")}
+        if fs.keys() != want:
+            raise ValueError("V8: missing=%s unexpected=%s" % (sorted(want - fs.keys()), sorted(fs.keys() - want)))
+        records = [(name, f.read_text()) for name, f in sorted(fs.items())]
+    if not archived:
+        manifest = load(w / "seq/manifest.json")
+        prompts = {case["i"]: case["ids"] for case in manifest["cases"]}
+        for i in range(len(contract["prompt_lengths"])):
+            ids = list(map(int, (t13 / f"p{i:02d}.ids").read_text().split()))
+            if ids != prompts[i]:
+                raise ValueError(f"V8: case {i} IDs differ from frozen input")
+        status(t13 / "STATUS", [f"p{i:02d}" for i in range(len(prompts))])
+    for name, contents in records:
+        rows = [ln.strip() for ln in contents.splitlines() if "!= plain argmax" in ln]
+        m = re.fullmatch(r"(?:teacher-forced: spec token |spec )!= plain argmax at (\d+) / (\d+) positions, largest logit gap (\S+)", rows[0]) if len(rows) == 1 else None
         if not m:
-            raise ValueError("V8: %s missing or malformed summary" % name)
+            raise ValueError(f"V8: {name} missing or malformed summary")
         mismatches, checked = int(m[1]), int(m[2])
-        if not (0 <= mismatches <= checked <= V8_CHECKED_CAP and checked > 0):
-            raise ValueError("V8: %s invalid counts %d / %d (cap %d)" % (name, mismatches, checked, V8_CHECKED_CAP))
-        if num(float(m[3])) > 1.0:
-            raise ValueError("V8: %s logit gap exceeds 1.0" % name)
+        if checked != count or not 0 <= mismatches <= count:
+            raise ValueError(f"V8: {name} invalid counts {mismatches} / {checked}, expected {count}")
+        gap = num(float(m[3]))
+        if not 0 <= gap <= contract["v8_max_gap"]:
+            raise ValueError(f"V8: {name} logit gap exceeds {contract['v8_max_gap']} or is negative")
+        if not archived:
+            keys = [ln for ln in contents.splitlines() if ln.startswith("spec tokens:")]
+            if len(keys) != 1:
+                raise ValueError(f"V8: {name} missing or duplicate continuation")
+            tokens = json.loads(keys[0].removeprefix("spec tokens:"))
+            if len(tokens) != count or any(type(t) is not int or not 0 <= t < 2**32 for t in tokens):
+                raise ValueError(f"V8: {name} invalid continuation")
+            positions = {}
+            for line in contents.splitlines():
+                if not line.startswith("teacher-forced pos"):
+                    continue
+                position = re.fullmatch(r"teacher-forced pos (\d+): token (\d+) argmax (\d+) gap (\S+)", line)
+                if not position:
+                    raise ValueError(f"V8: {name} malformed score row")
+                pos, token, argmax = map(int, position.groups()[:3])
+                row_gap = num(float(position[4]))
+                if (pos in positions or pos >= count or token != tokens[pos]
+                        or not 0 <= argmax < 2**32 or not 0 <= row_gap <= contract["v8_max_gap"]
+                        or (argmax == token and row_gap != 0)):
+                    raise ValueError(f"V8: {name} invalid score position {pos}")
+                positions[pos] = (token != argmax, row_gap)
+            if (len(positions) != count or sum(diff for diff, _ in positions.values()) != mismatches
+                    or abs(max(g for _, g in positions.values()) - gap) > 0.000501):
+                raise ValueError(f"V8: {name} incomplete or inconsistent positional evidence")
+
 
 
 def t19(c):
@@ -111,15 +184,15 @@ def t20(t):
             raise ValueError("%s incomplete" % s)
 
 
-def judge(w, c, t, since=None):
+def judge(w, c, t, contract, teacher_judge, since=None):
     bad, notes = [], []
     if since:
         for d in (w, c, t):
             m = re.search(r"\d{8}T\d{6}Z", d.name)
             if not m or m[0] < since:
                 bad.append("stale run %s" % d)
-    for name, f in (("W2", lambda: status(w / "STATUS", W2, False)), ("V4", lambda: v4(w)), ("V5/V6", lambda: v56(w)),
-                    ("V8", lambda: v8(w)), ("V3/num-3/repeat", lambda: t19(c)), ("T20", lambda: t20(t))):
+    for name, f in (("W2", lambda: status(w / "STATUS", W2, False)), ("V4", lambda: v4(w)), ("V5/V6", lambda: v56(w, contract, teacher_judge)),
+                    ("V8", lambda: v8(w, contract)), ("V3/num-3/repeat", lambda: t19(c)), ("T20", lambda: t20(t))):
         try:
             r = f()
             notes.append("%s PASS%s" % (name, " " + r if r else ""))
@@ -132,7 +205,7 @@ def small(src, dst):
     shutil.copytree(src, dst, ignore=lambda d, fs: [f for f in fs if f.endswith((".f32", ".bin", ".jsonl"))])
 
 
-def selftest(w, c, t):
+def selftest(w, c, t, contract, teacher_judge):
     def sub(f, a, b):
         def go(d):
             p = d / f
@@ -161,7 +234,8 @@ def selftest(w, c, t):
     cases = [(0, "missing V4", rm("astral_vs_llama.json")), (0, "NaN KL", nan), (0, "V4 KL", sub("astral_vs_llama.json", '"kld_mean": 0.00', '"kld_mean": 0.90')),
              (0, "step failed", sub("STATUS", "n0 rc=0", "n0 rc=1")), (0, "15 rows", drop_row), (0, "V8 missing", lambda d: sorted((d / "t13").glob("spec_*.txt"))[3].unlink()),
              (0, "V8 wrong ID", v8_wrong_id), (0, "V8 overchecked", v8_counts(0, 513)),
-             (0, "V8 overcount", v8_counts(513, 512)),
+             (0, "V8 overcount", v8_counts(513, 512)), (0, "V8 short", v8_counts(0, 1)),
+             (0, "V8 NaN", sub("t13/spec_p00.txt", "largest logit gap 0.", "largest logit gap nan")),
              (0, "V8 gap", lambda d: sub("t13/" + sorted((d / "t13").glob("spec_*.txt"))[0].name, "largest logit gap 0.", "largest logit gap 7.")(d)),
              (1, "V3", sub("verify-model.txt", "PASS", "FAIL")), (1, "repeat", sub("repeat.txt", "0 of 208", "1 of 208")),
              (1, "verdict missing", sub("verdicts.txt", "num-3 set b rc=0", "")), (1, "num3 not passed", sub("num3_c.json", '"passed": true', '"passed": false')),
@@ -173,11 +247,11 @@ def selftest(w, c, t):
             ds = [Path(tmp) / ("%d-" % i + d.name) for i, d in enumerate((w, c, t))]
             for s, d in zip((w, c, t), ds):
                 small(s, d)
-            if judge(*ds)[0]:
+            if judge(*ds, contract, teacher_judge)[0]:
                 print("selftest: the undamaged copy already fails")
                 return False
             f(ds[which])
-            caught = bool(judge(*ds)[0])
+            caught = bool(judge(*ds, contract, teacher_judge)[0])
         print("selftest %-18s %s" % (name, "caught" if caught else "MISSED"))
         ok &= caught
     return ok
@@ -185,19 +259,35 @@ def selftest(w, c, t):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("runs", type=Path)
+    ap.add_argument("runs", type=Path, nargs="?")
+    ap.add_argument("--teacher-judge", type=Path)
     ap.add_argument("--since")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--archive", type=Path, help="rejudge retained V5/V6 and V8 only")
     a = ap.parse_args()
+    contract = load(Path(__file__).with_name("g2_cases.json"))
+    if a.archive:
+        if a.runs or a.teacher_judge or a.since or a.selftest:
+            ap.error("--archive is a standalone rejudge of retained coverage and tolerance")
+        try:
+            v56(a.archive, contract, None, "v567.json" if (a.archive / "v567.json").exists() else "w2_v567.json")
+            v8(a.archive, contract, archived=True)
+        except (OSError, ValueError, TypeError, KeyError) as err:
+            print("Archived V5/V6 and V8 FAIL:", err)
+            return 1
+        print("Archived V5/V6 and V8 PASS")
+        return 0
+    if not a.runs or not a.teacher_judge:
+        ap.error("live validation requires RUNS_DIR and --teacher-judge")
     try:
         w, c, t = (Path((a.runs / p).read_text().strip()) for p in ("w2/LATEST", "t19/LATEST_C", "t20/LATEST"))
     except OSError as e:
         print("G2 FAIL:", e)
         return 1
-    bad, notes = judge(w, c, t, a.since)
+    bad, notes = judge(w, c, t, contract, a.teacher_judge, a.since)
     print("\n".join(notes + ["FAIL " + b for b in bad]))
     print("G2", "FAIL" if bad else "PASS")
-    return 0 if not bad and (not a.selftest or selftest(w, c, t)) else 1
+    return 0 if not bad and (not a.selftest or selftest(w, c, t, contract, a.teacher_judge)) else 1
 
 
 if __name__ == "__main__":
