@@ -1,4 +1,5 @@
 """T59 verdict and Bash driver checks with real loopback listeners and archived client outputs."""
+import hashlib
 import os
 import shutil
 import socket
@@ -54,6 +55,7 @@ class Server(HTTPServer):
     allow_reuse_address = True
 
 with Server(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Handler) as server:
+    print(f"bound port={server.server_port}", flush=True)
     server.timeout = 0.05
     while not (home / (cell + "-exit")).exists():
         server.handle_request()
@@ -144,22 +146,45 @@ class StaleModels(BaseHTTPRequestHandler):
 
 
 def run(cell="", how="", noserver="", stale=False, build="", testfail="", guard=0,
-        same=False, args=("d735c91", "cbfeb12")):
+        same=False, args=("d735c91", "cbfeb12"), prebuilt=None, used_ports=None):
     with tempfile.TemporaryDirectory(prefix="t59h") as tmp:
         home = Path(tmp)
         lab = home / "inkling-lab-v3"
         put(lab / "env.sh", 'export LAB="$HOME/inkling-lab-v3" MODELS="$HOME/models"; guard() { return %d; }\n' % guard)
-        tools = lab / "pkg/tools"
+        if prebuilt is None:
+            script = SCRIPT
+            tools = lab / "pkg/tools"
+        else:
+            tools = home / "test checkout/tools"
+            script = tools / "t59/t59.sh"
+            put(script, SCRIPT.read_text())
+            latest = lab / "runs/t59/LATEST"
+            put(latest, "historical run sentinel\n")
+            put(lab / "pkg/tools/t59/t59_runner.py", 'raise RuntimeError("shared checkout was used")\n')
         for relative in ("t59/t59_runner.py", "t59/t59_verdict.py"):
             path = tools / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.symlink_to(PKG / "tools" / relative)
         for relative in ("t59/t59b_http.py", "t59/t59_http.py", "t50/t50_http.py", "t59/t59_protocol_http.py"):
             put(tools / relative, CLIENT)
+        binaries = {}
         for arm, commit in (("base", "d735c91"), ("cand", "cbfeb12")):
-            put(lab / "scratch/t59" / arm / "target/release/astral",
-                "#!%s\n# %s\nimport time\n" % (sys.executable, "" if same else arm) + SERVER)
-            (lab / "scratch/t59" / (arm + ".commit")).write_text(commit + "\n")
+            if prebuilt is None:
+                target = lab / "scratch/t59" / arm / "target/release/astral"
+                target.parent.mkdir(parents=True)
+                (lab / "scratch/t59" / (arm + ".commit")).write_text(commit + "\n")
+            else:
+                target = home / "frozen inputs" / ("astral-" + arm)
+            put(target, "#!%s\n# %s\nimport time\n" % (sys.executable, "" if same else arm) + SERVER)
+            binaries[arm] = target
+        if prebuilt is not None:
+            directory = home / "isolated evidence"
+            prebuilt_args = ["--prebuilt", str(directory)]
+            for arm, commit in (("base", tv.BASE_COMMIT), ("cand", "cbfeb12")):
+                file = binaries[arm]
+                prebuilt_args.extend((prebuilt.get(arm + "_commit", commit), str(file),
+                                      prebuilt.get(arm + "_sha", hashlib.sha256(file.read_bytes()).hexdigest())))
+            args = prebuilt_args
         put(home / "bin/cargo", """#!/bin/bash
 [ "$BUILD" = "$(basename "$PWD")" ] && exit 101
 [ "$TESTFAIL" = "$(basename "$PWD")" ] && [ "$1" = test ] && exit 101
@@ -168,9 +193,16 @@ exit 0
         python = lab / "venv/bin/python"
         python.parent.mkdir(parents=True)
         python.symlink_to(sys.executable)
-        with socket.socket() as check:
-            check.bind(("127.0.0.1", 0))
-            port = check.getsockname()[1]
+        while True:
+            with socket.socket() as check:
+                check.bind(("127.0.0.1", 0))
+                port = check.getsockname()[1]
+            if used_ports is None or port not in used_ports:
+                break
+        if used_ports is not None:
+            used_ports.add(port)
+        if prebuilt is not None:
+            put(home / "bin/cargo", '#!/bin/bash\ntouch "$HOME/cargo-was-called"\nexit 101\n')
         env = dict(os.environ, HOME=str(home), PATH="%s:%s" % (home / "bin", os.environ["PATH"]), RES=str(RES),
                    CELL=cell, HOW=how, NOSERVER=noserver, STALE=str(stale), BUILD=build, TESTFAIL=testfail,
                    T59_PORT=str(port), T59_READY_TIMEOUT="3", ASTRAL_PREFILL_LOG="parent sentinel")
@@ -210,14 +242,19 @@ exit 0
         try:
             if stale is True:
                 assert listened.wait(5)
-            result = subprocess.run(["/bin/bash", str(SCRIPT), *args], env=env, capture_output=True, text=True, timeout=45)
+            result = subprocess.run(["/bin/bash", str(script), *args], env=env, capture_output=True, text=True, timeout=45)
         finally:
             stop.set()
             if stale:
                 thread.join(timeout=5)
         assert not fail, fail
         assert stale != "models" or (home / "stale-proved").is_file()
-        directory = Path((lab / "runs/t59/LATEST").read_text().strip())
+        if prebuilt is None:
+            directory = Path((lab / "runs/t59/LATEST").read_text().strip())
+        else:
+            assert latest.read_text() == "historical run sentinel\n"
+            assert not (lab / "scratch").exists()
+            assert not (home / "cargo-was-called").exists()
         evidence = {path.name: path.read_text()
                     for path in directory.iterdir() if path.suffix in (".txt", ".log")}
         return result.returncode, result.stdout + result.stderr, evidence
@@ -314,6 +351,38 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(len(rows), 4)
         for row in rows:
             self.assertRegex(row, r"^(base|cand) (draft|plain) pid=[1-9]\d* ready=1 completed=1 rc=-15$")
+
+    def test_prebuilt_runs_use_checkout_and_distinct_ports(self):
+        ports = set()
+        for _ in range(2):
+            rc, out, evidence = self.go(prebuilt={}, used_ports=ports)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("T59_VERDICT PASS (12 cells, 0 errors)", out)
+            self.assertIn("T59_PROTOCOL_VERDICT PASS (2/2 cells passed, 0 errors)", out)
+            self.assertIn("T59_IDENTITY PASS (2 binaries verified)", evidence["identity_check.txt"])
+            settings = dict(line.split("=", 1) for line in evidence["run_config.txt"].splitlines())
+            self.assertEqual(settings["mode"], "prebuilt")
+            self.assertTrue(settings["tools"].endswith("test checkout/tools"), settings)
+            self.assertIn(int(settings["port"]), ports)
+            for arm in tv.ARMS:
+                for mode in tv.MODES:
+                    self.assertIn("bound port=" + settings["port"], evidence[f"serve-{arm}-{mode}.log"])
+        self.assertEqual(len(ports), 2)
+
+    def test_prebuilt_identifies_bad_inputs_without_starting_a_server(self):
+        for options, why in (
+            ({"prebuilt": {"base_sha": ""}}, "identity: bad or repeated line"),
+            ({"prebuilt": {"cand_sha": "0" * 64}}, "cand SHA-256 does not match the binary"),
+            ({"prebuilt": {}, "same": True}, "base and cand are the same binary"),
+            ({"prebuilt": {"cand_commit": "d735c91"}}, "base and cand have the same Git commit"),
+            ({"prebuilt": {"base_commit": "cbfeb12", "cand_commit": "fffffff"}}, "no registered expectation for base cbfeb12"),
+        ):
+            with self.subTest(**options):
+                rc, out, evidence = self.go(**options)
+                self.assertEqual(rc, 2, out)
+                self.assertIn(why, out)
+                self.assertNotIn("lifecycle.txt", evidence)
+                self.assertFalse(any(file.startswith("serve-") for file in evidence), evidence)
 
     def test_any_candidate_cell_failure_is_nonzero(self):
         for mode in tv.MODES:

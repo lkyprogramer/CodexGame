@@ -3,7 +3,9 @@
 t59a, t50} must have an exit code and a complete output. The candidate must pass all of them; the
 base must fail exactly the t59b checks registered for its commit (the negative control) and pass the
 rest. A missing, repeated, truncated or contradictory result is a failure.
-usage: t59_verdict.py RUN_DIR [--archived]   (--archived: the binaries are not in RUN_DIR)"""
+usage: t59_verdict.py RUN_DIR [--archived | --check-identity]
+--archived checks existing 12-cell records without their binary files
+--check-identity verifies the registered base and archived binaries before startup"""
 import ast
 import hashlib
 import re
@@ -16,7 +18,9 @@ T59B = ("null budget uses max_tokens", "400", "stop across tokens", "stop not re
         "non-stream disconnect frees the GPU", "stream disconnect frees the GPU")
 T50 = ("draft == plain", "seed differs", "greedy == T 0", "sampled != greedy", "no seed: fresh", "greedy after sampling", "400")
 # t59b checks a base commit is expected to fail; a base that is not listed here cannot be judged.
-BASE_FAILS = {"d735c91": {"null budget uses max_tokens", "400", "stop across tokens", "chat stop stream", "non-stream disconnect frees the GPU"}}
+BASE_COMMIT = "d735c9142a87a45aa081e96b56c0d5b4dd019db1"
+BASE_FAILS = {BASE_COMMIT[:7]: {"null budget uses max_tokens", "400", "stop across tokens", "chat stop stream", "non-stream disconnect frees the GPU"}}
+BASE_FAILS[BASE_COMMIT] = BASE_FAILS[BASE_COMMIT[:7]]
 
 
 def items(test, text):
@@ -49,27 +53,48 @@ def items(test, text):
     return out
 
 
-def judge(d, archived=False):
-    """(report lines, error lines) for a run directory."""
-    d, rep, err = Path(d), [], []
-    ident = {}
+def identity(d, archived=False):
+    ident, err = {}, []
     try:
-        for l in (d / "identity.txt").read_text().splitlines():
-            w, commit, sha = l.split()
-            if w in ident or w not in ARMS or not re.fullmatch("[0-9a-f]{64}", sha):
-                raise ValueError("bad line: " + l)
-            ident[w] = (commit, sha)
+        for line in (d / "identity.txt").read_text().splitlines():
+            entry = re.fullmatch(r"(base|cand) ([0-9a-f]{7,40}) ([0-9a-f]{64})", line)
+            if not entry or entry[1] in ident:
+                raise ValueError("bad or repeated line: " + line)
+            ident[entry[1]] = (entry[2], entry[3])
     except (OSError, ValueError) as e:
         err.append("identity: %s" % e)
     if set(ident) != set(ARMS):
         err.append("identity: both arms are required")
-    elif ident["base"][1] == ident["cand"][1]:
-        err.append("identity: base and cand are the same binary")
+    else:
+        base_commit, base_sha = ident["base"]
+        cand_commit, cand_sha = ident["cand"]
+        if base_sha == cand_sha:
+            err.append("identity: base and cand are the same binary")
+        if base_commit.startswith(cand_commit) or cand_commit.startswith(base_commit):
+            err.append("identity: base and cand have the same Git commit")
+    base = ident.get("base", ("?",))[0]
+    if base not in BASE_FAILS:
+        err.append("identity: no registered expectation for base %s" % base)
     if not archived:
         for w in ident:
             b = d / ("astral-" + w)
-            if not b.is_file() or hashlib.sha256(b.read_bytes()).hexdigest() != ident[w][1]:
-                err.append("identity: %s does not match the binary" % w)
+            try:
+                with b.open("rb") as binary:
+                    actual = hashlib.sha256()
+                    for block in iter(lambda: binary.read(1 << 20), b""):
+                        actual.update(block)
+                if actual.hexdigest() != ident[w][1]:
+                    err.append("identity: %s SHA-256 does not match the binary" % w)
+            except OSError as error:
+                err.append("identity: %s binary: %s" % (w, error))
+    return base, err
+
+
+def judge(d, archived=False):
+    """(report lines, error lines) for a run directory."""
+    d, rep = Path(d), []
+    base, err = identity(d, archived)
+    if not archived:
         lifecycles = set()
         expected = {(w, m) for w in ARMS for m in MODES}
         try:
@@ -84,9 +109,6 @@ def judge(d, archived=False):
             err.append("lifecycle: %s" % e)
         for missing in sorted(expected - lifecycles):
             err.append("lifecycle: missing " + " ".join(missing))
-    base = ident.get("base", ("?",))[0]
-    if base not in BASE_FAILS:
-        err.append("identity: no registered expectation for base %s" % base)
     codes = {}
     try:
         for l in (d / "exit_codes.txt").read_text().splitlines():
@@ -153,8 +175,15 @@ def judge_protocol(run):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--archived"]):
+    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--archived"], ["--check-identity"]):
         sys.exit(__doc__)
+    if sys.argv[2:] == ["--check-identity"]:
+        _, errors = identity(Path(sys.argv[1]))
+        if not errors:
+            print("T59_IDENTITY PASS (2 binaries verified)")
+        for error in errors:
+            print("ERROR " + error)
+        sys.exit(int(bool(errors)))
     archived = "--archived" in sys.argv[2:]
     rep, err = judge(sys.argv[1], archived)
     print("\n".join(rep + ["ERROR " + e for e in err]))
