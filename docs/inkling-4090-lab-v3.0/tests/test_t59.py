@@ -1,12 +1,14 @@
-"""T59 acceptance: t59_verdict.py on the archived run and on broken copies of it, and t59.sh end to
-end with stub cargo, curl, server and clients (the clients replay the archived outputs)."""
+"""T59 verdict and Bash driver checks with real loopback listeners and archived client outputs."""
 import os
 import shutil
+import socket
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1]
@@ -16,6 +18,95 @@ import t59_verdict as tv
 SCRIPT = PKG / "tools/t59/t59.sh"
 RES = PKG / "tools/t59/results"
 
+SERVER = """
+import json
+import os
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+home = Path.home()
+arm = Path(sys.argv[0]).name.rsplit("-", 1)[1]
+mode = "plain" if "--no-draft" in sys.argv else "draft"
+cell = f"{arm}-{mode}"
+if cell == os.environ["NOSERVER"]:
+    if os.environ["STALE"] == "models":
+        (home / "cand-starting").touch()
+        deadline = time.monotonic() + 5
+        while not (home / "stale-proved").exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        time.sleep(0.15)
+    sys.exit(42)
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/v1/models":
+            self.send_error(404)
+            return
+        body = json.dumps({"object":"list", "data":[{"id":cell, "object":"model"}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+class Server(HTTPServer):
+    allow_reuse_address = True
+
+with Server(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Handler) as server:
+    server.timeout = 0.05
+    while not (home / (cell + "-exit")).exists():
+        server.handle_request()
+sys.exit(43)
+"""
+
+CLIENT = """
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+url = sys.argv[1] + "/v1/models"
+with urllib.request.urlopen(url, timeout=2) as response:
+    mode = json.load(response)["data"][0]["id"]
+test = Path(sys.argv[0]).stem
+test = {"t59b_http":"t59b", "t59_http":"t59a", "t50_http":"t50"}[test]
+cell = f"{mode}-{test}"
+text = (Path(os.environ["RES"]) / (cell + ".txt")).read_text()
+status = int(cell.startswith("base-") and test == "t59b")
+if cell == os.environ["CELL"]:
+    how = os.environ["HOW"]
+    if how in ("item", "quiet"):
+        damaged, n = re.subn(r"(?<![A-Za-z])True(?![A-Za-z])", "False", text, count=1)
+        assert n == 1 and damaged != text, cell
+        text = damaged
+        status = int(how == "item")
+    elif how == "rc":
+        status = 1
+    elif how == "empty":
+        sys.exit(1)
+    elif how == "silent":
+        sys.exit(0)
+    elif how == "pass":
+        text = text.replace("False", "True")
+        status = 0
+    elif how == "server exits":
+        (Path.home() / (mode + "-exit")).touch()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(url, timeout=0.25):
+                    time.sleep(0.01)
+            except OSError:
+                break
+        else:
+            sys.exit("fixture server did not exit")
+print(text, end="")
+sys.exit(status)
+"""
+
 
 def put(p, text):
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -23,31 +114,96 @@ def put(p, text):
     p.chmod(p.stat().st_mode | stat.S_IXUSR)
 
 
-def run(pkg, script, cell="", how="", noserver="", stale=False, build="", testfail="", guard=0, same=False, args=("d735c91", "cbfeb12")):
-    home = Path(tempfile.mkdtemp(prefix="t59h"))
-    try:
+class StaleModels(BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def do_GET(self):
+        if self.path != "/v1/models":
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b'{"object":"list","data":[{"id":"cand-plain","object":"model"}]}')
+
+
+def run(cell="", how="", noserver="", stale=False, build="", testfail="", guard=0,
+        same=False, args=("d735c91", "cbfeb12")):
+    with tempfile.TemporaryDirectory(prefix="t59h") as tmp:
+        home = Path(tmp)
         lab = home / "inkling-lab-v3"
         put(lab / "env.sh", 'export LAB="$HOME/inkling-lab-v3" MODELS="$HOME/models"; guard() { return %d; }\n' % guard)
-        (lab / "pkg").mkdir(); (lab / "pkg" / "tools").symlink_to(pkg / "tools"); (lab / "runs" / "t59").mkdir(parents=True)
-        for w, c in (("base", "d735c91"), ("cand", "cbfeb12")):
-            put(lab / "scratch/t59" / w / "target/release/astral", '#!/bin/bash\n# %s\nm=draft; [[ " $* " == *" --no-draft "* ]] && m=plain\nw=${0##*-}\n'
-                '[ "$w-$m" = "$NOSERVER" ] && exit 1\ntrap "rm -f $HOME/cell; exit 0" TERM\necho "$w-$m" > "$HOME/cell"\n/bin/sleep 60 & C=$!\ntrap "rm -f $HOME/cell; kill $C; exit 0" TERM\nwait $C\n' % ("" if same else w))
-            (lab / "scratch/t59" / (w + ".commit")).write_text(c + "\n")
-        put(home / "bin/cargo", '#!/bin/bash\n[ "$BUILD" = "$(basename $PWD)" ] && exit 101\n[ "$TESTFAIL" = "$(basename $PWD)" ] && [ "$1" = test ] && { echo "test result: FAILED"; exit 101; }\n[ "$1" = build ] && echo Finished || echo "test result: ok"\n')
-        put(home / "bin/curl", '#!/bin/bash\n[ "$STALE" = 1 ] || [ -f "$HOME/cell" ] || { [ "$STALE" = models ] && [[ "$*" == */v1/models* ]]; }\n')
-        put(home / "bin/sleep", '#!/bin/bash\n/bin/sleep 0.02\n')
-        put(lab / "venv/bin/python", '#!/bin/bash\n[[ "$2" == *t59_verdict.py ]] && exec %s "$@"\n' % sys.executable +
-            'case "$2" in *t59b_http.py) t=t59b;; *t59_http.py) t=t59a;; *t50_http.py) t=t50;; *) exit 99;; esac\n'
-            'c="$(cat "$HOME/cell" 2>/dev/null || echo cand-plain)-$t"; f="$RES/$c.txt"; r=0; [[ $c == base-*-t59b ]] && r=1\n'
-            'if [ "$c" = "$CELL" ]; then case $HOW in\n'
-            '  rc) cat "$f"; exit 1;;\n  item) sed "0,/True/s//False/" "$f"; exit 1;;\n  quiet) sed "0,/True/s//False/" "$f"; exit 0;;\n  empty) exit 1;;\n  silent) exit 0;;\n'
-            '  pass) sed "s/False/True/g" "$f"; exit 0;;\nesac; fi\ncat "$f"; exit $r\n')
-        env = dict(os.environ, HOME=str(home), PATH="%s:%s" % (home / "bin", os.environ["PATH"]), RES=str(pkg / "tools/t59/results"),
-                   CELL=cell, HOW=how, NOSERVER=noserver, STALE={True: "1", False: "0"}.get(stale, stale), BUILD=build, TESTFAIL=testfail)
-        r = subprocess.run(["bash", str(script), *args], env=env, capture_output=True, text=True, timeout=120)
-        return r.returncode, r.stdout + r.stderr
-    finally:
-        shutil.rmtree(home, ignore_errors=True)
+        tools = lab / "pkg/tools"
+        for relative in ("t59/t59_runner.py", "t59/t59_verdict.py"):
+            path = tools / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.symlink_to(PKG / "tools" / relative)
+        for relative in ("t59/t59b_http.py", "t59/t59_http.py", "t50/t50_http.py"):
+            put(tools / relative, CLIENT)
+        for arm, commit in (("base", "d735c91"), ("cand", "cbfeb12")):
+            put(lab / "scratch/t59" / arm / "target/release/astral",
+                "#!%s\n# %s\nimport time\n" % (sys.executable, "" if same else arm) + SERVER)
+            (lab / "scratch/t59" / (arm + ".commit")).write_text(commit + "\n")
+        put(home / "bin/cargo", """#!/bin/bash
+[ "$BUILD" = "$(basename "$PWD")" ] && exit 101
+[ "$TESTFAIL" = "$(basename "$PWD")" ] && [ "$1" = test ] && exit 101
+exit 0
+""")
+        python = lab / "venv/bin/python"
+        python.parent.mkdir(parents=True)
+        python.symlink_to(sys.executable)
+        with socket.socket() as check:
+            check.bind(("127.0.0.1", 0))
+            port = check.getsockname()[1]
+        env = dict(os.environ, HOME=str(home), PATH="%s:%s" % (home / "bin", os.environ["PATH"]), RES=str(RES),
+                   CELL=cell, HOW=how, NOSERVER=noserver, STALE=str(stale), BUILD=build, TESTFAIL=testfail,
+                   T59_PORT=str(port), T59_READY_TIMEOUT="3")
+        stop = threading.Event()
+        listened = threading.Event()
+        fail = []
+
+        def stale_server():
+            try:
+                if stale == "models":
+                    stage = home / "cand-starting"
+                    while not stage.exists():
+                        if stop.wait(0.01):
+                            return
+                with HTTPServer(("127.0.0.1", port), StaleModels) as server:
+                    server.timeout = 0.05
+                    listened.set()
+                    if stale == "models":
+                        # Prove that old readiness would see HTTP 200 while its
+                        # candidate PID is alive. This is deliberate overlap.
+                        with socket.create_connection(("127.0.0.1", port), timeout=2) as check:
+                            check.sendall(b"GET /v1/models HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                            server.handle_request()
+                            reply = check.makefile("rb")
+                            assert reply.readline().split()[1] == b"200"
+                            assert b"cand-plain" in reply.read()
+                            (home / "stale-proved").touch()
+                    while not stop.is_set():
+                        server.handle_request()
+            except Exception as error:
+                fail.append(error)
+                listened.set()
+
+        thread = threading.Thread(target=stale_server, daemon=True)
+        if stale:
+            thread.start()
+        try:
+            if stale is True:
+                assert listened.wait(5)
+            result = subprocess.run(["/bin/bash", str(SCRIPT), *args], env=env, capture_output=True, text=True, timeout=45)
+        finally:
+            stop.set()
+            if stale:
+                thread.join(timeout=5)
+        assert not fail, fail
+        assert stale != "models" or (home / "stale-proved").is_file()
+        directory = Path((lab / "runs/t59/LATEST").read_text().strip())
+        evidence = {path.name: path.read_text() for path in directory.glob("*.txt")}
+        return result.returncode, result.stdout + result.stderr, evidence
 
 
 class Verdict(unittest.TestCase):
@@ -125,27 +281,57 @@ class Verdict(unittest.TestCase):
 
 class EndToEnd(unittest.TestCase):
     def go(self, **kw):
-        rc, out = run(PKG, SCRIPT, **kw)
+        rc, out, evidence = run(**kw)
         self.assertEqual("T59_PASS" in out, rc == 0, out)
-        return rc, out
+        self.assertEqual(int(evidence["outer_exit_code.txt"]), rc, out)
+        return rc, out, evidence
 
     def test_the_archived_outcome_passes(self):
-        rc, out = self.go()
+        rc, out, evidence = self.go()
         self.assertEqual(rc, 0, out)
         self.assertIn("T59_VERDICT PASS (12 cells, 0 errors)", out)
+        rows = evidence["lifecycle.txt"].splitlines()
+        self.assertEqual(len(rows), 4)
+        for row in rows:
+            self.assertRegex(row, r"^(base|cand) (draft|plain) pid=[1-9]\d* ready=1 completed=1 rc=-15$")
 
     def test_any_candidate_cell_failure_is_nonzero(self):
-        for m in tv.MODES:
-            for t in tv.TESTS:
+        for mode in tv.MODES:
+            for test in tv.TESTS:
                 for how in ("rc", "item"):
-                    self.assertNotEqual(self.go(cell="cand-%s-%s" % (m, t), how=how)[0], 0, (m, t, how))
+                    cell = "cand-%s-%s" % (mode, test)
+                    with self.subTest(cell=cell, how=how):
+                        rc, _, evidence = self.go(cell=cell, how=how)
+                        self.assertNotEqual(rc, 0)
+                        if how == "item":
+                            self.assertNotEqual(evidence[cell + ".txt"], (RES / (cell + ".txt")).read_text())
+                        else:
+                            self.assertIn(cell.replace("-", " ") + " rc=1", evidence["exit_codes.txt"])
 
     def test_other_failures_are_nonzero(self):
-        for kw in (dict(cell="cand-draft-t59a", how="empty"), dict(cell="cand-plain-t59b", how="silent"), dict(cell="cand-draft-t50", how="quiet"),
-                   dict(cell="base-draft-t59b", how="pass"), dict(cell="base-plain-t59b", how="empty"), dict(cell="base-plain-t50", how="rc"),
-                   dict(noserver="cand-plain"), dict(stale=True), dict(noserver="cand-plain", stale=True), dict(noserver="cand-plain", stale="models"), dict(same=True), dict(build="cand"), dict(testfail="cand"),
-                   dict(build="base"), dict(args=("d735c91", "deadbee")), dict(args=()), dict(guard=1)):
-            self.assertNotEqual(self.go(**kw)[0], 0, kw)
+        for kw in (dict(cell="cand-draft-t59a", how="empty"), dict(cell="cand-plain-t59b", how="silent"),
+                   dict(cell="cand-draft-t50", how="quiet"), dict(cell="base-draft-t59b", how="pass"),
+                   dict(cell="base-plain-t59b", how="empty"), dict(cell="base-plain-t50", how="rc"),
+                   dict(noserver="cand-plain"), dict(stale=True), dict(noserver="cand-plain", stale=True),
+                   dict(same=True), dict(build="cand"), dict(testfail="cand"), dict(build="base"),
+                   dict(args=("d735c91", "deadbee")), dict(args=()), dict(guard=1)):
+            with self.subTest(**kw):
+                self.assertNotEqual(self.go(**kw)[0], 0)
+
+    def test_stale_model_readiness_cannot_substitute_another_listener(self):
+        for _ in range(3):
+            rc, out, evidence = self.go(noserver="cand-plain", stale="models")
+            self.assertNotEqual(rc, 0, out)
+            self.assertRegex(out, r"cand plain pid=[1-9]\d* ready=0 completed=0 rc=42")
+            self.assertNotIn("cand plain", evidence["exit_codes.txt"])
+            self.assertNotIn("T59_VERDICT PASS", out)
+
+    def test_successful_client_cannot_mask_server_exit(self):
+        rc, out, evidence = self.go(cell="cand-plain-t50", how="server exits")
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("cand plain t50 rc=0", evidence["exit_codes.txt"])
+        self.assertRegex(out, r"cand plain pid=[1-9]\d* ready=1 completed=0 rc=43")
+        self.assertIn("T59_VERDICT FAIL (12 cells, 1 errors)", out)
 
 
 if __name__ == "__main__":

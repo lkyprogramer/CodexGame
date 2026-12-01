@@ -7,6 +7,7 @@ usage: t59_verdict.py RUN_DIR [--archived]   (--archived: the binaries are not i
 import ast
 import hashlib
 import re
+import signal
 import sys
 from pathlib import Path
 
@@ -69,13 +70,27 @@ def judge(d, archived=False):
             b = d / ("astral-" + w)
             if not b.is_file() or hashlib.sha256(b.read_bytes()).hexdigest() != ident[w][1]:
                 err.append("identity: %s does not match the binary" % w)
+        lifecycles = set()
+        expected = {(w, m) for w in ARMS for m in MODES}
+        try:
+            for line in (d / "lifecycle.txt").read_text().splitlines():
+                entry = re.fullmatch(r"(\w+) (\w+) pid=(\d+) ready=([01]) completed=([01]) rc=(-?\d+|None)", line)
+                if not entry or entry.groups()[:2] not in expected - lifecycles:
+                    raise ValueError("bad or repeated line: " + line)
+                lifecycles.add(entry.groups()[:2])
+                if int(entry[3]) == 0 or entry[4] != "1" or entry[5] != "1" or entry[6] != str(-signal.SIGTERM):
+                    err.append("lifecycle: unsuccessful instance: " + line)
+        except (OSError, ValueError) as e:
+            err.append("lifecycle: %s" % e)
+        for missing in sorted(expected - lifecycles):
+            err.append("lifecycle: missing " + " ".join(missing))
     base = ident.get("base", ("?",))[0]
     if base not in BASE_FAILS:
         err.append("identity: no registered expectation for base %s" % base)
     codes = {}
     try:
         for l in (d / "exit_codes.txt").read_text().splitlines():
-            m = re.fullmatch(r"(\w+) (\w+) (\w+) rc=(\d+)", l)
+            m = re.fullmatch(r"(\w+) (\w+) (\w+) rc=(-?\d+)", l)
             if not m or m.groups()[:3] in codes:
                 raise ValueError("bad or repeated line: " + l)
             codes[m.groups()[:3]] = int(m[4])
