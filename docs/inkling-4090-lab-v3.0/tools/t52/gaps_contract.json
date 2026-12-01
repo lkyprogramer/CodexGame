@@ -1,0 +1,9 @@
+{
+  "stage": "LPW02 gap fill (v3.0.65)",
+  "frozen": "2026-12-01, committed before any of these runs",
+  "gap1_update_output": "tiny complete model, FP32: after ONE optimizer step (SGD lr 1e-2 and AdamW lr 1e-2, betas 0.9/0.95) from the same LoRA start, logits of the optimized (packed) model vs the transformers dense reference: whole-tensor rel <= 1e-4 for both optimizers (LPW 8.3 layer 2, suggested tolerance)",
+  "gap4_operators": "tiny modules, input gradient vs central directional differences (routing fixed where applicable, eps 1e-2): ratio within [0.97, 1.03] for every tested (module, input) with |analytic| > 1e-6; ShortConvolution, DynamicShortConvolution, MessageGate, MessageAttentionResidual, BlockAttentionResidual, GatedOutputProjection, SoftcappedSwiGLU, and the packed expert module (nvfp4 and mxfp8)",
+  "gap2_reload": "real A4, two processes: process 1 trains 3 steps (real text, 256 tokens, AdamW lr 5e-5), saves the LoRA, records logits at 4 positions, the loss and the next-step gradient; process 2 (fresh) reloads the file and recomputes: loss rel <= 1e-6, logits rel <= 1e-6, gradients rel <= 1e-6 (the checkpoint_rel of contract.json); bitwise equality is reported, not required",
+  "gap3_full_ce": "real A4, 256 real tokens, body checkpointing on in both: independent full cross-entropy (one F.cross_entropy over the complete logits, no chunk) vs chunked_loss: loss rel <= 1e-5, LoRA gradient whole-vector rel <= 1e-3 and cosine >= 0.9999 (fp32_impl_rel family)",
+  "gap7_free_routing": "real A4, 64 real tokens: bf16 batched (free routing) vs FP32 reference (free routing); MEASUREMENT ONLY, no gate: whole-vector rel, cosine, per-tensor rel, losses, number of top-k entries that differ"
+}
