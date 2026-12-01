@@ -180,7 +180,7 @@ v3.0.17（方案 11 §1、§10.3）再分出五类改动，分别验收：
 
 ## 7. 运行记录格式（v3.0.7 起）
 
-每次实验一个目录，不新增服务：
+每次实验一个目录，不新增服务。**现状（v3.0.56 只读检查）**：29 的 `runs/` 里没有任何 `run.json` / `metrics.json` / `evidence.sha256`（`find -maxdepth 4` 为 0；`identity.txt` 有 91 个），此前各 PASS 的凭据是各目录的 `identity.txt`、日志和包内 `results/`。本节格式由 T63-A 的回执实现，在那之前不再写成“已按本节格式保存”。
 
 ```text
 run.json            模型 / 模板 / 语料 hash、Astral 与 llama.cpp commit、构建 flags、运行参数、pass/cache 策略、测量模式、判定策略版本
