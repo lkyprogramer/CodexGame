@@ -1,0 +1,25 @@
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+/home/hhtele/inkling-lab-v3/scratch/t52_v60/lpw02.py:410: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  return float(loss), [p.grad.detach().float().clone() for p in params]
+/home/hhtele/inkling-lab-v3/venv-train/lib/python3.11/site-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+/home/hhtele/inkling-lab-v3/venv-train/lib/python3.11/site-packages/transformers/modeling_utils.py:3289: FutureWarning: `gradient_checkpointing_disable` is deprecated and will be removed in v6. Use `activation_checkpointing_disable` instead.
+  warnings.warn(
+base loss 2.066284, with zero LoRA identical True, LoRA parameters 1032192 PASS
+REPLAY reproduces the recorded run exactly: PASS
+checkpointing on vs off (bf16, free routing) whole-vector rel 0.0000 cosine 1.0000 | per-tensor rel median 0.0000 max 0.0000
+CHECKPOINT PASS
+CAUSALITY i=16 later-position grad max 0, earlier 26.375 PASS
+CAUSALITY i=48 later-position grad max 0, earlier 43.5 PASS
+losses bf16 batched 2.06475, bf16 per-expert 2.06721, fp32 batched 2.065168, fp32 per-expert 2.065168
+FP32 batched vs FP32 per-expert whole-vector rel 0.0000 cosine 1.0000 | per-tensor rel median 0.0000 max 0.0000
+bf16 batched vs FP32 reference whole-vector rel 0.0233 cosine 0.9997 | per-tensor rel median 0.0288 max 0.0445
+bf16 per-expert vs FP32 reference (noise calibration) whole-vector rel 0.0239 cosine 0.9997 | per-tensor rel median 0.0276 max 0.0391
+FP32 IMPLEMENTATIONS PASS
+BF16 BATCHED PASS (limit rel 0.0678)
+directional derivative fp32, frozen routing, eps 0.001: ratio 0.99991
+directional derivative fp32, frozen routing, eps 0.003: ratio 0.99980
+directional derivative fp32, frozen routing, eps 0.01: ratio 0.99991
+DIRECTIONAL DERIVATIVE eps 1e-3 PASS
+RESULT PASS
