@@ -4,9 +4,9 @@ prefill: one-off prefill graphs (capture, instantiate, launch, sync, destroy per
          when the export has kernels). A graph that is not destroyed and synchronised before the next
          capture starts is kept (decode, verify), and is not counted.
 steps:   launches of kept graphs: period, launch call, wait for the graph (the first synchronisation after
-         the launch), and the host time from the end of that wait to the next launch. The GPU is idle for
-         that host time and for the part of the launch call before the graph starts, so host + launch
-         call bounds the idle time of a step.
+         the launch), and the host time from the end of that wait to the next launch. Launch call + host
+         is what the host side shows; graph start and wake-up latency are inside the wait, so it is not
+         a strict bound on the GPU's idle time.
 head:    share of the draft LM head in a speculative round (needs kernels): the last of the round's
          201,024-row head products is the draft's, the first is verification's.
 usage: t53_api.py {prefill|steps|head} SQLITE"""

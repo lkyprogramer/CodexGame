@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.55 · 2026-12-01
+
+- 更正 v3.0.54：T53 的散布（decode 到 0.67%、补测 DSpark 0.85%、1K prefill 到 4.1%，原写 < 0.5%）；⑥ 的 157 µs 是主机侧可见时间，不是严格上界；两臂 plain 输出在 32K、64K、130,944 不同已逐个比过，投机 tok/s 只在 1K、122,624、204,800 可比；K24 的 200K 余量为“不能判定”。
+- T63 验收节、STRATEGY 排期与 GR8 处置表随 T57、T62、T63-A 的结论同步。测量期间在 29 上跑过分析脚本，写入 platform_eval §4。
+
 ## v3.0.54 · 2026-12-01
 
 - T53 完成并入账（07 执行记录、[platform_eval](research/20261201/platform_eval.md)、`tools/t53/results/`）：cur `ae02000b…` 对 `6ae0d2b` 重建，矩阵 96 格 rc 全 0；补测 DSpark@130,944、交替版 T21、prefill 33,768 / 128K / 200K 的 API trace。步间等待 ≤ 157 µs / 步，建图开销 1.8%–3.4%，T57 与 T62 记 NO_BENEFIT，K18 tensor-core 版 DEFERRED，⑦ 触发新候选 K24；⑧ kbench 登记缺口。
