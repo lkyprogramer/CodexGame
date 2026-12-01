@@ -1,0 +1,110 @@
+## steps tr_1000_graph
+steps 255, calls in the last one: cuGraphLaunch cuCtxSetCurrent cuStreamSynchronize cuCtxSetCurrent cuMemcpyDtoH cuCtxSetCurrent cuMemcpyHtoD cuStreamSynchronize cuCtxSetCurrent cuMemcpyHtoD cuStreamSynchronize cuCtxSetCurrent
+  period                     median    6915.7 us  p10    6909.3  p90    6921.8
+  launch call                median     128.7 us  p10     127.4  p90     130.0
+  wait for the graph         median    6758.9 us  p10    6752.1  p90    6764.8
+  host until next launch     median      28.2 us  p10      27.7  p90      28.8
+  launch call + host         median     156.9 us  p10     155.3  p90     158.7
+## steps tr_65536_graph
+steps 63, calls in the last one: cuGraphLaunch cuCtxSetCurrent cuStreamSynchronize cuCtxSetCurrent cuMemcpyDtoH cuCtxSetCurrent cuMemcpyHtoD cuStreamSynchronize cuCtxSetCurrent cuMemcpyHtoD cuStreamSynchronize cuCtxSetCurrent
+  period                     median    9216.9 us  p10    9209.4  p90    9223.0
+  launch call                median     128.9 us  p10     127.5  p90     133.1
+  wait for the graph         median    9058.3 us  p10    9051.6  p90    9065.0
+  host until next launch     median      28.5 us  p10      27.9  p90      30.4
+  launch call + host         median     157.6 us  p10     156.0  p90     163.5
+## prefill pf_2048
+one-off graphs 1, kept graphs 2
+no kernel data: 1 graphs
+  capture      median    2.760 ms  min    2.760  max    2.760  sum      2.76
+  instantiate  median    5.478 ms  min    5.478  max    5.478  sum      5.48
+  launch       median    1.018 ms  min    1.018  max    1.018  sum      1.02
+  sync         median  314.402 ms  min  314.402  max  314.402  sum    314.40
+  destroy      median    2.872 ms  min    2.872  max    2.872  sum      2.87
+  gpu          median      nan ms  min      nan  max      nan  sum       nan
+  capture + instantiate + destroy 11.1 ms of 325.6 ms begin-to-end (3.41%)
+## prefill pf_32768
+one-off graphs 16, kept graphs 2
+no kernel data: 16 graphs
+  capture      median    2.682 ms  min    2.642  max    2.860  sum     43.03
+  instantiate  median    5.241 ms  min    5.091  max    5.635  sum     84.12
+  launch       median    0.863 ms  min    0.848  max    1.043  sum     14.15
+  sync         median  337.437 ms  min  311.255  max  365.972  sum   5397.70
+  destroy      median    2.019 ms  min    1.938  max    3.053  sum     33.81
+  gpu          median      nan ms  min      nan  max      nan  sum       nan
+  capture + instantiate + destroy 161.0 ms of 5572.0 ms begin-to-end (2.89%)
+## prefill sp_1000_df2
+one-off graphs 3, kept graphs 10
+target: 2 graphs
+  capture      median    4.050 ms  min    3.927  max    4.173  sum      8.10
+  instantiate  median    6.769 ms  min    6.388  max    7.150  sum     13.54
+  launch       median    2.868 ms  min    2.866  max    2.870  sum      5.74
+  sync         median  175.023 ms  min  171.093  max  178.954  sum    350.05
+  destroy      median    1.900 ms  min    1.896  max    1.905  sum      3.80
+  gpu          median  175.021 ms  min  171.089  max  178.952  sum    350.04
+  capture + instantiate + destroy 25.4 ms of 381.2 ms begin-to-end (6.67%)
+draft import: 1 graphs
+  capture      median    0.057 ms  min    0.057  max    0.057  sum      0.06
+  instantiate  median    0.076 ms  min    0.076  max    0.076  sum      0.08
+  launch       median    0.033 ms  min    0.033  max    0.033  sum      0.03
+  sync         median    0.985 ms  min    0.985  max    0.985  sum      0.98
+  destroy      median    0.021 ms  min    0.021  max    0.021  sum      0.02
+  gpu          median    0.996 ms  min    0.996  max    0.996  sum      1.00
+  capture + instantiate + destroy 0.2 ms of 1.2 ms begin-to-end (13.09%)
+## prefill sp_32768_df2
+one-off graphs 63, kept graphs 10
+target: 32 graphs
+  capture      median    3.586 ms  min    3.454  max    4.389  sum    116.75
+  instantiate  median    6.669 ms  min    6.515  max   10.010  sum    219.78
+  launch       median    2.775 ms  min    2.751  max    3.212  sum     90.00
+  sync         median  338.682 ms  min  306.605  max  367.248  sum  10815.37
+  destroy      median    2.032 ms  min    1.953  max    5.118  sum     70.83
+  gpu          median  338.679 ms  min  306.603  max  367.245  sum  10835.49
+  capture + instantiate + destroy 407.4 ms of 11313.0 ms begin-to-end (3.60%)
+draft import: 31 graphs
+  capture      median    0.057 ms  min    0.053  max    0.070  sum      1.79
+  instantiate  median    0.078 ms  min    0.074  max    0.321  sum      2.73
+  launch       median    0.033 ms  min    0.032  max    0.039  sum      1.05
+  sync         median    2.008 ms  min    1.979  max    2.023  sum     62.18
+  destroy      median    0.021 ms  min    0.020  max    0.027  sum      0.66
+  gpu          median    2.018 ms  min    1.990  max    2.034  sum     62.52
+  capture + instantiate + destroy 5.2 ms of 68.5 ms begin-to-end (7.56%)
+## prefill sp_1000_dsp
+one-off graphs 3, kept graphs 9
+target: 2 graphs
+  capture      median    4.103 ms  min    4.028  max    4.178  sum      8.21
+  instantiate  median    6.735 ms  min    6.364  max    7.107  sum     13.47
+  launch       median    2.860 ms  min    2.853  max    2.866  sum      5.72
+  sync         median  174.894 ms  min  170.832  max  178.956  sum    349.79
+  destroy      median    1.959 ms  min    1.956  max    1.962  sum      3.92
+  gpu          median  174.892 ms  min  170.830  max  178.954  sum    349.78
+  capture + instantiate + destroy 25.6 ms of 381.1 ms begin-to-end (6.72%)
+draft import: 1 graphs
+  capture      median    0.048 ms  min    0.048  max    0.048  sum      0.05
+  instantiate  median    0.063 ms  min    0.063  max    0.063  sum      0.06
+  launch       median    0.028 ms  min    0.028  max    0.028  sum      0.03
+  sync         median    0.377 ms  min    0.377  max    0.377  sum      0.38
+  destroy      median    0.017 ms  min    0.017  max    0.017  sum      0.02
+  gpu          median    0.386 ms  min    0.386  max    0.386  sum      0.39
+  capture + instantiate + destroy 0.1 ms of 0.5 ms begin-to-end (23.99%)
+## prefill sp_32768_dsp
+one-off graphs 63, kept graphs 9
+target: 32 graphs
+  capture      median    3.521 ms  min    3.413  max    3.980  sum    114.40
+  instantiate  median    6.565 ms  min    6.360  max   10.235  sum    216.40
+  launch       median    2.737 ms  min    2.699  max    2.875  sum     87.96
+  sync         median  339.201 ms  min  306.641  max  367.566  sum  10818.85
+  destroy      median    1.968 ms  min    1.909  max    6.241  sum     69.63
+  gpu          median  339.197 ms  min  306.638  max  367.562  sum  10838.53
+  capture + instantiate + destroy 400.4 ms of 11307.4 ms begin-to-end (3.54%)
+draft import: 31 graphs
+  capture      median    0.047 ms  min    0.044  max    0.060  sum      1.49
+  instantiate  median    0.064 ms  min    0.062  max    0.096  sum      2.08
+  launch       median    0.028 ms  min    0.027  max    0.034  sum      0.89
+  sync         median    0.950 ms  min    0.946  max    0.957  sum     29.47
+  destroy      median    0.017 ms  min    0.016  max    0.020  sum      0.54
+  gpu          median    0.960 ms  min    0.955  max    0.966  sum     29.76
+  capture + instantiate + destroy 4.1 ms of 34.6 ms begin-to-end (11.88%)
+## head sp_1000_df2
+rounds 34: kernel time 17182.6 us, verify head 556.5 us (3.24%), draft head 567.1 us (3.30%)
+## head sp_32768_df2
+rounds 80: kernel time 14607.0 us, verify head 549.9 us (3.76%), draft head 554.6 us (3.80%)

@@ -65,10 +65,10 @@ for c in configs:
     reqs = split_requests(load(os.path.join(O, c + ".rounds.jsonl")))
     if not reqs:
         continue
-    if len(reqs) == len(order) + 1 and reqs[0][0]["pos"] < len(order[0]["ids"]):
-        reqs = reqs[1:]   # the server's own warm-up at startup (a few rounds from position ~4)
-    if len(reqs) != len(order):
-        print("\n%s: %d requests in the round log, expected %d (labels skipped)" % (c, len(reqs), len(order)))
+    while len(reqs) > len(order) and reqs[0][0]["pos"] == 4 and len(reqs[0]) == 4:
+        reqs = reqs[1:]   # the server's own warm-up at startup: 4 rounds from position 4, once per draft
+    if len(reqs) != len(order) or any(q[0]["pos"] != len(x["ids"]) for q, x in zip(reqs, order)):
+        print("\n%s: %d requests in the round log, expected %d, each starting at its prompt length (labels skipped)" % (c, len(reqs), len(order)))
         continue
     rr[c] = [(x["set"], x["case"], rq) for x, rq in list(zip(order, reqs))[1:]]
 
