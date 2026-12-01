@@ -9,6 +9,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 PKG = Path(__file__).resolve().parents[1]
 QCB = Path(os.environ.get("T60_QCB_ROOT", PKG.parent / "qwen38-coding-benchmark-4090-v1.0.0"))
@@ -27,8 +28,10 @@ class FakeModel(BaseHTTPRequestHandler):
         step = sum(message["role"] == "tool" for message in body["messages"])
         tool = None
         if step == 0:
-            tool = ("read", {"path": "app/config.py"})
+            tool = ("bash", {"command": "ls -la"})
         elif step == 1:
+            tool = ("read", {"path": "app/config.py"})
+        elif step == 2:
             edit = next(tool["function"]["parameters"]["properties"] for tool in body["tools"]
                         if tool["function"]["name"] == "edit")
             replacement = {"oldText": self.server.old, "newText": self.server.new}
@@ -36,13 +39,13 @@ class FakeModel(BaseHTTPRequestHandler):
                 "path": "app/config.py", **replacement,
             }
             tool = ("edit", args)
-        elif step == 2:
+        elif step == 3:
             tool = ("bash", {"command": "python3 public_tests.py"})
         else:
             delta = {"role": "assistant", "content": "The local fixture changed the file."}
         if tool is not None:
             delta = {"role": "assistant", "tool_calls": [{
-                "index": 0, "id": f"call_local_{step}", "type": "function",
+                "index": 0, "id": f"call_{self.server.arm}_{step}", "type": "function",
                 "function": {"name": tool[0], "arguments": json.dumps(tool[1])},
             }]}
         frames = [
@@ -54,7 +57,7 @@ class FakeModel(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         for frame in frames:
-            frame.update({"id": f"chatcmpl-fixture-{step}", "object": "chat.completion.chunk",
+            frame.update({"id": f"chatcmpl-{self.server.arm}-{step}", "object": "chat.completion.chunk",
                           "created": 1700000000, "model": "local-fixture"})
             self.wfile.write(b"data: " + json.dumps(frame).encode() + b"\n\n")
         self.wfile.write(b"data: [DONE]\n\n")
@@ -99,14 +102,26 @@ class PiHarness(unittest.TestCase):
             thread.start()
             isolated = os.environ.get("T60_TEST_ISOLATED") == "1"
             arms = []
+            freeze_workspace = run_pi.freeze_initial_workspace
+
+            def inject_clock_skew(trial, work, mtime):
+                # Actual metadata drift of exactly the path that appears as
+                # '..' in ls. Exercise the same setup within one test minute.
+                skew = 3600 if server.arm == "cand" else 0
+                epoch = 1796031600 + skew
+                os.utime(trial, (epoch, epoch))
+                return freeze_workspace(trial, work, mtime)
+
             try:
                 for arm in ("base", "cand"):
+                    server.arm = arm
                     args = argparse.Namespace(
                         pi=Path(pi), node=Path(node), output=Path(tmp) / arm, qcb_root=QCB,
                         t59_run=None, server_sha256=None, url=f"http://127.0.0.1:{server.server_port}/v1",
                         context=16384, arm=arm, model="local-fixture",
                     )
-                    rc = run_pi.main(args, fixture=True, requested_cases={"AT002"}, exercise_isolation=isolated)
+                    with patch.object(run_pi, "freeze_initial_workspace", inject_clock_skew):
+                        rc = run_pi.main(args, fixture=True, requested_cases={"AT002"}, exercise_isolation=isolated)
                     result = json.loads((args.output / "summary.json").read_text())[0]
                     evidence = args.output / "AT002"
                     self.assertEqual(rc, 0, (result, (evidence / "pi.stderr").read_text()))
@@ -123,23 +138,30 @@ class PiHarness(unittest.TestCase):
                     self.assertEqual(result["verifier"]["hidden_tests_passed"], 3)
                     self.assertEqual((evidence / "submission/app/config.py").read_text(), server.new)
                     self.assertEqual([event["tool_name"] for event in result["tool_events"] if event["type"].endswith("_end")],
-                                     ["read", "edit", "bash"])
+                                     ["bash", "read", "edit", "bash"])
                     events = [json.loads(line) for line in (evidence / "pi.jsonl").read_text().splitlines()]
-                    bash_result = next(event for event in events if event["type"] == "tool_execution_end" and event["toolName"] == "bash")
+                    bash_result = next(event for event in reversed(events) if event["type"] == "tool_execution_end" and event["toolName"] == "bash")
                     self.assertIn("PUBLIC OK", json.dumps(bash_result))
                     self.assertFalse(bash_result.get("isError"), bash_result)
                     self.assertEqual(
                         [item["request_id"] for item in result["http_requests"]],
-                        [f"chatcmpl-fixture-{i}" for i in range(4)],
+                        [f"chatcmpl-{arm}-{i}" for i in range(5)],
                     )
                     self.assertTrue(all(item["done"] for item in result["http_requests"]))
-                    self.assertEqual((evidence / "http.jsonl").read_text().count("\n"), 4)
+                    self.assertEqual((evidence / "http.jsonl").read_text().count("\n"), 5)
                     self.assertFalse((Path(tmp) / "paired-workspace").exists())
                     self.assertEqual(json.loads((args.output / "run.json").read_text())["engine_listen_port"], server.server_port)
-                    arms.append((result, (evidence / "http-001.request.json").read_bytes()))
+                    initial = json.loads((evidence / "initial_workspace.json").read_text())
+                    after_ls = (evidence / "http-002.request.json").read_text()
+                    tool_result = json.loads(after_ls)["messages"][-1]
+                    self.assertEqual(tool_result["role"], "tool")
+                    self.assertTrue(any(line.endswith(" ..") for line in tool_result["content"].splitlines()))
+                    arms.append((result, (evidence / "http-001.request.json").read_bytes(), initial, tool_result))
                     if os.environ.get("T60_SHOW_CPU_TRACE") == "1":
                         print((evidence / "pi.jsonl").read_text(), end="")
                         print(json.dumps(result, ensure_ascii=False))
+                        print(json.dumps({"kind": "mtime_after_ls", "arm": arm,
+                                          "body": after_ls, "initial": initial}, ensure_ascii=False))
                 existing = Path(tmp) / "paired-workspace"
                 existing.mkdir()
                 sentinel = existing / "another-arm"
@@ -153,7 +175,14 @@ class PiHarness(unittest.TestCase):
                 thread.join()
             self.assertEqual(arms[0][0]["first_request_sha256"], arms[1][0]["first_request_sha256"])
             self.assertEqual(arms[0][1], arms[1][1])
-            self.assertEqual(len(server.requests), 8)
+            self.assertEqual(arms[0][3]["content"], arms[1][3]["content"])
+            self.assertNotEqual(arms[0][3]["tool_call_id"], arms[1][3]["tool_call_id"])
+            self.assertEqual(arms[0][2], arms[1][2])
+            manifest = json.loads(tiny.MANIFEST.read_text())
+            task = next(case for case in manifest["cases"] if case["case_id"] == "AT002")
+            self.assertEqual(arms[0][2]["workspace_sha256"], task["sha256"]["workspace"])
+            self.assertEqual(set(arms[0][2]["mtime_ns"].values()), {1796083200000000000})
+            self.assertEqual(len(server.requests), 10)
             for body in server.requests:
                 self.assertTrue(body["stream"])
                 self.assertEqual(body["model"], "local-fixture")

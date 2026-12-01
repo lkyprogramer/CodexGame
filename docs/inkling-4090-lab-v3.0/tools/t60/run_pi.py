@@ -14,6 +14,7 @@ import threading
 import socket
 import time
 import urllib.parse
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -160,6 +161,21 @@ def events(path):
     }
 
 
+def freeze_initial_workspace(trial, work, mtime):
+    workspace_sha = tiny.tree_digest(work)
+    fixed_ns = int(datetime.fromisoformat(mtime).timestamp()) * 1_000_000_000
+    # Pi tools can list both the workspace and its parent. Set the real
+    # metadata after creating all directories, including Pi's private config.
+    paths = [trial.parent, trial, *sorted(trial.rglob("*"))]
+    for path in paths:
+        os.utime(path, ns=(fixed_ns, fixed_ns), follow_symlinks=False)
+    return {
+        "workspace_sha256": workspace_sha,
+        "workspace_mtime_utc": mtime,
+        "mtime_ns": {os.path.relpath(path, work): path.stat().st_mtime_ns for path in paths},
+    }
+
+
 def attempt(args, case, task, directory, manifest, fixture, isolated, trial):
     directory.mkdir()
     trial.mkdir()
@@ -189,6 +205,9 @@ def attempt(args, case, task, directory, manifest, fixture, isolated, trial):
             argv, read=(args.node.parent.parent, args.pi.parent.parent.parent, python.parent.parent),
             write=(trial,), metadata=(stdout, stderr), port=relay.server_port, launcher=launcher,
         )
+    dump(directory / "initial_workspace.json", freeze_initial_workspace(
+        trial, work, profile["workspace_mtime_utc"],
+    ))
     started = time.monotonic()
     serving = threading.Thread(target=relay.serve_forever, kwargs={"poll_interval": 0.05})
     serving.start()
