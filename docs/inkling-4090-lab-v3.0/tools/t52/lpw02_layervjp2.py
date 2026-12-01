@@ -13,7 +13,28 @@ import torch
 import torch.nn.functional as F
 
 import lpw_model as L
-from lpw02_layervjp import clone, to_float, TARGET  # noqa: F401  (the target set and casts are the same)
+# copied from lpw02_layervjp.py (that file runs at import time, so it cannot be imported)
+TARGET = {0: [1], 5: [1], 6: [1, 3], 11: [1], 17: [1, 3], 18: [1], 20: [1], 23: [1]}
+
+
+def to_float(obj):
+    if torch.is_tensor(obj):
+        return obj.float() if obj.is_floating_point() else obj
+    if isinstance(obj, (list, tuple)):
+        return type(obj)(to_float(o) for o in obj)
+    if isinstance(obj, dict):
+        return {k: to_float(v) for k, v in obj.items()}
+    return obj
+
+
+def clone(obj):
+    if torch.is_tensor(obj):
+        return obj.detach().clone()
+    if isinstance(obj, (list, tuple)):
+        return type(obj)(clone(o) for o in obj)
+    if isinstance(obj, dict):
+        return {k: clone(v) for k, v in obj.items()}
+    return obj
 
 PATH, IDS = sys.argv[1], sys.argv[2]
 TOL_REL, TOL_COS = 0.1, 0.995
