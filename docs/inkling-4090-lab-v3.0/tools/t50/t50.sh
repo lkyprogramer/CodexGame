@@ -6,6 +6,7 @@
 # usage: t50.sh
 set -u
 source "$HOME/inkling-lab-v3/env.sh"
+TOOLS=$(cd "$(dirname "$0")" && pwd)
 A1="$MODELS/unsloth/Mainline_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf"; AST="$LAB/src/astral/target/release/astral"; PY="$LAB/venv/bin/python"
 O="$LAB/runs/t50/$(date -u +%Y%m%dT%H%M%SZ)"; mkdir -p "$LAB/runs/t50"; mkdir "$O" || exit 1; echo "$O" > "$LAB/runs/t50/LATEST"; rc=0
 W=$(cat "$LAB/runs/w2/LATEST")/t13
@@ -25,7 +26,8 @@ for p in p00 p05; do for sp in 0.7,1.0 1.0,0.9; do
   done
 done; done
 "$PY" -I "$LAB/pkg/tools/t45/t45_tokens.py" "$O" --sampling || rc=1
-I=$("$PY" -I -c "import json,sys; print(' '.join(map(str, json.load(open(sys.argv[1]))[200000:201000])))" "$LAB/runs/t17/inputs/ids.json")
-for i in 1 2 3; do for s in 0,1.0,1 1.0,1.0,1 1.0,0.9,1; do echo "cost $i $s $(ASTRAL_SAMPLE=$s "$AST" generate "$A1" 256 $I 2>&1 | grep -oE "decode [0-9]+ tok at [0-9.]+ tok/s")"; done; done
+bash "$TOOLS/t50_cost.sh" "$PY" "$AST" "$A1" "$LAB/runs/t17/inputs/ids.json" "$O" || rc=1
 guard || exit 3
-echo "rc=$rc"; echo T50_DONE; exit $rc
+echo "rc=$rc"
+if (( rc == 0 )); then echo T50_DONE; fi
+exit "$rc"
