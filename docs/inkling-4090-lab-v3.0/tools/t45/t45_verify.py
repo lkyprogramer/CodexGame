@@ -108,6 +108,7 @@ def main():
     ap.add_argument("--vocab", type=int, default=200058)
     ap.add_argument("--atol", type=float, default=0.0)
     ap.add_argument("--required-position", type=int, action="append", default=[])
+    ap.add_argument("--source", type=Path, help="t45_freeze.py provenance")
     a = ap.parse_args()
     if a.k < 1 or a.vocab < 2 or not math.isfinite(a.atol) or a.atol < 0:
         ap.error("positive k, vocabulary >= 2 and finite nonnegative tolerance required")
@@ -116,14 +117,22 @@ def main():
         frozen = a.run / "rule.json"
         manifest_sha = hashlib.sha256(a.manifest.read_bytes()).hexdigest()
         if a.stage == "freeze":
+            required = set(a.required_position)
+            context = max(lens[-1] for lens, _ in jobs.values()) + a.k + 16
+            if a.source:
+                source = json.loads(a.source.read_text())
+                if (a.k, a.vocab, manifest_sha) != (source["k"], source["vocab"], source["manifest_sha256"]):
+                    raise ValueError("arguments or manifest differ from frozen source provenance")
+                required.update(source["required_query_positions"])
+                if source["swa_ring_rows"] >= context:
+                    raise ValueError("context does not permit the frozen physical SWA ring wrap")
             requested = {l - 1 for lens, _ in jobs.values() for l in lens[1:]}
-            if not set(a.required_position) <= requested:
+            if not required <= requested:
                 raise ValueError("frozen manifest omits required query positions")
             # Both paths use exactly the same capacity, with room for a final full verify.
-            context = max(lens[-1] for lens, _ in jobs.values()) + a.k + 16
             with frozen.open("x") as f:
                 json.dump({"k": a.k, "vocab": a.vocab, "atol": a.atol,
-                           "context": context, "manifest_sha256": manifest_sha, "required_position": a.required_position}, f)
+                           "context": context, "manifest_sha256": manifest_sha, "required_position": sorted(required)}, f)
             print(context)
             return 0
         rule = json.loads(frozen.read_text())
