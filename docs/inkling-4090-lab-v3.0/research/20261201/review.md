@@ -92,7 +92,8 @@
 - 代码（子代理，分段静态读，未运行）：gr8 @ `8a6c3df7` 的 DFlash2 跳过 / 导入、注意力 MMA、MXFP8 / tr3 MoE、提交逻辑；cql-handoff 与 antidoom 的核心文件；fork 的 `dflash2.rs` 全文与 `inkling.rs` 的 prefill / reset 段。主代理核对了下文加粗的行（`ink2_native.cuh:533`、`ink2_step.cuh:1718`、`ink2_dflash2.cuh:2845`、`ink2_attn_tc_fast.cuh:629`、fork `inkling.rs:835`、`reset`）。
 - 论文（子代理，正文与附录到末尾）：2605.07721（MELT）、2607.15456（LLA）、2610.02383（LPT）、2609.29812（FlashLoop）、2610.10381（ResidualQuant）。参考文献未读；ResidualQuant 主结果表在抓取的文本里缺失，只有正文引用值。
 - 推理引擎（子代理，文档 + 部分源码）：Loop-SGLang（与 CDB 仓库除 README、Dockerfile 外相同）、vllm-rlt。
-- 图：主代理把论文的 SVG 转成 PDF 逐张看（CDB 的吞吐 / 延迟 / 深度分布，FlashLoop、ResidualQuant、LoopFold、LoomKV、SpecZip、PocketRL、NOOA 的部分），AntiDoom 图、HF #72 截图、LLA 与 CDB 的 PNG 也看过；曲线图的值都是**目测**，没有数字标注的不作定量依据。
+- 图（v3.0.50 更正，原文写成“逐张看”过宽）：主代理实际看过 CDB 的 gate、深度 / 长度分布、服务率 ×3、解码延迟 ×2、cb_cdb 吞吐、coda 消融；NOOA 9 / 30 张（suffix_prefill、suffix_reward、compression、adoption、Kimi 与一张 DeepSeek 得分）；FlashLoop 的超参、上下文、组件消融、pareto；ResidualQuant 的吞吐、容量、残差；LoopFold 3 张；LoomKV、SpecZip、PocketRL、LPT、LLA、AntiDoom 的部分；HF #72 一张。**没有看过**：KV Replay 全部图，LoomKV / SpecZip / PocketRL / LPT / FlashLoop / LLA 的其余图，MELT 的 PNG，CDB 的 x1 / x2 / ouro26，ResidualQuant 其余图，Handoff 与 OnlineQAT 的图，gh#7143 的图，NOOA 其余 21 张。曲线值为目测，不作定量依据。待验证。
+- 8.2 的论文数字由子代理读出，主代理**没有抽查**（只看过 ResidualQuant 与 FlashLoop 的图）；LoopFold 的 53.24 没有对到表内位置。8.3、8.4 的源码位置只核对加粗的行。
 - **仍未读**：所有论文的参考文献；NOOA 的其余 20 张分模型图；MELT 与 LPT 的 PNG；gr8 大文件里上述行段以外的部分；cql 的论文与 RESULTS / DESIGN；antidoom 的 client / config；vllm-rlt 的 scheduler 与 KV manager。它们不影响下面的结论。
 
 ### 8.2 五篇 KV 论文
@@ -116,7 +117,7 @@
 
 - gr8 的整块跳过条件是 `prompt_end − step_lim ≥ WIN`（**`ink2_native.cuh:533`**），**比我们的规则保守 1 行**：P = 204800 时跳 98 块，我们跳 99 块。两者都不漏行。块内裁剪只在单 slot 且 M > WIN 时发生（**`ink2_dflash2.cuh:2845`**）；tail guard 只决定快照切块，不参与判断。
 - **`Session::reset` 不清草稿环**（fork 已核对），漏导入读到的是上个请求的旧行，不是零：T62 的 GPU 验证必须在“先跑别的长请求再跑本请求”的脏环下做。
-- 预填块可能被减半（fork `inkling.rs:835–837`），P 要取绝对位置，不能写死 2048 对齐。oracle 因此补了脏环、增量预填、奇数块长三类（72 组，过度跳过 72 / 72 抓到）。
+- 预填块可能被减半（fork `inkling.rs:835–837`），P 要取绝对位置，不能写死 2048 对齐。oracle 因此补了脏环、增量预填、奇数块长三类（72 组；“过度跳过”负控一次多跳 W + 2048 行，**粗**，不能证明一行之差可被抓到；v3.0.50 另加逐行块的严格负控：多跳 1 行通过、多跳 2 行 9 / 9 失败，并进入单测）。
 - 可借鉴的检查：DRAFT 步的位置连续性 / 首行等于待验位置 / 不得从未提交行起草，可作 debug 断言；`ref/dflash2_ref.py` 是 fp32 numpy 参考，可区分 kernel 误差与量化误差。
 - prefill 内存（5.06 → 0.27 MiB / 行）的归因没有证实：能看到的是逐 visit 缓冲改为共享加部分合并，属推断。`red.global.add.f32` 的累加顺序不定，不能用于逐位合同。
 

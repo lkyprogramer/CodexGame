@@ -14,7 +14,7 @@
 # (the same tokenizer). usage: t21_cost.sh
 set -u
 source "$HOME/inkling-lab-v3/env.sh"
-A1="${MODEL:-$MODELS/unsloth/Mainline_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf}"; CK="${CKPT:-$MODELS/inkling-native}"; AST="$LAB/src/astral/target/release/astral"; PY="$LAB/venv/bin/python"; R="$LAB/runs"; BIN="$LAB/src/llama.cpp/build/bin"
+A1="${MODEL:-$MODELS/unsloth/Mainline_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf}"; CK="${CKPT:-$MODELS/inkling-native}"; AST="${AST:-$LAB/src/astral/target/release/astral}"; PY="$LAB/venv/bin/python"; R="$LAB/runs"; BIN="$LAB/src/llama.cpp/build/bin"
 OR="${OUTROOT:-$R/t21}"; O="$OR/$(date -u +%Y%m%dT%H%M%SZ)"; mkdir -p "$O"; echo "$O" > "$OR/LATEST"
 REPS=$(printenv REPS || echo 2); PORT=18998; CTX=20480
 CONFIGS=$(printenv CONFIGS || echo "plain burst model k1 k2 k3 k4 k5 k6 k7")

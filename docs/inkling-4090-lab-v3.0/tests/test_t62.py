@@ -24,5 +24,14 @@ class T62Oracle(unittest.TestCase):
         self.assertFalse(oracle.check(204800, 2048, 8, 2048, 204800 + 8, 2048, s + 1))
 
 
+    def test_stress_cases_and_controls(self):
+        n, bad, neg, caught = oracle.stress()
+        self.assertEqual((n, bad, neg), (72, 0, caught))
+
+    def test_tight_one_row_control(self):
+        n, ok, caught = oracle.tight()
+        self.assertEqual((ok, caught), (n, n))
+
+
 if __name__ == "__main__":
     unittest.main()

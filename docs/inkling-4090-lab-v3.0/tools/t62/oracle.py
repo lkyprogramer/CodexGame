@@ -95,6 +95,18 @@ def stress():
                     neg_caught += not simulate(segs, W, nblk, cap, 2048, extra=W + 2048)
     return n, bad, neg, neg_caught
 
+def tight():
+    """One-row control on 1-row chunks: the rule plus its spare row still passes, one row more fails."""
+    n = ok = caught = 0
+    for W in (16, 128, 2048):
+        for nblk in (1, 4, 8):
+            segs = [[1] * (W + nblk + 200)]
+            cap = len(segs[0]) + 64
+            n += 1
+            ok += simulate(segs, W, nblk, cap, 2048, extra=1)
+            caught += not simulate(segs, W, nblk, cap, 2048, extra=2)
+    return n, ok, caught
+
 def main():
     W_list, B_list = (4, 16, 128, 2048), (1, 4, 8)
     n = bad = 0
