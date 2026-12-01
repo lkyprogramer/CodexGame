@@ -22,6 +22,7 @@ CFG = dict(vocab_size=256, unpadded_vocab_size=250, hidden_size=64, num_hidden_l
            sliding_window_size=64, d_rel=8, rel_extent=64, moe_intermediate_size=32, n_routed_experts=8,
            num_experts_per_tok=2, loop_layer_index_start=6, loop_layer_index_end=12, loop_num_passes=3,
            loop_gate_rank=8, n_layers_per_attn_res_block=6, pad_token_id=None, eos_token_id=0)
+CFG_BANK = dict(CFG, num_hidden_layers=24, loop_layer_index_end=18)  # core 6..17 as in A4: the previous pass leaves block states
 
 
 def check(name, ok, detail=""):
@@ -47,9 +48,9 @@ def stack_parts(E, N, K, kind, g):
     return {"weight": codes, "weight_scale": scales}
 
 
-def build_tiny():
+def build_tiny(cfg=None):
     g = torch.Generator().manual_seed(11)
-    config = Inkling2LoopTextConfig(**CFG)
+    config = Inkling2LoopTextConfig(**(cfg or CFG))
     config._attn_implementation = "eager"
     ref = Inkling2LoopForCausalLM(config).float()
     packed = []
@@ -121,6 +122,7 @@ def gap4(config, ref, pk):
              "Inkling2LoopSoftcappedSwiGLU")
     ids = torch.randint(0, 250, (1, 24), generator=torch.Generator().manual_seed(9))
     cap = []
+    empty_calls = []
     seen = {}
     handles = []
     for name, mod in ref.named_modules():
@@ -128,7 +130,9 @@ def gap4(config, ref, pk):
         if cls in TYPES and seen.get(cls, 0) < 2:
             seen[cls] = seen.get(cls, 0) + 1
             def pre(m, args, kwargs, name=name, cls=cls):
-                if not any(c[0] == name for c in cap):
+                if any(torch.is_tensor(a) and a.numel() == 0 for a in args):
+                    empty_calls.append(name); return  # e.g. message block_states before any previous pass exists
+                if sum(c[0] == name for c in cap) < 3:  # the first three calls with non-empty inputs
                     cap.append((name, cls, m, tuple(a.detach().clone() if torch.is_tensor(a) else a for a in args),
                                 {k: (v.detach().clone() if torch.is_tensor(v) else v) for k, v in kwargs.items()}))
             handles.append(mod.register_forward_pre_hook(pre, with_kwargs=True))
@@ -138,6 +142,7 @@ def gap4(config, ref, pk):
         L.forward_hidden(ref, ids)
     for h in handles:
         h.remove()
+    print("calls skipped because an input was empty: %s" % {n: empty_calls.count(n) for n in sorted(set(empty_calls))})
     missing = [t for t in TYPES if t not in {c[1] for c in cap}]
     check("gap4 all module types captured", not missing, "missing %s" % missing)
     results = []
@@ -180,15 +185,19 @@ def gap4(config, ref, pk):
                 ratios[eps] = fd / analytic if abs(analytic) > 1e-6 else float("nan")
             results.append((name, cls, slot[0], analytic, ratios, ""))
     ok = True
+    untested, tested = [], 0
     for name, cls, slot, an, ratios, note in results:
         if an is None:
             print("  %-60s %s input %s: %s" % (name, cls, slot, note)); continue
         r = ratios[1e-2]
-        valid = not math.isnan(r)
-        good = (0.97 <= r <= 1.03) if valid else True
+        if math.isnan(r):
+            untested.append((name, slot))
+            print("  %-60s %s input %s: analytic gradient is exactly 0 on this call, NOT TESTED" % (name, cls, slot)); continue
+        good = 0.97 <= r <= 1.03
+        tested += 1
         ok &= good
         print("  %-60s %s input %s: analytic %.4e ratio eps1e-2 %.4f, 3e-3 %.4f%s" % (name, cls, slot, an, r, ratios[3e-3], "" if good else "  <-- FAIL"), flush=True)
-    check("gap4 per-operator input gradients (gate [0.97, 1.03] at eps 1e-2)", ok, "%d (module, input) pairs" % sum(1 for r in results if r[3] is not None))
+    check("gap4 per-operator input gradients (gate [0.97, 1.03] at eps 1e-2)", ok, "%d (module, input, call) pairs tested, %d not tested (analytic gradient 0): %s" % (tested, len(untested), untested))
     # packed experts, both formats, x and w inputs, routing fixed
     for layer_i in (0, 1):
         pe = pk.model.layers[layer_i].mlp.experts
@@ -215,10 +224,13 @@ def gap4(config, ref, pk):
 
 
 def tiny():
-    config, ref, pk = build_tiny()
+    config, ref, pk = build_tiny(CFG_BANK)
     for m in (ref, pk):
         m.eval()
     gap4(config, ref, pk)
+    config, ref, pk = build_tiny()
+    for m in (ref, pk):
+        m.eval()
     gap1(config, ref, pk)
 
 
@@ -326,7 +338,6 @@ def fullce(path, idsf):
 
 def freeroute(path, idsf, LEN=64):
     model, params = setup(path)
-    model.gradient_checkpointing_disable()
     lora_init(params, 3)
     ids = real_ids(idsf, LEN)
     Router = type(model.model.layers[0].mlp.gate)
@@ -345,6 +356,7 @@ def freeroute(path, idsf, LEN=64):
     print("bf16 repeat: loss equal %s, routes equal %s, gradient equal %s" %
           (loss_b == loss_b2, all(torch.equal(a, b) for a, b in zip(routes_b, routes_b2)), all(torch.equal(a, b) for a, b in zip(g_b, g_b2))))
     model.float()
+    torch.cuda.empty_cache()
     loss_f, g_f = measure(model, params, ids)
     routes_f = [r.clone() for r in log_routes]
     Router.forward = original
