@@ -80,8 +80,11 @@ def validate_t21(run_root, lines):
                 0 < row["decode_tps"] < math.inf and
                 row["prompt_tokens"] == expected[key] and row["finish_reason"] == "length",
                 f"invalid T21 measurement for {key}")
-    for name in ("burst.rounds.jsonl", "report.txt"):
-        require((latest / name).stat().st_size > 0, f"empty T21 {name}")
+    rounds = (latest / "burst.rounds.jsonl").read_text().splitlines()
+    require(rounds, "empty T21 burst.rounds.jsonl")
+    startup = int((latest / "burst.startup_rounds").read_text())
+    report = (latest / "report.txt").read_text().splitlines()
+    one(report, "burst: mapped ", f"burst: mapped {len(ids) + 1} requests from {len(rounds) - startup} rounds, excluded {startup} startup rounds")
     print(latest)
 
 

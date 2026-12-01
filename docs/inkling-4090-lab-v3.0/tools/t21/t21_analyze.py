@@ -6,8 +6,12 @@ greedy left to right, so its first k tokens do not depend on how many are verifi
 usage: t21_analyze.py <run dir>"""
 import json
 import os
+from pathlib import Path
 import statistics as st
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from t21_rounds import split_requests
 
 O = sys.argv[1]
 ids = json.load(open(os.path.join(O, "ids.json")))
@@ -18,18 +22,6 @@ SETS = ("sn", "sc", "ln", "lc")
 
 def load(p):
     return [json.loads(l) for l in open(p) if l.strip()] if os.path.exists(p) else []
-
-
-def split_requests(rounds):
-    """Rounds per request: a new request starts when the position does not continue."""
-    out, cur, last = [], [], None
-    for r in rounds:
-        if last is not None and not (last["pos"] < r["pos"] <= last["pos"] + last["k"] + 1):
-            out.append(cur); cur = []
-        cur.append(r); last = r
-    if cur:
-        out.append(cur)
-    return out
 
 
 configs = [c for c in ("plain", "burst", "model", "burst7", "burstf16") + tuple("k%d" % i for i in range(1, 8)) if os.path.exists(os.path.join(O, c + ".jsonl"))]
@@ -62,14 +54,15 @@ for c in configs:
 # Per-round data with the workload of each request.
 rr = {}
 for c in configs:
-    reqs = split_requests(load(os.path.join(O, c + ".rounds.jsonl")))
-    if not reqs:
+    if c == "plain":
         continue
-    if len(reqs) == len(order) + 1 and reqs[0][0]["pos"] < len(order[0]["ids"]):
-        reqs = reqs[1:]   # the server's own warm-up at startup (a few rounds from position ~4)
-    if len(reqs) != len(order):
-        print("\n%s: %d requests in the round log, expected %d (labels skipped)" % (c, len(reqs), len(order)))
-        continue
+    rounds = load(os.path.join(O, c + ".rounds.jsonl"))
+    try:
+        startup = int(Path(O, c + ".startup_rounds").read_text())
+        reqs = split_requests(rounds, order, startup)
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        sys.exit(f"{c}: round attribution failed: {exc}")
+    print(f"{c}: mapped {len(reqs)} requests from {len(rounds) - startup} rounds, excluded {startup} startup rounds")
     rr[c] = [(x["set"], x["case"], rq) for x, rq in list(zip(order, reqs))[1:]]
 
 print()

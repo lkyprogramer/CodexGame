@@ -46,11 +46,17 @@ for C in $CONFIGS; do
   : > "$O/$C.rounds.jsonl"
   env "${e[@]}" ASTRAL_SPEC_LOG="$O/$C.rounds.jsonl" "$AST" serve "$A1" --checkpoint "$CK" ${DRAFT:+--draft "$DRAFT"} ${ALT:+--draft-alt "$ALT" --alt-from "${ALT_FROM:-4096}"} "${a[@]}" --host 127.0.0.1 --port $PORT --ctx $CTX > "$O/$C.log" 2>&1 & SP=$!
   if wait_up; then
+    # /health becomes available after the worker warms its primary and alternate drafts.
+    wc -l < "$O/$C.rounds.jsonl" > "$O/$C.startup_rounds"
     "$PY" -I "$STREAM_BENCH" http://127.0.0.1:$PORT "$O/ids.json" "$C" "$REPS" "$O/$C.jsonl" > "$O/$C.txt" 2>&1; echo "$C rc=$?"
   else
     echo "$C not up"; tail -5 "$O/$C.log"
   fi
   kill $SP 2> /dev/null; wait $SP 2> /dev/null; sleep 3
 done
-"$PY" -I "$LAB/pkg/tools/t21/t21_analyze.py" "$O" | tee "$O/report.txt"
-guard
+# Preserve the analyzer's status when its output is also displayed.
+set -o pipefail
+report_rc=0
+"$PY" -I "$LAB/pkg/tools/t21/t21_analyze.py" "$O" | tee "$O/report.txt" || report_rc=$?
+guard || exit 3
+exit "$report_rc"
