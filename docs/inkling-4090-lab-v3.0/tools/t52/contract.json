@@ -66,5 +66,31 @@
   "weak_points": [
     "bf16 gate is noise-calibrated (limit = 2 x the per-expert path's own error + 0.02, cosine >= 0.95): it shows the batched path is no worse than the plain per-expert bf16 path and roughly aligned with FP32, not that bf16 gradients are accurate",
     "realvjp 5% is loose compared with the 0.5-0.6% seen on random inputs; report the measured values, not only PASS"
-  ]
+  ],
+  "pilot": {
+    "stage": "LPW01 depth-signal pilot",
+    "frozen": "2026-12-01, committed before any generation (v3.0.63)",
+    "problems": {
+      "count": 128,
+      "quota": {
+        "code": 48,
+        "math": 32,
+        "structured": 32,
+        "retrieval": 16
+      },
+      "builder": "tools/t52/lpw_data.py build(), SEED 20261201",
+      "build_sha256": "4ca4f9f70689ac0c54cae2c6f3931170e4f52265baad63c2462f53bfa2df9646",
+      "code_tests": "12 hidden tests per problem; mutation control: 228 of 256 mutants killed, no problem without a killed mutant",
+      "grouping": "group = template (or template+variant for code); cluster count is small, so any result is directional only"
+    },
+    "generation": {
+      "engine": "astral serve, A4 varloop-native, plain decode (--no-draft), ctx 8192, 127.0.0.1",
+      "passes": "ASTRAL_PASSES = 1, 2, 3, and 3 again (noise floor)",
+      "decoding": "temperature 0, max_tokens 1536, one request at a time, default chat template",
+      "requests": "one user message, no system message"
+    },
+    "scoring": "lpw_data.score (0/1): math integer on the last ANSWER line; struct JSON equality after normalisation; retr answer + citations; code hidden tests in a limited subprocess (rlimit CPU 10 s, address space 1 GiB, file size 1 MiB, no new processes, timeout 12 s); truncated or unparseable output counts as wrong",
+    "gate": "PASS: net repair (solved at R3 but not R1, minus the reverse) > 0 and no family net below -2; NO_BENEFIT: net <= 0 (stop the deep-teacher branch, one pre-declared family review allowed); otherwise REVIEW. Report accuracy, truncation and token counts for every run, R3 repeatability, cluster bootstrap 95% CI. 128 problems cannot demonstrate a 2 point effect.",
+    "budget": "at most 2 GPU hours including the repeats"
+  }
 }

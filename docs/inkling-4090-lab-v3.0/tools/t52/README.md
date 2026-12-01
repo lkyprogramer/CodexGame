@@ -63,6 +63,6 @@ LPW 的目标与门见 [07 T52 行](../../docs/07_tasks.md)。本目录只有研
 4. 有限差分：自由路由门先失败，按合同 §8.3 改为固定路由（历史保留在 `lpw02_tiny.py` 与本文件）；逐张量门只判占比 ≥ 2% 的张量。
 5. 诊断脚本的门运行前写在脚本里，但运行前没有提交（不满足“先提交再跑”）；`xcheck` 的回执有脚本 SHA，`layervjp`、`bptime`、`rcost`、`diag` 的回执没有记录脚本 SHA（以本次提交的文件为准）。
 
-**LPW00 未完**（`contract.json` 的 pending：数据切分、评分脚本、教师合同；T35 数据合同 NOT_RUN），**LPW01 未开始**。
+**LPW00 未完**（`contract.json` 的 pending：LPW03 的训练数据切分与教师合同；T35 数据合同 NOT_RUN）。**LPW01（v3.0.63）已冻结、未运行**：评测集 128 题（代码 48 / 数学 32 / 结构化 32 / 检索 16）由 `lpw_data.py` 按固定种子生成，`build()` 的 SHA-256 `4ca4f9f7…` 写在 `contract.json` 的 `pilot` 段并由 `tests/test_t52.py` 复核；评分器、门、解码参数先冻结后生成。变异测试：256 个变异体杀掉 228 个，48 道代码题每道至少杀掉 1 个。评分规则与局限：代码在受限子进程里执行（rlimit、`-I -S`、超时，**不是网络沙箱**；RLIMIT_NPROC 对 root 不生效，29 上以普通用户运行）；模板少（数学 7、结构化 4、检索 1、代码 10 × 5 变体），结果只能判方向。执行：`python lpw01_pilot.py run MODEL OUT`，汇总 `report`。
 
-**运行**：`bash receipt.sh OUT_DIR`（独占，脚本内置前后 guard）；诊断脚本（`lpw02_diag.py`、`lpw02_xcheck.py`、`lpw02_layervjp.py`、`lpw02_bptime.py`、`lpw02_rcost.py`）独占运行，另行 guard。
+**运行**：`bash receipt.sh OUT_DIR`（独占，脚本内置前后 guard）；`lpw01_pilot.py` 独占运行（自行 guard）；诊断脚本（`lpw02_diag.py`、`lpw02_xcheck.py`、`lpw02_layervjp.py`、`lpw02_bptime.py`、`lpw02_rcost.py`）独占运行，另行 guard。
