@@ -1,8 +1,8 @@
 # v3.0.51 / v3.0.52 方案修改的核对与处置（T53 期间）
 
-2026-12-01，v3.0.54 定稿，v3.0.55 更正。范围：提交 `6e48c60`（v3.0.51）与 `79086f2`（v3.0.52）对平台计划、Assessment、GR8 计划、rtx4090 极限方案、STRATEGY、02、05、07、09、review.md 的修改。
+2026-12-01，v3.0.54 定稿，v3.0.55 更正，v3.0.56 补读核实（§6）。范围：提交 `6e48c60`（v3.0.51）与 `79086f2`（v3.0.52）对平台计划、Assessment、GR8 计划、rtx4090 极限方案、STRATEGY、02、05、07、09、review.md 的修改。
 
-读取：平台计划全文通读（`docs/Inkling_4090_Automated_Research_Platform_Architecture_Plan_20261201.md`，581 行）；STRATEGY §7（排期）与 review.md 的 GR8 / KV 处置表在 v3.0.55 读全；Assessment、GR8 计划、rtx4090 极限方案、05 只读了修改部分（diff）。对照了 fork `cbfeb12` 的 KV / 预填 / 投机路径、T62 oracle、T53 数据与 29 机的只读状态。**决定是本包的判断，用户可推翻。**
+读取：平台计划全文通读（`docs/Inkling_4090_Automated_Research_Platform_Architecture_Plan_20261201.md`，581 行）；STRATEGY §7（排期）与 review.md 的 GR8 / KV 处置表在 v3.0.55 读全；Assessment、GR8 计划、rtx4090 极限方案、05 在 v3.0.56 全文读完（§6）。对照了 fork `cbfeb12` 的 KV / 预填 / 投机路径、T62 oracle、T53 数据与 29 机的只读状态。**决定是本包的判断，用户可推翻。**
 
 ## 1. 裁决一览
 
@@ -56,6 +56,33 @@
 
 ## 5. 未核实
 
-- GR8 的 `n_swa` 与 3,072 行 SWA 环；132.23 MiB 等 G8 容量；pi-autoresearch 统计；平台计划里其他论文的引用；NVIDIA 说明页其余部分。
-- 图复用（K24）的前提“全块图在 flash 路径里不依赖 `pos0`”只从源码读到一部分，待原型核实。
+- pi-autoresearch 统计；平台计划里其他论文的引用；NVIDIA 说明页其余部分；Assessment 与 GR8 计划里来自外部项目 / 论文的性能数字（GR8 #615–#695、EXLR8 卡、pi-adapted 卡等）只核对了它们“未跑本机”的标注，没有逐条复核原文。
+- 图复用（K24）的正确性：前提已由源码核实（§6），重放与逐位对照仍只有原型能证明。
 - GSM8K 约 0.88 的下降（读图）不改变 ResidualQuant 判定。
+
+## 6. v3.0.56 补读与核实（用户 2026-12-01 要求）
+
+**读取**：Assessment（29,446 字符）、GR8 计划（54,993）、rtx4090 极限方案（29,603）、05（15,660）全文读到末尾。下列数字为亲手复算或读元数据 / 源码 / T53 日志所得。
+
+**容量（G8）**。A1 的 GGUF 头：`sliding_window` 1024、`relative_extent` 1024、`loop.count` 3、24 物理层、`vocab_size_unpadded` 200058；A5 `config.json`：hidden 2304、heads 32 / 8、window 2048、block 8、5 层。源码 `cbfeb12`。
+- SWA：`kv_rows = (n_swa + max(tmax, 8))` 取 64 的倍数 = 1024 + 2048 = **3,072 行**（`inkling.rs:154`，`PREFILL_TMAX` 2048），40 槽共 **480 MiB**，一致。`ASTRAL_TMAX` 更小时环会变短（例 1024 → 2,048 行，−160 MiB），代价是 prefill 分块变小，未评估。
+- 导入五缓冲 72 / 56.25 / 18 / 14.0625 / 16 = **176.3125 MiB**；512 行 44.078，差 **132.234 MiB**；逐个由 `Df2::new` 的分配式得到，一致。
+- 草稿逻辑权重 648,578,048 B（Q8 体 440,875,008，含重复 `wkv` 25,067,520；codebook 204,859,392；hproj 2,359,296；F32 小向量 484,352），与文档一致；日志 0.65 GB 两种口径都四舍五入为 0.65，不能区分；`Df2.bytes` 的累加式不含最后一项，与文档相符。D01 / D10 的 140.42 / 197.86 MiB 由 4.5 bpw 编码预算复算，一致。
+- Scratch：静态合计 1,100.5 MiB（文档 1,099.98 不含 kdyn/vdyn 的 0.5，余差 0.06 未拆）；bank / gu / y / msgs / qa_ff / qa3 / attn_work 逐项一致。**一处需补充**：`attn_work` 38.28 MiB 按 `capacity/64` 片分配，默认 `decode_mt` 路径只用 ≤ 3.05 MiB（见 review.md G8-05）。
+- 实测（T53 的 96 个 `.mem`，三轮一致）：200K 峰值 plain / DFlash2 / DSpark = **22,496 / 23,566 / 24,050 MiB**，后两个与历史值完全相同；DFlash2 相对 plain 为 +1,070 MiB（32K–200K 同值，1K 为 +990）；DSpark 在 32K 为 +882、200K 为 +1,554。1,070 中可由静态形状解释的约 930（权重 618.5 + 缓冲 176 + 特征 72 + conv 历史 9.75 + 草稿 KV 环 40 + 草稿 / 验证 logits 11.5），其余（图、分配器）未拆。
+
+**K24 前提**：成立，见 04 K24。`pos0` 在默认 flash 路径只影响 split 路径的分片数和诊断分支；`attn_prefill` / `attn_prep` / `store_ctx` 的 launch 参数里位置都是设备指针。
+
+**全文读完后更正的旧数字（不改变决策）**
+
+| 文档位置 | 原写法 | 现状 |
+|---|---|---|
+| Assessment §5 | 跨回放 0.87–1.10 ms / 步 | T53 的 node 级 trace 也是 1,094–1,101 µs，其中 launch 调用被 profiler 放大到 1,047 µs；graph 级主机侧 157 µs / 步（T53 ⑥）。T42 旧 trace 的 0.87 ms 推断为同一原因，未单独核 |
+| rtx4090 §1.2 | 799 kernel / 步、空隙约 11%（≈ 0.91 ms）、可收割 6%–8% | T53 现为 992 kernel / 步（1K 与 64K），回放内间隙 47 µs（0.6% / 0.5%）；步间另计（同上）。K23 每 kernel 0.53 µs，单项 3% 门要去掉约 380 个（T53 ⑤） |
+| rtx4090 §1.2 / A3 | 200K DFlash2 192.5 tok/s | T53：181.4（cur）/ 179.7（old）；192.5 是 64 输出 token 的旧测量（`tools/k18/results/remeasure.txt`，63 个解码 token） |
+| rtx4090 §1.2 / E1 | DSpark 114K 上限 | 当时（F16 全局 KV）的容量；KV8 下 130,944 已跑通（117.9 tok/s，T53） |
+| rtx4090 §4 / §5 | F2 时钟、C1 / D1 标 P0 立刻执行；门“KL ≤ 0.002” | F2 属 BLOCKED；C1（草稿温度）v3.0.40 已判不成立：我们的草稿是 argmax，已处于 Td = 0，能做的只有 C1K（T54）；D1 归 T58；正式门在 05 §3 |
+| rtx4090 E4 | 无 RoPE、距离 > 1024 不敏感，适合 suffix 复用 | 前半成立：`rope.dimension_count` = 0；`tau(pos)` 只乘 q 与 r，不进 K/V；rel_bias 在距离 ≥ 1024 为 0。但后缀 K/V 仍依赖被编辑内容（SWA / 全局注意力与 conv），属有损，归 T29 |
+| GR8 §1 / §19.3 / §20 | 首个原型为 G8-01 | 已由 T62 / T57 判 NO_BENEFIT（时间）；G8 其余 DEFERRED 不变 |
+
+**确认是否需要调整**：决策没有变化。新增三处：K24 前提改为已核实并写明原型条件（04）；G8-05 登记 35 MiB 的 `attn_work` 候选（review.md）；05 §7 的运行记录格式目前没有任何运行遵守，T63-A 的回执承担它（05、07）。三份包外方案各加一行指到这里，正文不改。

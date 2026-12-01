@@ -6,6 +6,7 @@
 > **目标硬件**：单卡 NVIDIA RTX 4090（Ada Lovelace `sm_89`，24,564 MiB GDDR6X，1,008 GB/s 峰值带宽 / ~950 GB/s 实测 SOL，72 MB L2，128 SMs；当前宿主平台 Xeon Silver 4216 + 62.46 GiB RAM + PCIe Gen3 x16 约 8.1 GB/s）
 > **目标模型**：`Inkling-2-Mini`（26.4B 循环 MoE，24 物理层 / 48 执行槽位，核心 12 层循环 3 遍，128 专家 Top-8，8 全局槽位 + 40 SWA 槽位）
 > **29 的执行边界（2026-12-01）**　日常研究使用用户态引擎与 CUDA 工具。驱动、模块参数、时钟和全机权限维持现状。本文涉及底层权限的设想归隔离环境研究，29 的窗口与权限以 [Lab 现场规范](inkling-4090-lab-v3.0/docs/02_site_and_safety.md#ncu-on-demand) 和 [07 台账](inkling-4090-lab-v3.0/docs/07_tasks.md) 为准。
+> **v3.0.56 核实（2026-12-01）**　本文的旧数字已被 T53 更新：200K DFlash2 192.5 → 181.4 tok/s、799 → 992 kernel / 步、空隙 11% → 步间主机侧 157 µs、DSpark 114K → KV8 下 130,944 可跑；C1 草稿温度已判不成立（草稿为 argmax，Td = 0）；F2 属 BLOCKED。更正表见 [Lab 核实记录](inkling-4090-lab-v3.0/research/20261201/platform_eval.md) §6。
 > **制定日期**：2026-11-30
 
 ---
