@@ -24,7 +24,10 @@ def load(p):
     return [json.loads(l) for l in open(p) if l.strip()] if os.path.exists(p) else []
 
 
-configs = [c for c in ("plain", "burst", "model", "burst7", "burstf16") + tuple("k%d" % i for i in range(1, 8)) if os.path.exists(os.path.join(O, c + ".jsonl"))]
+configs = sorted(path.stem for path in Path(O).glob("*.jsonl") if not path.name.endswith(".rounds.jsonl"))
+if not configs:
+    sys.exit("no completed T21 benchmark arms")
+fixed = {f"k{i}" for i in range(1, 8)}
 tps, by_set = {}, {}
 print("== decode tok/s, mean over prompts of the median over reps")
 print("%-6s " % "" + " ".join("%8s" % s for s in SETS + ("all",)))
@@ -69,7 +72,7 @@ print()
 print("== round time (ms, median / p90) by drafts verified; short = sn+sc, long = ln+lc")
 cost = {}
 for c in configs:
-    if c not in rr or not c.startswith("k"):
+    if c not in rr or c not in fixed:
         continue
     k = int(c[1:])
     for grp, sets in (("short", ("sn", "sc")), ("long", ("ln", "lc"))):
@@ -85,7 +88,7 @@ for grp, sets in (("short", ("sn", "sc")), ("long", ("ln", "lc"))):
         plain_ms[grp] = st.mean(v)
         print("plain %-5s ms/token %.3f (from tok/s)" % (grp, plain_ms[grp]))
 
-kmax = max([int(c[1:]) for c in rr if c.startswith("k")], default=0)
+kmax = max([int(c[1:]) for c in rr if c in fixed], default=0)
 if kmax:
     c = "k%d" % kmax
     print()

@@ -230,7 +230,7 @@ if [[ " $PARTS " == *" t21 "* ]]; then
     if (( r % 2 )); then arms=(cur old); else arms=(old cur); fi
     for a in "${arms[@]}"; do
       stage="t21_${a}_$r"
-      if checked "$stage" env AST="$(bin "$a")" OUTROOT="$O/$stage" DRAFT="$DF" ALT="$DS" ALT_FROM=4096 CONFIGS=burst REPS=1 bash "$LAB/pkg/tools/t21/t21_cost.sh"; then
+      if checked "$stage" env AST="$(bin "$a")" OUTROOT="$O/$stage" DRAFT="$DF" ALT="$DS" ALT_FROM=4096 CONFIGS=burst REPS=1 bash "$TOOLS/../t21/t21_cost.sh"; then
         checked "$stage-check" "$PY" -I "$TOOLS/t53_validate.py" t21 "$O/$stage.log" "$O/$stage" || continue
         printf 't21 %s %s rc=0 %s\n' "$a" "$r" "$(cat "$O/$stage-check.log")" >> "$O/t21.txt.pending"
       fi
@@ -252,7 +252,7 @@ if [[ " $PARTS " == *" trace "* ]]; then
       stage="tr_${L}_$mode"
       if timed "$stage" plain "$L" "$n" 0 nsys profile --trace=cuda --cuda-graph-trace="$mode" --sample=none --cpuctxsw=none -o "$O/$stage" "$CUR" generate "$A1" "$n" "@$O/p$L.ids" &&
          artifact "$stage-profile" "$O/$stage.nsys-rep" && trace_export "$stage" && [[ "$mode" == node ]]; then
-        checked "kern_$L" "$PY" -I "$LAB/pkg/tools/t16/t16_kernels.py" "$O/$stage.sqlite" &&
+        checked "kern_$L" "$PY" -I "$TOOLS/../t16/t16_kernels.py" "$O/$stage.sqlite" &&
           artifact "kern_$L-report" "$O/kern_$L.log" || continue
         cp "$O/kern_$L.log" "$O/kern_$L.txt"
         checked "gaps_$L" "$PY" -I "$TOOLS/t53_gaps.py" "$O/$stage.sqlite" --json "$O/gaps_$L.json" &&
@@ -270,7 +270,7 @@ if [[ " $PARTS " == *" trace "* ]]; then
       stage="sp_${L}_$d"
       if timed "$stage" spec-trace "$L" 256 0 env ASTRAL_SPEC_NO_CHECK=1 ASTRAL_SPEC_REPS=1 nsys profile --trace=cuda --cuda-graph-trace=node --sample=none --cpuctxsw=none -o "$O/$stage" "$CUR" spec-generate "$A1" "$dir" "$k" 256 "@$O/p$L.ids" &&
          artifact "$stage-profile" "$O/$stage.nsys-rep" && trace_export "$stage"; then
-        checked "spk_${L}_$d" "$PY" -I "$LAB/pkg/tools/t16/t16_round_kernels.py" "$O/$stage.sqlite" "$(cat "$O/$stage.check.log")" &&
+        checked "spk_${L}_$d" "$PY" -I "$TOOLS/../t16/t16_round_kernels.py" "$O/$stage.sqlite" "$(cat "$O/$stage.check.log")" &&
           artifact "spk_${L}_$d-report" "$O/spk_${L}_$d.log" || continue
         cp "$O/spk_${L}_$d.log" "$O/spk_${L}_$d.txt"
       fi
