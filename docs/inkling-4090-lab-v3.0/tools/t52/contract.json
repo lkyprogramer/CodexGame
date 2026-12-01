@@ -1,0 +1,70 @@
+{
+  "schema": "t52_lpw00_v1",
+  "frozen": "2026-12-01, published in v3.0.60 before the GPU receipt run. Known when the numbers were chosen: the draft bf16 results (LoRA gradient batched vs per-expert cosine 0.98, module difference 0.5-0.6%) and the tiny FP32 suite (frozen-routing directional derivative 0.999 at eps 1e-3). Not known: any FP32 result on the real model, any realvjp or train result.",
+  "base": {
+    "name": "A4 varloop-native (thinkingmachines/TML-d24-varloop-research @91a57fe)",
+    "model_file": "model-00001-of-00001.safetensors",
+    "model_bytes": 19526019168,
+    "model_sha256": "79e60b65c4f2a2a5acdb8e3c7b6994bf00da5477f45d18027afbfad752a64595 (registered in 01_model.md; size re-checked, hash not recomputed in this session)",
+    "passes": 3,
+    "layers": 24,
+    "core_layers": [
+      6,
+      17
+    ],
+    "experts": 128,
+    "topk": 8,
+    "expert_formats": "NVFP4 layers 0-19, MXFP8 layers 20-23"
+  },
+  "stack": {
+    "python": "venv-train",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "safetensors": "0.8.0",
+    "numpy": "2.4.6",
+    "tokenizers": "0.23.3",
+    "driver": "610.57.04 (unchanged)"
+  },
+  "trainables": {
+    "rule": "core layers 6-17, self_attn.q_proj.linear and self_attn.o_proj.linear, LoRA r=8 alpha=16 fp32; q B 3072x8, o B 2304x8; gate_proj and every other tensor frozen",
+    "expected_numel": 1032192
+  },
+  "base_numeric": "bf16 base, fp32 modules of transformers' _keep_in_fp32_modules_strict, fp32 LoRA, eager attention",
+  "tolerances": {
+    "module_bf16_rel": 0.02,
+    "realvjp_rel": 0.05,
+    "checkpoint_rel": 0.000001,
+    "fp32_impl_rel": 0.001,
+    "bf16_rel_factor": 2,
+    "bf16_rel_slack": 0.02,
+    "bf16_cos_min": 0.95,
+    "fd_lo": 0.97,
+    "fd_hi": 1.03,
+    "headroom_mib": 2048,
+    "rss_mib": 49152
+  },
+  "gates_exact": [
+    "dequant: every expert matrix of every layer bit-identical",
+    "causality: gradient of h[:i] to emb[i:] exactly 0",
+    "zero LoRA reproduces the base loss exactly",
+    "base bytes sha256 unchanged by training",
+    "train CE falls, reload reproduces the eval loss exactly",
+    "replaying the recorded routing reproduces the bf16 loss and gradients exactly"
+  ],
+  "not_covered": [
+    "HF's own loader as a second implementation of the released weights (the 24 GB card cannot hold the dense bf16 model); the engine cross-check (astral greedy vs this model) is planned, see README",
+    "per-layer VJP of non-expert modules: they are unmodified transformers code, covered only by the whole-model FP32 comparison",
+    "R1 cost (LPW03 uses R=1 for S11/W31)"
+  ],
+  "pending": [
+    "data split train/dev/screen/test and scoring scripts (LPW01)",
+    "R1/R2/R3 depth signal, teacher generation contract",
+    "T35 data contract (T35 NOT_RUN) is listed as a dependency of LPW00 and is not available yet"
+  ],
+  "deviation": "LPW section 5.2 wants the Unsloth packed path tried first. Not done: its dependencies (peft, accelerate, bitsandbytes, trl, datasets, AGPL) are absent from venv-train (checked with find_spec on 2026-12-01; unsloth too) and its source may not be copied. Own operators were written instead; inkling2_packed.py was read completely and packed_experts.py / mxfp4_stacked_experts.py in part (they have a backward for packed experts in source; nothing was run).",
+  "order_note": "LPW02 scripts were written and first run before this contract existed; only the tolerances and gates above are frozen from now on.",
+  "weak_points": [
+    "bf16 gate is noise-calibrated (limit = 2 x the per-expert path's own error + 0.02, cosine >= 0.95): it shows the batched path is no worse than the plain per-expert bf16 path and roughly aligned with FP32, not that bf16 gradients are accurate",
+    "realvjp 5% is loose compared with the 0.5-0.6% seen on random inputs; report the measured values, not only PASS"
+  ]
+}

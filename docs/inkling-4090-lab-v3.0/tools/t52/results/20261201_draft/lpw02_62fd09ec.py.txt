@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""T52 LPW02 probe. usage: lpw02.py MODE MODEL_DIR [options]   (GPU; run only with the GPU idle)
+  dequant             packed decode vs transformers' own dequantizer, bit for bit (sampled experts, both formats)
+  module LAYER        packed experts vs a dense module: output, input grad, routing-weight grad
+  probe LEN STEPS     text model with Q/O LoRA: forward/backward/optimizer step time and peak memory
+"""
+import sys
+import time
+
+import torch
+import torch.nn.functional as F
+
+import lpw_model as L
+from transformers import AutoConfig
+from transformers.core_model_loading import Inkling2LoopDequantizeExperts
+
+MODE, PATH = sys.argv[1], sys.argv[2]
+ARGS = sys.argv[3:]
+T = L.Tables("cpu")
+
+
+def raw_stacks(layer, proj):
+    from safetensors import safe_open
+    from pathlib import Path
+    f = sorted(Path(PATH).glob("model-*.safetensors"))[0]
+    key = "model.llm.layers.%d.mlp.experts.%s_" % (layer, proj)
+    with safe_open(f, framework="pt", device="cpu") as st:
+        return {k[len(key):]: st.get_tensor(k) for k in st.keys() if k.startswith(key)}
+
+
+def layer_formats():
+    from safetensors import safe_open
+    from pathlib import Path
+    f = sorted(Path(PATH).glob("model-*.safetensors"))[0]
+    with safe_open(f, framework="pt", device="cpu") as st:
+        ks = set(st.keys())
+    return {i: "nvfp4" if "model.llm.layers.%d.mlp.experts.w13_weight_amax" % i in ks else "mxfp8"
+            for i in range(64) if "model.llm.layers.%d.mlp.experts.w13_weight" % i in ks}
+
+
+def check_dequant():
+    fmts = layer_formats()
+    print("formats", fmts)
+    bad = 0
+    for layer in [i for i, f in fmts.items() if f == "nvfp4"][:1] + [i for i, f in fmts.items() if f == "mxfp8"][:1]:
+        for proj in ("w13", "w2"):
+            parts = raw_stacks(layer, proj)
+            mine = L.ExpertWeights(parts, "cpu", T)
+            E, N, K = mine.shape
+            for e in (0, 1, E // 2, E - 1):
+                sub = {"p0": parts["weight"][e:e + 1], "p1": parts["weight_scale"][e:e + 1]}
+                if mine.nvfp4:
+                    sub["p2"], sub["p3"] = parts["weight_amax"][e:e + 1], parts["weight_outer_scale_denominator"]
+                op = Inkling2LoopDequantizeExperts()
+                ref = op.convert(sub, ["p0", "p1", "p2", "p3"], ["o"], model=None, full_layer_name="x")["o"][0]
+                got = mine.dense(e, torch.bfloat16)
+                same = torch.equal(ref.to(torch.bfloat16), got)
+                bad += not same
+                print("layer", layer, proj, fmts[layer], "expert", e, "shape", tuple(got.shape), "identical", same)
+    print("DEQUANT", "PASS" if not bad else "FAIL")
+
+
+def check_module():
+    layer = int(ARGS[0])
+    cfg = AutoConfig.from_pretrained(PATH).get_text_config()
+    torch.manual_seed(0)
+    parts13, parts2 = raw_stacks(layer, "w13"), raw_stacks(layer, "w2")
+    t = L.Tables("cuda")
+    mod = L.PackedExperts(cfg).cuda()
+    mod.w13, mod.w2 = L.ExpertWeights(parts13, "cuda", t), L.ExpertWeights(parts2, "cuda", t)
+    # dense reference: the same decode, then plain parameters
+    E = mod.num_experts
+    w13 = torch.stack([mod.w13.dense(e, torch.bfloat16) for e in range(E)])
+    w2 = torch.stack([mod.w2.dense(e, torch.bfloat16) for e in range(E)])
+    N, D, k = 512, w13.shape[2], cfg.num_experts_per_tok
+    x0 = (torch.randn(N, D, device="cuda") * 0.5).to(torch.bfloat16)
+    idx = torch.stack([torch.randperm(E, device="cuda")[:k] for _ in range(N)])
+    w0 = torch.softmax(torch.randn(N, k, device="cuda"), -1)
+
+    def dense_forward(x, w):
+        out = torch.zeros(N, D, device="cuda", dtype=torch.float32)
+        for e in range(E):
+            pos = (idx == e).nonzero()
+            if not len(pos):
+                continue
+            t_, s_ = pos[:, 0], pos[:, 1]
+            y = F.linear(x[t_], w13[e])
+            h = mod.act_fn(y[..., 0::2], y[..., 1::2])
+            o = F.linear(h, w2[e])
+            out = out.index_add(0, t_, (o.float() * w[t_, s_, None].float()))
+        return out.to(torch.bfloat16)
+    res = {}
+
+    def loop(x, w):
+        class Loop(torch.autograd.Function):
+            @staticmethod
+            def forward(ctx, x, w):
+                ctx.save_for_backward(x, w)
+                return mod.run_loop(x, idx, w)
+
+            @staticmethod
+            def backward(ctx, dy):
+                x, w = ctx.saved_tensors
+                return mod.vjp_loop(x, idx, w, dy)
+        return Loop.apply(x, w)
+    for name, fn in (("packed", lambda x, w: mod(x, idx, w)), ("loop", loop), ("dense", dense_forward)):
+        x, w = x0.clone().requires_grad_(True), w0.clone().requires_grad_(True)
+        y = fn(x, w)
+        g = torch.randn(N, D, device="cuda", generator=torch.Generator("cuda").manual_seed(1))
+        (y.float() * g).sum().backward()
+        res[name] = (y.detach().float(), x.grad.float(), w.grad.float())
+    rel = [float((a - b).norm() / b.norm()) for a, b in zip(res["packed"], res["dense"])]
+    print("module layer", layer, "nvfp4", mod.w13.nvfp4, "packed-vs-dense rel diff out/dx/dw", rel,
+          "packed-vs-loop", [float((a - b).norm() / b.norm()) for a, b in zip(res["packed"], res["loop"])])
+    print("MODULE", "PASS" if max(rel) < 2e-2 else "FAIL", "(bf16 noise; exact equality not required)")
+
+
+def check_probe():
+    LEN, STEPS = int(ARGS[0]), int(ARGS[1])
+    torch.cuda.reset_peak_memory_stats()
+    t0 = time.time()
+    model = L.load_text_model(PATH)
+    print("load_s", round(time.time() - t0, 1), "alloc_GiB", round(torch.cuda.memory_allocated() / 2**30, 3))
+    params = L.attach_lora(model)
+    n = sum(p.numel() for p in params)
+    print("lora_params", n, "expected 1032192", n == 1032192)
+    model.train()  # HF checkpointing needs train mode; dropout is 0 and weights frozen
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    opt = torch.optim.AdamW(params, lr=5e-5, betas=(0.9, 0.95), weight_decay=0.0)
+    torch.manual_seed(0)
+    ids = torch.randint(0, 200000, (1, LEN), device="cuda")
+    times = []
+    for step in range(STEPS):
+        torch.cuda.synchronize(); t0 = time.time()
+        hidden = L.forward_hidden(model, ids)
+        loss = L.chunked_loss(model, hidden, ids)
+        loss.backward()
+        torch.cuda.synchronize(); t1 = time.time()
+        gn = torch.nn.utils.clip_grad_norm_(params, 1.0)
+        opt.step(); opt.zero_grad(set_to_none=True)
+        torch.cuda.synchronize(); t2 = time.time()
+        times.append((t1 - t0, t2 - t1))
+        print("step", step, "loss %.5f" % loss.item(), "gradnorm %.4g" % float(gn), "fwd+bwd_s %.2f" % (t1 - t0),
+              "opt_s %.3f" % (t2 - t1), "peak_alloc_GiB %.3f" % (torch.cuda.max_memory_allocated() / 2**30),
+              "peak_reserved_GiB %.3f" % (torch.cuda.max_memory_reserved() / 2**30), flush=True)
+    med = sorted(t[0] for t in times[1:] or times)[(len(times[1:] or times)) // 2]
+    print("PROBE len", LEN, "median_step_s %.2f" % med, "peak_reserved_GiB %.3f" %
+          (torch.cuda.max_memory_reserved() / 2**30))
+
+
+def real_ids(n):
+    import json
+    ids = json.load(open(ARGS[0] if ARGS else ""))
+    return torch.tensor(ids[:n], device="cuda")[None]
+
+
+def check_grad():
+    """LoRA gradient acceptance: batched experts vs the per-expert reference, finite differences, causality,
+    save / reload, frozen base."""
+    ids = real_ids(128)
+    model = L.load_text_model(PATH)
+    params = L.attach_lora(model)
+    for p in params:
+        with torch.no_grad():
+            if p.shape[0] != 8:  # B: nonzero so that A has a gradient
+                p.normal_(0, 1e-3)
+    model.train()
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    base = {n: p for n, p in model.named_parameters() if not p.requires_grad and p.numel() < 5_000_000}
+    fingerprint = {n: p.detach().float().sum().item() for n, p in list(base.items())[:20]}
+
+    def grads():
+        for p in params:
+            p.grad = None
+        loss = L.chunked_loss(model, L.forward_hidden(model, ids), ids)
+        loss.backward()
+        return loss.item(), [p.grad.detach().clone() for p in params]
+    l1, g1 = grads()
+    l1b, g1b = grads()
+    print("batched rerun identical loss/grad", l1 == l1b, all(torch.equal(a, b) for a, b in zip(g1, g1b)))
+    run, vjp = L.PackedExperts.run, L.PackedExperts.vjp
+    L.PackedExperts.run, L.PackedExperts.vjp = L.PackedExperts.run_loop, L.PackedExperts.vjp_loop
+    l2, g2 = grads()
+    L.PackedExperts.run, L.PackedExperts.vjp = run, vjp
+    v1, v2 = torch.cat([g.reshape(-1) for g in g1]), torch.cat([g.reshape(-1) for g in g2])
+    print("loss batched %.5f loop %.5f | LoRA grad cosine %.4f norm ratio %.4f" %
+          (l1, l2, float(torch.nn.functional.cosine_similarity(v1, v2, 0)), float(v1.norm() / v2.norm())))
+    tot = torch.sqrt(sum((g * g).sum() for g in g1)).item()
+    d = [g / tot for g in g1]
+
+    def loss_at(eps):
+        with torch.no_grad():
+            for p, v in zip(params, d):
+                p.add_(v, alpha=eps)
+            out = L.chunked_loss(model, L.forward_hidden(model, ids), ids).item()
+            for p, v in zip(params, d):
+                p.sub_(v, alpha=eps)
+        return out
+    for eps in (0.1, 0.3, 1.0):
+        fd = (loss_at(eps) - loss_at(-eps)) / (2 * eps)
+        print("directional derivative eps %g: finite diff %.5f vs grad norm %.5f (ratio %.4f)" % (eps, fd, tot, fd / tot))
+    # causality: changing the last token must not move earlier positions. Grouping differences leave bf16 rounding
+    # (layer 0 relative ~1e-5); a structural leak would be orders of magnitude larger at layer 0.
+    first = []
+    h0 = model.model.layers[0].register_forward_hook(lambda m, i, o: first.append((o[0] if isinstance(o, tuple) else o).float()))
+    with torch.no_grad():
+        a = L.forward_hidden(model, ids)
+        other = ids.clone(); other[0, -1] = (other[0, -1] + 7) % 200000
+        b = L.forward_hidden(model, other)
+    h0.remove()
+    rel0 = float((first[0] - first[1])[0, :-1].norm() / first[0][0, :-1].norm())
+    print("causality: layer-0 relative diff at earlier positions %.2e (pass <= 1e-3); final %.3g" %
+          (rel0, float((a[0, :-1].float() - b[0, :-1].float()).norm() / a[0, :-1].float().norm())))
+    # save / reload reproduces loss and gradients
+    import tempfile
+    sd = {n: p.detach().cpu() for n, p in model.named_parameters() if p.requires_grad}
+    with tempfile.TemporaryDirectory() as tmp:
+        torch.save(sd, tmp + "/lora.pt")
+        before = [p.detach().clone() for p in params]
+        with torch.no_grad():
+            for p in params:
+                p.zero_()
+            got = torch.load(tmp + "/lora.pt", weights_only=True)
+            for n, p in model.named_parameters():
+                if p.requires_grad:
+                    p.copy_(got[n].to(p.device))
+        same = all(torch.equal(a, b) for a, b in zip(before, params))
+        l3, g3 = grads()
+    print("reload params identical", same, "loss %.5f grad diff max %.2e" %
+          (l3, max(float((a - b).abs().max()) for a, b in zip(g1, g3))))
+    changed = [n for n, v in fingerprint.items() if base[n].detach().float().sum().item() != v]
+    print("base parameters changed", changed)
+    import gc; gc.collect()
+    print("GRAD done; lora params", sum(p.numel() for p in params))
+
+
+{"dequant": check_dequant, "module": check_module, "probe": check_probe, "grad": check_grad}[MODE]()
