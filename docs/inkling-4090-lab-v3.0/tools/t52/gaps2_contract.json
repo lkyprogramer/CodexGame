@@ -1,0 +1,11 @@
+{
+ "stage": "LPW02 gap reruns (v3.0.67), after v3.0.66 retracted the v3.0.65 PASS",
+ "frozen": "2026-12-01, committed before any of these runs; scripts are committed in the same commit",
+ "tiny_seed": "torch.manual_seed(20261202) before any model is built, 4 threads, deterministic algorithms; the whole tiny output (timing-free) must be byte-identical in two separate processes",
+ "gap1": "tiny complete model, FP32, SGD and AdamW (lr 1e-2): packed vs transformers dense logits after one step, rel <= 1e-4 for both. Power control: the same packed model stepped with lr 2e-2 must be rejected by the same gate (rel > 1e-4) for both optimizers; a control that is not rejected means the gate has no power and is a FAIL",
+ "gap4": "per-operator input gradient vs central directional differences at eps 1e-2, ratio in [0.97, 1.03] for every tested pair with |analytic| > 1e-6; one instance per distinct module position (name with the layer index removed), three calls per instance; attention output, FFN output, K and V short convolutions are separate positions. Control: the same check on a module whose backward path is scaled by 0.1 (0.9 * x.detach() + 0.1 * x) must be rejected. Quantized linear is covered only through the packed expert module",
+ "gap3": "real A4, 256 real tokens, chunked_loss with chunk 64 (4 chunks) and chunk 100 (3 chunks) vs one independent full cross-entropy: loss rel <= 1e-5, LoRA gradient rel <= 1e-3 and cosine >= 0.9999 for both chunk sizes. Controls (loss only): mean of per-chunk means, and chunked loss without its last row, must each differ from the full loss by rel > 1e-5",
+ "gap7": "measurement, no gate: route sets compared as sets over the forward pass only (no checkpoint recomputes): share of rows whose top-k set differs, mean set difference, bf16 repeat as zero control",
+ "gap8": "real A4, 1,536 real tokens (the sliding window of 1,024 truncates), positions 256, 1100, 1532: gradient to later input positions exactly 0, to earlier > 0. OOM is reported as CANNOT RUN, not as PASS",
+ "gpu_budget": "about 0.3 GPU h for these runs"
+}
