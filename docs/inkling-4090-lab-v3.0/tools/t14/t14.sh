@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 source "$HOME/inkling-lab-v3/env.sh"
+STREAM_BENCH=${STREAM_BENCH:-$LAB/src/astral/bench/llamacpp_compare/stream_bench.py}
 guard || { echo "DRIVER GUARD FAIL"; exit 3; }
 A1="$MODELS/unsloth/Mainline_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf"; DS="$MODELS/unsloth/Mainline_Support/dspark-Inkling-2-Mini-Q8_0.gguf"
 AST="$LAB/src/astral/target/release/astral"; BIN="$LAB/src/llama.cpp/build/bin"; PY="$LAB/venv/bin/python"; R="$LAB/runs"
@@ -26,7 +27,7 @@ for C in $CONFIGS; do
     llama-dspark-k*) "$BIN/llama-server" $LL --spec-type draft-dspark -md "$DS" -ngld 99 --spec-draft-n-max "$(echo $C | sed 's/.*-k//')" > "$O/$C.log" 2>&1 & SP=$!;;
   esac
   if wait_up; then
-    "$PY" -I "$R/t14_bench.py" http://127.0.0.1:$PORT "$O/ids.json" $C $REPS "$O/$C.jsonl" "$EXTRA" > "$O/$C.txt" 2>&1; echo "$C rc=$?"
+    "$PY" -I "$STREAM_BENCH" http://127.0.0.1:$PORT "$O/ids.json" $C $REPS "$O/$C.jsonl" "$EXTRA" > "$O/$C.txt" 2>&1; echo "$C rc=$?"
   else
     echo "$C not up"; tail -5 "$O/$C.log"
   fi

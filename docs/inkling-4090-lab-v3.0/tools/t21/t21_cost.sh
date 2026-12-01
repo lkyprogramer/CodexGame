@@ -14,6 +14,7 @@
 # (the same tokenizer). usage: t21_cost.sh
 set -u
 source "$HOME/inkling-lab-v3/env.sh"
+STREAM_BENCH=${STREAM_BENCH:-$LAB/src/astral/bench/llamacpp_compare/stream_bench.py}
 A1="${MODEL:-$MODELS/unsloth/Mainline_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf}"; CK="${CKPT:-$MODELS/inkling-native}"; AST="${AST:-$LAB/src/astral/target/release/astral}"; PY="$LAB/venv/bin/python"; R="$LAB/runs"; BIN="$LAB/src/llama.cpp/build/bin"
 OR="${OUTROOT:-$R/t21}"; O="$OR/$(date -u +%Y%m%dT%H%M%SZ)"; mkdir -p "$O"; echo "$O" > "$OR/LATEST"
 REPS=$(printenv REPS || echo 2); PORT=18998; CTX=20480
@@ -45,7 +46,7 @@ for C in $CONFIGS; do
   : > "$O/$C.rounds.jsonl"
   env "${e[@]}" ASTRAL_SPEC_LOG="$O/$C.rounds.jsonl" "$AST" serve "$A1" --checkpoint "$CK" ${DRAFT:+--draft "$DRAFT"} ${ALT:+--draft-alt "$ALT" --alt-from "${ALT_FROM:-4096}"} "${a[@]}" --host 127.0.0.1 --port $PORT --ctx $CTX > "$O/$C.log" 2>&1 & SP=$!
   if wait_up; then
-    "$PY" -I "$R/t14_bench.py" http://127.0.0.1:$PORT "$O/ids.json" "$C" "$REPS" "$O/$C.jsonl" > "$O/$C.txt" 2>&1; echo "$C rc=$?"
+    "$PY" -I "$STREAM_BENCH" http://127.0.0.1:$PORT "$O/ids.json" "$C" "$REPS" "$O/$C.jsonl" > "$O/$C.txt" 2>&1; echo "$C rc=$?"
   else
     echo "$C not up"; tail -5 "$O/$C.log"
   fi
