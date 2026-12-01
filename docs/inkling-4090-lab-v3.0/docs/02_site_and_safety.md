@@ -64,7 +64,7 @@
 
 2026-12-01 只读核对，驱动 `610.57.04`、ncu `2023.3.1`、`RmProfilingAdminOnly=1`，`hhtele` 对现有 `profiler-context` 和 `profiler-device` 设备节点均无读权限。默认采 nsys CUDA 时间线、`-Xptxas -v` 编译资源、真实形状的 kbench/CUDA event，再以无 profiler 的配对请求计净收益。L2 命中率、DRAM 实读和 warp stall 在回执注明“未采集”。[K18 单变量对照](../tools/k18/results/step0.txt)
 
-启用条件是 T53 或同身份的真实请求已定位关键路径，现有计时与单变量消融仍无法区分两种会导致不同实现选择的解释。例如，长上下文 attention 是否应减少 DRAM 读取，还是增加在途加载。申请列出一个 kernel、代表形状、基准/候选、能区分解释的指标与短窗口上限。由维护者另行批准后，管理员可在独占窗口只给研究账号临时授予所需的 R610 节点访问权限，先核实 `profiler-context` 是否支持本机工具的目标指标。若需设备级权限，再单独决定范围。窗口结束后收回临时授权并复核权限。Lab 自动化维持现有驱动、全机参数与时钟配置。[NVIDIA 对 R610 权限作用域的说明](https://developer.nvidia.com/nvidia-development-tools-solutions-err_nvgpuctrperm-permission-issue-performance-counters)
+启用条件是 T53 或同身份的真实请求已定位关键路径，现有计时与单变量消融仍无法区分两种会导致不同实现选择的解释。例如，长上下文 attention 是否应减少 DRAM 读取，还是增加在途加载。申请列出一个 kernel、代表形状、基准/候选、能区分解释的指标与短窗口上限。**授予需要 root**（经 `nvidia-modprobe`、`/proc/driver/nvidia/capabilities` 的节点文件），授权是系统级的（不是单 GPU），不在驱动不动与持续授权的范围内，因此**只由用户逐次决定**，维护者和自动化都不能代批。若用户决定，管理员在独占窗口只给研究账号临时授予所需的 R610 节点访问权限，先核实 `profiler-context` 是否支持本机工具的目标指标。若需设备级权限，再单独决定范围。窗口结束后收回临时授权并复核权限。Lab 自动化维持现有驱动、全机参数与时钟配置。[NVIDIA 对 R610 权限作用域的说明](https://developer.nvidia.com/nvidia-development-tools-solutions-err_nvgpuctrperm-permission-issue-performance-counters)
 
 72 MiB 是 L2 容量。命中率按特定 kernel/范围和 sector 请求计算，可同采实际 DRAM 字节或相应 stall。记录工具、指标分母、预热、replay 与 cache-control。本机 ncu 默认按 kernel 回放、清缓存并尝试锁基础时钟。研究热态复用时用 application 或适用的 range replay 重现同一前序，记录 `--cache-control none`，并用 `--clock-control none` 保持 Lab 时钟设置。对照臂沿用相同条件。采集结果解释机制，采用由无 profiler 的整请求和对应任务检验。[Nsight Compute 缓存控制](https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#cache-control)
 

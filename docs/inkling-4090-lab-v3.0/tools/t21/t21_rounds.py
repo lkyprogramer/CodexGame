@@ -32,3 +32,36 @@ def split_requests(rounds, order, startup):
     if cursor != len(rounds):
         raise ValueError(f"{len(rounds) - cursor} rounds left after {len(order)} requests")
     return requests
+
+
+def split_archived_requests(rounds, order):
+    """For old logs, infer only the documented zero, one or two startup drafts.
+
+    Each startup draft has four consecutive rounds from a four-token prompt.
+    Accept a removal only when the remaining log uniquely fits all fixed-budget
+    HTTP requests, including the client's warm-up.
+    """
+    candidates = []
+    startup = 0
+    while True:
+        try:
+            requests = split_requests(rounds, order, startup)
+        except ValueError:
+            pass
+        else:
+            candidates.append((requests, startup))
+        prefix = rounds[startup:startup + 4]
+        if startup == 8 or len(prefix) != 4:
+            break
+        pos = 4
+        for row in prefix:
+            if row["pos"] != pos or not 0 <= row["acc"] <= row["k"]:
+                break
+            pos += row["acc"] + 1
+        else:
+            startup += 4
+            continue
+        break
+    if len(candidates) != 1:
+        raise ValueError("archive does not have one complete fixed-budget round attribution")
+    return candidates[0]

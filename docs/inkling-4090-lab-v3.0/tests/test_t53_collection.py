@@ -72,6 +72,40 @@ else:
 """
 
 
+NSYS = """#!/usr/bin/env python3
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+
+args = sys.argv[1:]
+if args == ["--version"]:
+    print("Nsight mock")
+    sys.exit(0)
+output = Path(args[args.index("-o") + 1])
+mode = os.environ["FIXTURE_MODE"]
+if args[0] == "profile":
+    result = subprocess.run(args[args.index("-o") + 2:])
+    output.with_suffix(".nsys-rep").write_text("fixture report")
+    sys.exit(42 if mode == "bad-profile" else result.returncode)
+if args[0] == "export":
+    with sqlite3.connect(output) as db:
+        db.execute("CREATE TABLE StringIds(id INT, value TEXT)")
+        db.execute("CREATE TABLE CUPTI_ACTIVITY_KIND_RUNTIME(start INT, end INT, nameId INT, correlationId INT)")
+        names = ("cuStreamBeginCapture", "cuStreamEndCapture", "cuGraphInstantiateWithFlags",
+                 "cuGraphLaunch", "cuStreamSynchronize", "cuGraphExecDestroy")
+        if mode == "no-graphs":
+            names = ("cuMemAlloc",)
+        for num, name in enumerate(names):
+            db.execute("INSERT INTO StringIds VALUES (?, ?)", (num, name))
+            db.execute("INSERT INTO CUPTI_ACTIVITY_KIND_RUNTIME VALUES (?, ?, ?, ?)",
+                       (num * 100 + 1, num * 100 + 40, num, num))
+    sys.exit(43 if mode == "bad-export" else 0)
+raise SystemExit("unrecognized mocked nsys subcommand")
+"""
+
+
 class T53CollectionTest(unittest.TestCase):
     def prepare(self, root):
         for name in ("venv/bin", "runs/t17/inputs", "inkling-lab-v3"):
@@ -81,7 +115,7 @@ class T53CollectionTest(unittest.TestCase):
         (root / "inkling-lab-v3/env.sh").write_text(
             f"LAB='{root}'\nMODELS='{root / 'models'}'\nguard() {{ return 0; }}\n"
         )
-        for name, script in (("astral", ASTRAL), ("nvidia-smi", SMI)):
+        for name, script in (("astral", ASTRAL), ("nvidia-smi", SMI), ("nsys", NSYS)):
             runner = root / name
             runner.write_text(script)
             runner.chmod(0o755)
@@ -151,6 +185,55 @@ class T53CollectionTest(unittest.TestCase):
             self.assertIn("cache=f16", (output / "plain_32768_f16_1.log").read_text())
             self.assertIn("cache=1", (output / "df2_32768_kv8_1.log").read_text())
             self.assertEqual(len((output / "kv8.txt").read_text().splitlines()), 24)
+
+    def test_prefill_supplement_validates_each_api_trace_and_subprocess(self):
+        for mode, stage in (("success", ""), ("bad-profile", "pf_33768"),
+                            ("bad-export", "pf_33768-export"), ("no-graphs", "pf_33768-api")):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                env = self.prepare(root)
+                env.pop("T53_FIXTURE_RUNNING")
+                latest = root / "runs/t53/LATEST"
+                latest.parent.mkdir()
+                latest.write_text(str(root / "does-not-exist"))
+                process = subprocess.run(
+                    ["bash", str(TOOLS / "t53_pf.sh"), str(root / "astral")],
+                    env={**env, "FIXTURE_MODE": mode}, text=True, capture_output=True, timeout=20,
+                )
+                output = root / "output"
+                statuses = (output / "stages.tsv").read_text()
+                self.assertEqual(process.returncode == 0, mode == "success", process.stderr + statuses)
+                self.assertEqual((output / "pf.txt").exists(), mode == "success")
+                self.assertEqual("PF rc=0" in process.stdout, mode == "success")
+                if stage:
+                    self.assertTrue(any(line.startswith(stage + "\t") and line.endswith("\tFAIL")
+                                        for line in statuses.splitlines()), statuses)
+                else:
+                    report = (output / "pf.txt").read_text()
+                    self.assertEqual(report.count("unprofiled"), 3)
+                    self.assertEqual(report.count("no kernel data: 1 graphs"), 3)
+                    self.assertIn("capture + instantiate + destroy", report)
+
+    def test_fill_runs_only_missing_dspark_cell_and_requires_full_wrapper(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = self.prepare(root)
+            process = self.collect(root, env, "fill", "success")
+            output = root / "output"
+            self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
+            self.assertEqual(len((output / "fill.txt").read_text().splitlines()), 2)
+            self.assertIn("cache=1", (output / "dsp_130944_cur_1.log").read_text())
+            self.assertFalse((output / "p1000.ids").exists())
+            env.pop("T53_FIXTURE_RUNNING")
+            env["OUT"] = str(root / "wrapper")
+            process = subprocess.run(
+                ["bash", str(TOOLS / "t53_fill.sh"), str(root / "astral"), str(root / "astral")],
+                env={**env, "FIXTURE_MODE": "success"}, text=True, capture_output=True, timeout=20,
+            )
+            self.assertNotEqual(process.returncode, 0)
+            self.assertNotIn("FILL_DONE", process.stdout)
+            self.assertFalse((root / "wrapper/fill.txt").exists())
+            self.assertIn("t21_cur_1", (root / "wrapper/stages.tsv").read_text())
 
     def test_existing_output_directory_is_never_reused(self):
         with tempfile.TemporaryDirectory() as directory:

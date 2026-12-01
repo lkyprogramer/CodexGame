@@ -3,7 +3,8 @@
 per-position acceptance of the fixed-k runs, and an offline estimate of fixed k from the k = kmax
 run (a round verifying k drafts accepts min(a, k) where a is what k = kmax accepted: the draft is
 greedy left to right, so its first k tokens do not depend on how many are verified).
-usage: t21_analyze.py <run dir>"""
+usage: t21_analyze.py <run dir> [--archive]"""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -11,9 +12,13 @@ import statistics as st
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from t21_rounds import split_requests
+from t21_rounds import split_archived_requests, split_requests
 
-O = sys.argv[1]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("run_dir")
+parser.add_argument("--archive", action="store_true", help="reconstruct startup rounds from a historical run")
+args = parser.parse_args()
+O = args.run_dir
 ids = json.load(open(os.path.join(O, "ids.json")))
 reps = int(open(os.path.join(O, "identity.txt")).read().split("reps ")[-1].split()[0])
 order = [ids[0]] + ids * reps   # warm-up request, then reps passes in file order
@@ -29,6 +34,8 @@ if not configs:
     sys.exit("no completed T21 benchmark arms")
 fixed = {f"k{i}" for i in range(1, 8)}
 tps, by_set = {}, {}
+if args.archive:
+    print("Historical run: throughput rows may lack SSE finish and usage evidence")
 print("== decode tok/s, mean over prompts of the median over reps")
 print("%-6s " % "" + " ".join("%8s" % s for s in SETS + ("all",)))
 for c in configs:
@@ -61,8 +68,12 @@ for c in configs:
         continue
     rounds = load(os.path.join(O, c + ".rounds.jsonl"))
     try:
-        startup = int(Path(O, c + ".startup_rounds").read_text())
-        reqs = split_requests(rounds, order, startup)
+        receipt = Path(O, c + ".startup_rounds")
+        if args.archive and not receipt.exists():
+            reqs, startup = split_archived_requests(rounds, order)
+        else:
+            startup = int(receipt.read_text())
+            reqs = split_requests(rounds, order, startup)
     except (ValueError, KeyError, TypeError, OSError) as exc:
         sys.exit(f"{c}: round attribution failed: {exc}")
     print(f"{c}: mapped {len(reqs)} requests from {len(rounds) - startup} rounds, excluded {startup} startup rounds")

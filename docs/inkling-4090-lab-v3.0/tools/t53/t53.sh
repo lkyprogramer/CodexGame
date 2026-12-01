@@ -9,7 +9,7 @@ PY="$LAB/venv/bin/python"; TOOLS=$(cd "$(dirname "$0")" && pwd)
 DF="$MODELS/dflash2"; DS="$MODELS/inkling-native"; IDS="$LAB/runs/t17/inputs/ids.json"
 LENS=${LENS:-1000 32768 65536 122624 130944 204800}
 for part in $PARTS; do
-  case $part in empty|matrix|prefill|rows|t21|trace|kv8) ;; *) echo "Unknown T53 part: $part" >&2; exit 2;; esac
+  case $part in empty|matrix|prefill|rows|t21|trace|kv8|fill|pf) ;; *) echo "Unknown T53 part: $part" >&2; exit 2;; esac
 done
 [[ "$PARTS" =~ [[:alnum:]] && "$REP" =~ ^[1-9][0-9]*$ ]] || { echo "T53 needs parts and a positive REP" >&2; exit 2; }
 if [[ " $PARTS " == *" matrix "* ]]; then
@@ -70,7 +70,7 @@ result guard-start "$identity_rc" 0
 {
   sha256sum "$CUR" "$OLD"
   nvidia-smi --query-gpu=driver_version,memory.used --format=csv,noheader
-  if [[ " $PARTS " == *" trace "* ]]; then nsys --version; fi
+  if [[ " $PARTS " == *" trace "* || " $PARTS " == *" pf "* ]]; then nsys --version; fi
   printf 'parts=%s\nreps=%s\nlengths=%s\n' "$PARTS" "$REP" "$LENS"
 } > "$O/identity.txt" 2>&1
 
@@ -82,7 +82,10 @@ fi
 [[ " $PARTS " != *" rows "* ]] || required+=(65536)
 [[ " $PARTS " != *" trace "* ]] || required+=(1000 2048 32768 65536)
 [[ " $PARTS " != *" kv8 "* ]] || required+=(32768 65536 122624)
+[[ " $PARTS " != *" fill "* ]] || required+=(130944)
+[[ " $PARTS " != *" pf "* ]] || required+=(33768 130944 204800)
 if [[ -n "${required[*]:-}" ]]; then
+  sha256sum "$IDS" >> "$O/identity.txt"
   if ! checked prompts "$PY" -I -c '
 import json, pathlib, sys
 ids = json.loads(pathlib.Path(sys.argv[1]).read_text())
@@ -225,6 +228,18 @@ if [[ " $PARTS " == *" rows "* ]]; then
   done; done
 fi
 
+if [[ " $PARTS " == *" fill "* ]]; then
+  for (( r=1; r <= REP; r++ )); do
+    if (( r % 2 )); then arms=(cur old); else arms=(old cur); fi
+    for a in "${arms[@]}"; do
+      stage="dsp_130944_${a}_$r"
+      if timed "$stage" spec 130944 256 0 env -u ASTRAL_SPEC_NO_CHECK ASTRAL_KV8=1 ASTRAL_SPEC_REPS=1 "$(bin "$a")" spec-generate "$A1" "$DS" 6 256 "@$O/p130944.ids"; then
+        printf 'dsp 130944 %s %s rc=0 %s\n' "$a" "$r" "$(cat "$O/$stage.check.log")" >> "$O/fill.txt.pending"
+      fi
+    done
+  done
+fi
+
 if [[ " $PARTS " == *" t21 "* ]]; then
   for (( r=1; r <= REP; r++ )); do
     if (( r % 2 )); then arms=(cur old); else arms=(old cur); fi
@@ -285,9 +300,29 @@ if [[ " $PARTS " == *" trace "* ]]; then
     fi
   done
 fi
+if [[ " $PARTS " == *" pf "* ]]; then
+  for L in 33768 130944 204800; do
+    env_args=(env -u ASTRAL_KV8 -u ASTRAL_WARM_PREFILL -u ASTRAL_CTX -u ASTRAL_NO_PREFILL)
+    if (( L >= 130944 )); then env_args+=(ASTRAL_KV8=1); fi
+    for (( r=1; r <= REP; r++ )); do
+      stage="plain_$L.$r"
+      if timed "$stage" plain "$L" 1 0 "${env_args[@]}" "$CUR" generate "$A1" 1 "@$O/p$L.ids"; then
+        printf '%s unprofiled %s %s\n' "$L" "$r" "$(cat "$O/$stage.check.log")" >> "$O/pf.txt.pending"
+      fi
+    done
+    stage="pf_$L"
+    if timed "$stage" plain "$L" 1 0 "${env_args[@]}" nsys profile --trace=cuda --sample=none --cpuctxsw=none -o "$O/$stage" "$CUR" generate "$A1" 1 "@$O/p$L.ids" &&
+       artifact "$stage-profile" "$O/$stage.nsys-rep" && trace_export "$stage" &&
+       checked "$stage-api" "$PY" -I "$TOOLS/t53_api.py" prefill "$O/$stage.sqlite"; then
+      printf '%s nsys %s\n' "$L" "$(cat "$O/$stage.check.log")" >> "$O/pf.txt.pending"
+      sed "s/^/$L /" "$O/$stage-api.log" >> "$O/pf.txt.pending"
+    fi
+  done
+fi
+
 checked guard-end guard || exit 3
 (( fail == 0 )) || exit 1
-for summary in matrix prefill rows t21 kv8; do
+for summary in matrix prefill rows t21 kv8 fill pf; do
   if [[ -f "$O/$summary.txt.pending" ]]; then mv "$O/$summary.txt.pending" "$O/$summary.txt"; fi
 done
 st DONE
