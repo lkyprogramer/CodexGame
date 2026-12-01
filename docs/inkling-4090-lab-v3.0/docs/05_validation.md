@@ -180,7 +180,7 @@ v3.0.17（方案 11 §1、§10.3）再分出五类改动，分别验收：
 
 ## 7. 运行记录格式（v3.0.7 起）
 
-每次实验一个目录，不新增服务。**现状（v3.0.56 只读检查）**：29 的 `runs/` 里没有任何 `run.json` / `metrics.json` / `evidence.sha256`（`find -maxdepth 4` 为 0；`identity.txt` 有 91 个），此前各 PASS 的凭据是各目录的 `identity.txt`、日志和包内 `results/`。本节格式由 T63-A 的回执实现，在那之前不再写成“已按本节格式保存”。
+每次实验一个目录，不新增服务。**现状（v3.0.56 只读检查）**：29 的 `runs/` 里没有任何 `run.json` / `metrics.json` / `evidence.sha256`（`find -maxdepth 4` 为 0；`identity.txt` 有 91 个），此前各 PASS 的凭据是各目录的 `identity.txt`、日志和包内 `results/`。本节格式由 T63-A 的回执实现（`tools/t63/lab.py`，v3.0.58，目前只有 t62、t53 两个 CPU 配方），GPU 类运行接入之前不写成“已按本节格式保存”。
 
 ```text
 run.json            模型 / 模板 / 语料 hash、Astral 与 llama.cpp commit、构建 flags、运行参数、pass/cache 策略、测量模式、判定策略版本
@@ -190,7 +190,7 @@ stdout.log / stderr.log
 evidence.sha256     上述文件及大文件（logits、KLD base）的 SHA256 与实际路径
 ```
 
-`run.json` 必须包含 `template_hash`、`rendered_token_ids_hash`、`add_generation_prompt`、`special_token_policy`、`eos_policy`、`reasoning_mode`。v3.0.14 起（方案 10 §2.5、§13.8）还要记：二进制的 SHA256 与工作区差异的 hash（T20 的 `identity.txt` 只有 commit 和 `git status`，缺这两项）、遍数与 plan 指纹、capacity / tmax / cache 布局（如 SWA ring 行数）、探针状态、实际选中的 kernel 与激活平面、成本表 hash（T21）。原始大文件可以不进 Git，但要能恢复：保留文件，或保留能逐位重新生成它的二进制、输入与命令；只剩 hash 不算可恢复。大文件不进 Git，只记 hash、命令和存放位置。判定脚本必须：检查 case 数、位置数、唯一性与有限值；缺项直接失败；总 verdict 映射到退出码（fork 的 `teacher_forced_verdicts.py` 已按此实现，策略 `tfv-1`）。
+`run.json` 必须包含 `template_hash`、`rendered_token_ids_hash`、`add_generation_prompt`、`special_token_policy`、`eos_policy`、`reasoning_mode`。v3.0.14 起（方案 10 §2.5、§13.8）还要记：二进制的 SHA256 与工作区差异的 hash（T20 的 `identity.txt` 只有 commit 和 `git status`，缺这两项）、遍数与 plan 指纹、capacity / tmax / cache 布局（如 SWA ring 行数）、探针状态、实际选中的 kernel 与激活平面、成本表 hash（T21）。原始大文件可以不进 Git，但要能恢复：保留文件，或保留能逐位重新生成它的二进制、输入与命令；只剩 hash 不算可恢复。大文件不进 Git，只记 hash、命令和存放位置。判定脚本必须：检查 case 数、位置数、唯一性与有限值；缺项直接失败；总 verdict 映射到退出码（fork 的 `teacher_forced_verdicts.py` 已按此实现，策略 `tfv-2`（引擎 `54f09c3` 起；此前为 `tfv-1`））。
 
 ## 4. 性能测量协议（G3）
 
