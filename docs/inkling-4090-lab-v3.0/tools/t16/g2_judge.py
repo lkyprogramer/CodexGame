@@ -156,10 +156,48 @@ def v8(w, contract, archived=False):
 
 
 
+def v3(path, *, archived=False):
+    lines = path.read_text().rstrip().splitlines()
+    if not lines or lines[-1] != "PASS" or lines.count("prefill:") != 1:
+        raise ValueError("V3: missing prefill boundary or final PASS")
+    boundary = lines.index("prefill:")
+    decode, prefill = lines[:boundary], lines[boundary + 1:-1]
+    coverage = [line for line in lines if line.startswith("verify-model coverage:")]
+    expected_coverage = ["verify-model coverage: slots 48, rows per layer 5, layer width 2304, terminal rows 1, vocab 200058"]
+    if (not archived or coverage) and coverage != expected_coverage:
+        raise ValueError("V3: missing or invalid A1 coverage from verify-model")
+    # A1's frozen G2 topology has 48 visited slots; their print order can differ by arm.
+    want = set(range(48))
+    for arm, stage in (("decode", decode), ("prefill", prefill)):
+        slots = set()
+        for line in (line for line in stage if line.startswith("l_out-")):
+            m = re.fullmatch(r"l_out-(\d+)\s+max\|d\|\s+(\S+)\s+sum astral\s+(\S+)\s+llama\.cpp\s+(\S+)(?:\s+\(rel (\S+)\))?\s+ok", line)
+            if not m or int(m[1]) in slots:
+                raise ValueError("V3 %s: malformed, duplicate or failed layer line %s" % (arm, line))
+            slots.add(int(m[1]))
+            metrics = [num(float(value)) for value in m.groups()[1:] if value is not None]
+            if metrics[0] < 0 or (m[5] and metrics[-1] < 0):
+                raise ValueError("V3 %s: invalid layer metrics %s" % (arm, line))
+        if slots != want:
+            raise ValueError("V3 %s: missing slots %s unexpected slots %s" % (arm, sorted(want - slots), sorted(slots - want)))
+        prefix = "decode  result_output" if arm == "decode" else "result_output"
+        output = [line for line in stage if line.startswith(prefix)]
+        m = re.fullmatch(re.escape(prefix) + r"\s+max\|d\|\s+(\S+)\s+sum astral\s+(\S+)\s+llama\.cpp\s+(\S+)", output[0]) if len(output) == 1 else None
+        if not m:
+            raise ValueError("V3 %s: missing or malformed terminal logits" % arm)
+        gap, _, _ = (num(float(value)) for value in m.groups())
+        # The printed prefill gap is rounded; the engine applies its strict gate before rounding.
+        if gap < 0 or (arm == "prefill" and gap > 0.25):
+            raise ValueError("V3 %s: terminal logit gap %s" % (arm, gap))
+    picks = re.findall(r"^prefill greedy next token: (\d+) \(decode path: (\d+)\)$", "\n".join(prefill), re.M)
+    terminal_pick = re.findall(r"^greedy next token after the prompt: (\d+)$", "\n".join(prefill), re.M)
+    if len(picks) != 1 or terminal_pick != [picks[0][0]] or picks[0][0] != picks[0][1]:
+        raise ValueError("V3: missing or inconsistent greedy picks")
+
+
 def t19(c):
     status(c / "STATUS", T19)
-    if (c / "verify-model.txt").read_text().rstrip().split("\n")[-1] != "PASS":
-        raise ValueError("V3")
+    v3(c / "verify-model.txt")
     if (c / "repeat.txt").read_text().split("\n")[:2] != ["astral %s repeat: 0 of 208 differ" % k for k in ("step", "prefill")]:
         raise ValueError("repeat")
     v = (c / "verdicts.txt").read_text()
