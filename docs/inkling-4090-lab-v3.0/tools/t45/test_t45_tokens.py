@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from t45_tokens import BUDGET, CONFIGS, check_archive, check_group, check_sampling_archive
+from t45_tokens import BUDGET, CONFIGS, PAIRED_DRAFTS, check_archive, check_draft_pair, check_group, check_sampling_archive
 
 HERE = Path(__file__).parent
 
@@ -52,6 +52,66 @@ class NaturalTokensTest(unittest.TestCase):
     def test_archives(self):
         check_archive(HERE / "results/t45_sha.txt")
         check_sampling_archive(HERE.parent / "t50/results/t50.txt")
+
+
+class PairedDraftTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        (self.root / "p00.ids").write_text("59 60")
+
+    def trace(self, draft, arm, accepts=True):
+        stem = self.root / f"p00.{draft}.{arm}"
+        generated = list(range(1, BUDGET + 1))
+        Path(f"{stem}.txt").write_text(f"spec tokens: {generated}\nplain tokens: {generated}\n")
+        k = PAIRED_DRAFTS[draft]
+        pos = 2
+        rounds = []
+        while pos < BUDGET + 1:
+            acc = int(accepts and pos != 2 and pos < BUDGET)
+            emitted = list(range(pos, pos + acc + 1))
+            proposed = emitted[:acc] + list(range(1000, 1000 + k - acc))
+            rounds.append(dict(pos=pos, next_pos=pos + acc + 1, anchor=pos - 1,
+                               k=k, acc=acc, proposed=proposed, emitted=emitted, ms=0.5))
+            pos += acc + 1
+        return rounds
+
+    def write_rounds(self, draft, arm, rounds):
+        path = self.root / f"p00.{draft}.{arm}.rounds.jsonl"
+        path.write_text("\n".join(map(json.dumps, rounds)))
+
+    def test_matches_both_drafts_with_continuation_after_rejection(self):
+        for draft in PAIRED_DRAFTS:
+            for arm in ("baseline", "candidate"):
+                self.write_rounds(draft, arm, self.trace(draft, arm))
+            with redirect_stdout(io.StringIO()):
+                self.assertTrue(check_draft_pair(self.root, "p00", draft))
+
+    def test_identical_final_tokens_with_all_drafts_rejected_fails(self):
+        for draft in PAIRED_DRAFTS:
+            for arm in ("baseline", "candidate"):
+                self.write_rounds(draft, arm, self.trace(draft, arm, accepts=False))
+            with self.assertRaisesRegex(ValueError, "no draft token was accepted"):
+                check_draft_pair(self.root, "p00", draft)
+
+    def test_changed_rejected_proposal_fails_with_identical_final_tokens(self):
+        draft = "dflash2"
+        self.write_rounds(draft, "baseline", self.trace(draft, "baseline"))
+        candidate = self.trace(draft, "candidate")
+        candidate[1]["proposed"][-1] += 100
+        self.write_rounds(draft, "candidate", candidate)
+        with self.assertRaisesRegex(ValueError, "round 2: baseline .* differs"):
+            check_draft_pair(self.root, "p00", draft)
+
+    def test_invalid_device_commit_boundary_fails(self):
+        draft = "dspark"
+        self.write_rounds(draft, "baseline", self.trace(draft, "baseline"))
+        candidate = self.trace(draft, "candidate")
+        candidate[1]["next_pos"] += 1
+        self.write_rounds(draft, "candidate", candidate)
+        with self.assertRaisesRegex(ValueError, "round 2: invalid verify or device commit boundary"):
+            check_draft_pair(self.root, "p00", draft)
 
 
 if __name__ == "__main__":
