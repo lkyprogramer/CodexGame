@@ -23,11 +23,13 @@
 |---|---|---|
 | 29 的硬件与软件现场 | RTX 4090，SM89，24,564 MiB，驱动 610.57.04。PCIe 实际 Gen3 ×16，设备支持 Gen4。Xeon Silver 4216，宿主内存约 62.46 GiB。09:36 占用 14,504 MiB，计算进程为 M1 seed 13，生产推理服务 inactive | 单点 GPU 利用率 72% 反映当时训练。72 MiB L2、1008 GB/s 是显卡规格，pinned H2D 约 8.1 GB/s 是历史现场值。[Ada 白皮书](https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf) |
 | 29 的常驻 release，SHA-256 前缀 `060ebc51` | 历史 G2 PASS。短请求 plain / DSpark 为 150.5 / 209.1 tok/s，TTFT p50 为 68.5 / 68.7 ms。现场文件仍为此哈希 | 工作树 `df7f95b` 带 15 项 tracked 修改和 3 项 untracked。重建、Git HEAD、磁盘二进制、实际在服是四种身份 |
-| 最新主线 `d735c914` 与 29 上隔离验证的候选 `b50ac2d5` | PR #1 修复 top-p 边界，T59-A 修复工具 ID 唯一与历史就近关联。候选 selftest 102/102，同源码配旧 kernel 的两项负控失败。T45、T50 有记录，台账记录两轮 HTTP 通过 | 候选未全跑 G2，核查路径未找到其二进制原件。新 HTTP 原始请求也未定位。短测 top-p 0.9 旧/新为 139.5/138.1 tok/s，不能作为性能提升。T59-B `cbfeb12` 在独立远端分支，覆盖预算、停止、无效工具和断连的现场验收待做。[主线](https://github.com/lkyprogramer/inkling-4090-engine/commit/d735c9142a87a45aa081e96b56c0d5b4dd019db1) |
+| 09:36 快照时的主线 `d735c914` 与 29 上隔离验证的候选 `b50ac2d5` | PR #1 修复 top-p 边界，T59-A 修复工具 ID 唯一与历史就近关联。候选 selftest 102/102，同源码配旧 kernel 的两项负控失败。T45、T50 有记录，台账记录两轮 HTTP 通过 | 候选未全跑 G2，核查路径未找到其二进制原件。新 HTTP 原始请求也未定位。短测 top-p 0.9 旧/新为 139.5/138.1 tok/s，不能作为性能提升。当时 T59-B `cbfeb12` 位于独立分支，后续 HTTP 验证与合入见表后补记。[主线](https://github.com/lkyprogramer/inkling-4090-engine/commit/d735c9142a87a45aa081e96b56c0d5b4dd019db1) |
 | 历史长文 `6ae0d2b`，二进制 `bb9ca099` | 同一 204,800 输入、256 输出样本，plain / DFlash2 / DSpark 为 **84.2 / 181.0 / 139.0 tok/s**。两种草稿分开驻留，各 256/256 贪心一致。峰值 23,566 / 24,050 MiB | 当次余量仅 998 / 514 MiB。现场核查范围未找到旧二进制原件。其他短请求、不同输出长度、早期混合负载 257.6 tok/s 都应单列。[长文原始记录](inkling-4090-lab-v3.0/tools/k18/results/remeasure2.txt) |
 | M1 与队列 | 8/8 vlen 基线完成预算，7/8 学会 k3/k4，seed 13 是有效学习失败。新 T37-A 预注册 8 个配对种子约 2.4 GPU·h。09:38 时 10–12 完成、13 到 1400/2500，尚无 A 最终判定 | A 过门才跑 B 的 5 个 stateless 种子约 1.5 GPU·h。T38 单独预注册。seed 11 的 k5 为 27.4%、k6 为 0，只作诊断。此次活动脚本没有同时排入 T53 或 T52。[变更记录](inkling-4090-lab-v3.0/CHANGELOG.md) |
 
 截至快照，T53 与 T60 均为 NOT_RUN。T25 旧 D 组失败与独立 E 组 num-4L 通过并存，T49 的 final/tool 分桶缺实测。生产质量、长文多任务吞吐和推理能耗均无新的本次观测。复测时先检出可复现构建，记录 git、dirty diff、可执行文件、CUDA module、模型及草稿哈希、编译参数、tokenizer/template、上下文容量、采样与图开关。历史身份缺原件时保留历史行，新建基准行。[验证合同](inkling-4090-lab-v3.0/docs/05_validation.md) · [现场与运行条件](inkling-4090-lab-v3.0/docs/02_site_and_safety.md)
+
+**同日台账补记（CodexGame `2e9989b3`，Lab v3.0.50）。** T37-A 完成 8 对，筛选结论为 NO_BENEFIT，阶段 B 按预注册停止。T59-B 在 29 完成 HTTP 基线负控与候选验证并合入 fork `main@cbfeb12`，部署树的 `060ebc51…` 二进制仍为旧版。T53 的基准队列已启动，当前臂 `ae02000b…` 与重建对照臂 `1a3563c3…` 限同窗比较。逐块建图拆解与真实热点快测尚待验收。T62 已通过第 0 步 CPU 读窗 oracle、72 组压力检查及逐行块边界负控，GPU 路径仍为 NOT_RUN。下文保留快照期的实验设计，排程与产物以台账为准。[变更记录](inkling-4090-lab-v3.0/CHANGELOG.md) · [实验台账](inkling-4090-lab-v3.0/docs/07_tasks.md)
 
 ## 3. 用任务关键路径和真实字节决定优化对象
 
@@ -76,7 +78,15 @@ GR8 源码核至 `8a6c3df7`。#615 的测量来自 `6b874803`，在单张 **RTX 
 | **K18/K20，global attention** | 老 128K 单行 FP8 的 GK4→GK8 已从 530.14 降到 403.50 μs/global visit。去反量化消融仅到 509.89。先验证三 Q 共同读取，维持 per-head 归约顺序。64K 八行 verify 的 base/noload/nocomp 为 896.6/626.9/239.0 μs，提示另验计算路径。消融时间不可加和。先和当前四行 SIMT 比一个 SM89 多行 MMA 候选，形状含 1/4/8 行和 3/5/7 尾块。R4/R8 历史占 168/218 regs，128 线程 CTA 粗算受寄存器限制至多 3/2 CTA。候选每个 global visit 约 ≥10% 且整请求超噪声才深入。[单行原表](inkling-4090-lab-v3.0/tools/k18/results/step0.txt) · [多行消融](inkling-4090-lab-v3.0/tools/k18/results/step4.txt) |
 | **G8-05/06、K13/K22，MoE 与布局** | 针对真实 prompt 记录每专家 M、激活专家并集、padding、token 分组与访存。同一路由比较原 fused 路径、小 tile（如 8 专家）单缓冲转换+GEMM、相同 tile 的事件重叠。整层 BF16 约 1,944 MiB，双槽约 3.8 GiB，已超历史 200K 余量。scratch 逐缓冲查生命周期，Graph 捕获后地址必须有效。GR8 的 block-scaled MXFP8 指令依赖 SM120，Ada 可借布局研究原生 BF16/FP8，但其某 FP8 attention 配置约 95 KiB/CTA、384 线程，SM89 的 100 KiB/SM 至多 1 CTA、12/48 warps。先查 registers、spill 与实际发射。[GR8 kernel](https://github.com/kindlingai/gr8/blob/8a6c3df7b539910335c14ff77de295faa6b0e39c/engine/attn/ink2_attn_tc_fast.cuh#L623) |
 | **G8-02/03/04/08，草稿驻留与接受率** | 五个 DF2 导入缓冲合计 176.31 MiB，2048→512 行理论省 132.23 MiB，另保留 72 MiB tap。固定 target，分别测试 Q8 body、selector 低位、完整 head 与候选 shortlist。selector 理论省 140.42 MiB，若另加 137.37 MiB 的 head 表则净余约 3 MiB。Head 占整轮 <5% 时按 T57 停，够大才做净 ≥3% 测试。先验证相同前驱下真实提案链。仅在现有 16 候选上离线测 reach-DP，候选外 token 仍可影响最优选择。[GR8 草稿头](https://github.com/kindlingai/gr8/blob/8a6c3df7b539910335c14ff77de295faa6b0e39c/engine/kernels/ink2_dflash2.cuh#L1810) |
-| **G8-07，权重量化与新模型** | EXLR8 多 bank bit225 `3037e66b` mean KL .041282，独立 bit225 `13a7cf93` 为 .03658，属两个资产。前者相对纯 k2 的额外专家位宽约 729 MiB。先用真实文件做单矩阵 oracle，核对位序、E4M3 舍入/饱和及侧 scale，再与本地 NVFP4/Q8 路径比较。按相同实际设备字节测试均匀、随机多种子、专家热度、各遍误差敏感度四臂。报告 router flip、逐遍残差、任务正确性与速度。core 权重保存一份，跨遍多访问。按访问加权设计位宽且冻结 held-out。没有容量用途或单矩阵优势即止于离线分析。[多 bank 资产](https://huggingface.co/kindlingai/inkling-2-mini-exlr8-k2-k3-k4/blob/3037e66b3f01003ddf2c62b7e1d9469c59104609/README.md) · [独立 bit225](https://huggingface.co/kindlingai/inkling-2-mini-exlr8-bit225/blob/13a7cf934dfa21be1c3bc897c76a3bc967bee98f/README.md) |
+| **G8-07，权重量化与新模型** | EXLR8 多 bank bit225 `3037e66b` mean KL .041282，独立 bit225 `13a7cf93` 为 .03658，属两个资产。前者相对纯 k2 多占约 729 MiB 的 routed trellis。保持 DEFERRED，按下列条件重开。[多 bank 资产](https://huggingface.co/kindlingai/inkling-2-mini-exlr8-k2-k3-k4/blob/3037e66b3f01003ddf2c62b7e1d9469c59104609/README.md) · [独立 bit225](https://huggingface.co/kindlingai/inkling-2-mini-exlr8-bit225/blob/13a7cf934dfa21be1c3bc897c76a3bc967bee98f/README.md) |
+
+<a id="reopen-exlr8"></a>
+
+**EXLR8 重开条件（G8-07，N2）。** 先取得以下任一项本机证据。其一，明确哪组真实任务、上下文或并发数受当前峰值限制，并用实际设备字节预算说明新格式有机会让该负载可运行。其二，同身份 T53 或专项剖析显示，专家权重读取有足够大的可删关键路径份额，扣除额外工作后仍有机会跨过预注册的整轮收益门。读取占比需用真实路由、每步专家并集与 core 三遍的累计成本估计。两项均无证据时维持 DEFERRED。[G8-07 独立设计](Inkling_4090_GR8_Independent_Optimization_Plan_20261130.md#15-g8-07循环感知量化与-exlr8-格式研究) · [现有处置](inkling-4090-lab-v3.0/research/20261201/review.md#gr8-kv-disposition)
+
+达到上述任一条件才固定单一资产的 revision、variant、张量、原始码流与侧表哈希。先用上游逐值参考验证一个真实专家矩阵的 CPU oracle，涵盖 EXLR8 v2 文件标签实际使用的 pmcgx、位序、矩阵重排、Hadamard、侧 scale 及缩放前 E4M3 舍入与饱和，并验证错误位序、码本或 scale 顺序的负控。oracle 通过后，在原任务的单卡窗口内用 SM89 对相同解码权重验证 GEMV/小 M GEMM 的计算误差与时间，再与当前 NVFP4/Q8 真形状比较。净账含侧表、对齐、额外常驻与临时工作区、译码/旋转及转码的时间和峰值。固定源模型、路由/输入、设备、运行合同与留出集。若比较位宽分配，均匀、多种子随机、路由热度和逐遍误差敏感度四臂用相同实际设备字节，报告 router flip、逐遍残差和最终质量。完整候选用独立资产 ID，按同一任务质量门比较当前 A1，并复验目标长度及草稿接受率。[格式与 SM89 验证顺序](Inkling_4090_GR8_Independent_Optimization_Plan_20261130.md#153-v2pmcgx-的-cpu-oracle-在-gpu-实现之前)
+
+固定资产的参考解码无法复现或 SM89 计算误差越界时，停止并归档。后续按重开理由验收。容量路线须让指定负载在峰值预算内运行，带宽路线须扣除译码等开销后达到预注册的时间收益，两条路线均须守住既有任务质量门。如果另行主张同字节增质，才要求独立留出集显示质量改善。单矩阵结果达到对应门槛后再提议 loader 或整模型适配。
 
 ## 6. KV 的四个问题分别结算
 
@@ -93,6 +103,16 @@ pi-context 会改变提交给模型的输入，pi-adapted 会改变模型的输�
 **C. 循环遍是否能共享值。** 固定 R3 的 R4 三臂先限 ≤8K：A 保留每遍真实历史，B 用末遍写远历史、保留本遍近窗，C 后遍读取首遍的 core-global K/V。B 的分界为 `cut=pos−W+1`，考察 W=1/8/16，窗口必须覆盖同时在途行，逐个比较合法 chunk 划分。明确 prefill 是否照常逐遍存，比较逐位置读者、写者、conv 与 chunk 边界。理想条件下将八个 global slots 减为四个，204,800 位置最多省约 **1.61 GiB** global KV8。若只改 decode 后缀或物理分配未改，实际释放远低于此值，可能为零。近窗、映射、COW 和暂存另外计。每遍 Q、attention 与 SWA 仍要执行。训练与推理都采用共享拓扑可独立研究，必须用相同训练预算的 per-pass 模型做对照。[R4 三臂与原边界](inkling-4090-lab-v3.0/docs/06_loop_research.md) · [KV Replay](https://arxiv.org/abs/2611.19446)
 
 **D. 是否值得换编码或迁移。** LoomKV 的可逆字节编码可在 CPU 用现有 FP8 payload *连同 FP32 scales* 验证。若 3.223 GiB 的实际对象可达原文示例 0.85 存储比，毛节省约 0.48 GiB。再扣索引、缓冲、解码工作区。存储恢复后逐字节相同与 kernel 直接读压缩页是两次独立验证。先测 encode/decode+搬运 vs 冷算，找到会跨过容量边界的真实任务再改 allocator。对于全模型编辑后沿用旧 suffix 的 SCR，以及 learned KV Drop，另列近似模型质量。只有实际任务负载证明精确方案覆盖不足才进入。[LoomKV](https://arxiv.org/abs/2611.32954) · [KV 计划的容量与迁移实验](Inkling_4090_KV_Independent_Exploration_Plan_20261130.md)
+
+<a id="reopen-batching"></a>
+
+### 普通连续批处理的重开条件
+
+**固定证据。** 引擎 `feature/continuous-batching@e922641` 尚未合入。其跨请求路径每个活跃请求独占 sequence slot，多请求 decode 用 plain。分支记录的 teacher-forced `batch-check` 在 1–64 条序列的 plain 贪心对拍中最大 logits 差为 0。服务压测用单卡 H100 PCIe 80 GB、`UD-Q4_K_XL`、`--ctx 2048 --max-seqs 64`、随机 512 输入 / 128 输出、`ignore_eos`。Astral plain 在并发 1/8/32/64 时聚合输出为 147.8/410.6/594.2/646.3 tok/s，同时 TTFT p50 从 112 增至 4,822 ms。分支在有其它请求加入时将单流 DSpark 切换到 plain。长上下文、SM89、多请求采样和投机跨请求的数值、容量及延迟仍需独立验证。[固定分支设计与原表](https://github.com/lkyprogramer/inkling-4090-engine/blob/e922641816f5cce4b0f1603c9937362674f3e600/docs/serving/continuous_batching.md#L19-L76)
+
+**本机准入。** 先用真实请求到达与工具等待轨迹回放现有串行路径。按长度和任务族记录排队时长、各时刻可立即推进的独立 ready rows 数及重叠时长，并估计等待合批的代价。只有经常出现至少两个可同时推进的独立请求，且串行队列等待有可测代价，才算有负载依据。另按目标长度桶核算每个活跃 sequence 的 global/SWA KV、卷积状态及相应工作区，计入跨请求 prefill 高水位、Graph capture、模型及需保留的草稿。至少两个目标状态有峰值余量才可提议原型。固定分支按配置上下文为每个 slot 预留 KV，容量用 SM89 候选的实际布局核算。[当前串行入口](https://github.com/lkyprogramer/inkling-4090-engine/blob/d735c9142a87a45aa081e96b56c0d5b4dd019db1/crates/api/src/engine.rs#L98) · [T53/T60 台账](inkling-4090-lab-v3.0/docs/07_tasks.md)
+
+**验证与停止。** 在原有单卡窗口内，用同一构建、模型、tokenizer、冻结请求和到达序列比较串行 plain 与小并发 plain，另将当前串行投机作为实际服务成本参考。分别报告并发 1 与目标并发的 p95 TTFT、p95 ITL、排队、已交付 token 吞吐、任务完成和池峰值，预先锁定单并发回归容差和目标负载延迟门。验证单请求贪心对拍、slot 隔离、停词、断连取消与 slot 回收重用。默认保留串行，覆盖明确关闭、未知或不支持形状、多状态超预算时的串行回退，并验证回退后首个请求状态。ready rows 或余量不足时继续 DEFERRED。原型一旦出现语义或隔离失败、单并发或目标并发 p95 越门、吞吐净收益无法覆盖排队和损失的投机收益，或回退不可靠，停止晋级。[服务与任务验证](#8-让正确性速度和任务质量落在同一条验证链上)
 
 ## 7. 循环深度、训练与草稿模型
 
@@ -134,9 +154,9 @@ SpecZip 缓存并压缩**训练草稿模型的 target hidden states**。PCA 配�
 
 | 窗口与依赖 | 做到哪里即可交付 | 决策 |
 |---|---|---|
-| 现在，CPU 工作 | 配齐 T59-B 红绿夹具、T60 任务清单/oracle、真实渲染 token 与 KVX-00 账本。固定 adapted 对照资产和 tensor 清单。G8-01 用 §5 的读窗边界与故意越界输入建立 CPU 负控 | 得到能判错的 runner、逐项身份与预注册候选。此阶段不修改服务默认行为 |
-| 现有 M1 窗口 | 归档 T37-A 全部 8 对、脚本退出码、预算与配对分析。按预注册条件处理 B，T38 独立设计或有界结案 | 明确通过、无收益或不确定。有效失败 seed 保留，避免把探索训练的 OOD 指标当成 26B 模型证据 |
-| 首个可用的性能窗口 T53 | 依台账约 2 GPU·h 的估算，先产出当前可执行文件的长度×草稿×采样表、prefill/生成分解、回放间隙和峰值。按可复现身份给历史可比列。旧二进制找不到就标缺 | 输出以“每任务最多可省秒数”为单位的候选排序。长 cold 的 DF2、长 verify、多轮重复 prefill、短 host 等只挑有信号的一项 |
+| 现在，CPU 工作 | 复用 T59-B 已归档的 HTTP 正例和负控、T62 已验证的 CPU 读窗与越界负控。补齐 T60 任务清单/oracle、真实渲染 token 与 KVX-00 账本，固定 adapted 对照资产和 tensor 清单 | 得到能判错的 runner、逐项身份与预注册候选。此阶段不修改服务默认行为 |
+| M1 收尾 | T37-A 的 8 对与配对分析已归档，按预注册停止 B。T38 独立设计或有界结案 | 明确通过、无收益或不确定。有效失败 seed 保留，避免把探索训练的 OOD 指标当成 26B 模型证据 |
+| 已启动的性能窗口 T53 | 依台账约 2 GPU·h 的估算，先产出当前可执行文件的长度×草稿×采样表、prefill/生成分解、回放间隙和峰值。按[台账⑦–⑧](inkling-4090-lab-v3.0/docs/07_tasks.md#t53-attribution)分解逐块建图耗时，由实测结果选一个热点交给 kbench。旧二进制缺失时单列不可比 | 输出以“每任务最多可省秒数”为单位的候选排序。长 cold 的 DF2、长 verify、多轮重复 prefill、短 host 等只挑有信号的一项 |
 | T52 前置与 T59/T60 独立串行窗口 | T52 先拿真实 packed backward 正确性、峰值和原生深度信号。T59 冻结通过 HTTP 的 build，再做 T60 base 与一个同量化 adapted 的筛选和独立盲评 | 输出可行训练配方或止损记录，以及 base/adapted 的四格、`F(t)`、`L_D`、失败分类和资源账。论文或离线 KL 不代替此报告 |
 | 选中一个系统候选后 | 对照同身份的 baseline、单开候选、关闭回归。两个单项通过才做 2×2 组合。保留模型、运行配置、轨迹、逐次原始 timing 与 verifier 结果 | 通过哪一桶就标哪一桶，按新关键路径重算其他项。最终维护由任务质量、时限、GPU 秒和峰值显存组成的可选配置表 |
 

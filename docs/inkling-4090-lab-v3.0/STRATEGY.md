@@ -127,9 +127,11 @@ flowchart TD
 
 ## 5. 把 CUDA、推测和 KV 放在真实关键路径上
 
-T53 保留原长度和计时口径。plain、DFlash2 k7、DSpark k6 覆盖 1K/32K/64K/120K/128K/200K，各可行臂交替至少三次，并测 2K/32K/128K prefill 和 T21 mixed。128K/200K 使用 KV8，保留草稿容量限制。每一格记录输入长度、容量、实际产出、草稿驻留、温度和峰值。容量不足或 OOM 照实登记。先核对待测二进制的 SHA-256，确认旧版 `6ae0d2b` 原件可执行且哈希为历史记录的 `bb9ca099…`，再在同一窗口重测两个版本共同支持的配置。旧原件无法核实时，该组版本差标记为不可比。需要当前采样或新协议的比较另用同版本两臂。[T53 合同](docs/07_tasks.md) · [长文基准脚本](tools/k18/k18_remeasure2.sh) · [旧版二进制哈希与原始测量](tools/k18/results/remeasure2.txt)
+T53 保留原长度和计时口径。plain、DFlash2 k7、DSpark k6 覆盖 1K/32K/64K/120K/128K/200K，各可行臂交替至少三次，并测 2K/32K/128K prefill 和 T21 mixed。128K/200K 使用 KV8，保留草稿容量限制。每一格记录输入长度、容量、实际产出、草稿驻留、温度和峰值。容量不足或 OOM 照实登记。v3.0.50 已启动队列。核对当前臂 `ae02000b…` 与从 `6ae0d2b` 重建的 `1a3563c3…`，只比较本次同窗共同支持的配置。旧归档 `bb9ca099…` 缺失，与历史原件的版本差单列不可比。需要当前采样或新协议的比较另用同版本两臂。[T53 合同](docs/07_tasks.md) · [长文基准脚本](tools/k18/k18_remeasure2.sh) · [旧版二进制哈希与原始测量](tools/k18/results/remeasure2.txt)
 
 **归因补测与正式计时分开。** 采集 2K/32K prefill 分 kernel 时间（K22）、plain/verify 的全局和 SWA visit 占比（K20/K21）、64K 下 `ASTRAL_ATTN_ROWS` 1 对 4，以及 DFlash2 head 的整轮占比（T57）。K23 的间隙归因使用 `nsys --cuda-graph-trace=node`，需要按实际 launch 关联同一次 plain-decode CUDA Graph 回放，跨回放的等待单列。v3.0.41 的 `t53_gaps.py` 只按 kernel 数估算步数，无法区分回放。隔离修复见 `6a6505da`，T53 采集前需核实所用工具版本和真实 trace 是否提供所需字段。融合净收益由无 profiler 的端到端 A/B 判定。[内核任务表](docs/04_astral_fork.md) · [归因修复提交](https://github.com/lkyprogramer/CodexGame/commit/6a6505da427f73954ef8f9d121e463853f35a1c4)
+
+T53 同时测 prefill 图的 capture、instantiate、launch、执行、同步与销毁，并用 `kbench` 复现一个实际命中的热点。图规划或复用先看可移除的关键路径成本。单 kernel 的数字用来排序候选，整请求的收益以无 profiler 的 A/B 为准。[补测与重开条件](docs/07_tasks.md#t53-attribution)
 
 **选择顺序。** 用 T60 统计既定任务分布的失败损失与关键路径。如果大部分时间花在损坏的工具历史或重复工作，先修协议或策略。如果同一历史重复 prefill 的时间最多，优先单会话前缀复用。如果 prefill 的主体是不可复用的新输入，优先 K13。如果总时间主要是生成，先调已有草稿执行器；仅在长文多行 verify 仍占大头时做 K18。对每项候选计算最大可减少的任务秒数，再按预计实验 GPU 小时排序。同一张卡一次只验证一个主要变量，通过后重算其余项的上界。
 
@@ -158,7 +160,9 @@ T54 先用历史输出和离线 logits 比较 C1、C1K、C2。C1K 让草稿与�
 - **容量可先复算。** R3 有 8 个 global visit。当前 KV8 每 token 为 `8 × 2 × (8×128 + 8×4) = 16,896 B`，含 K/V 和每个 KV head 的 f32 scale。204,800 token 的 global 部分是 **3.223 GiB**；默认 tmax=2048 的 40 个 F16 SWA ring 合计另占 **480 MiB**。另计权重、两种草稿各自状态、卷积、临时验证行、graph 与 scratch。两个独立长请求仅 global 就要 6.445 GiB。静态下界应与 NVML/allocator 峰值同时留档。先按当前单会话和实际输入/输出空间评估。[模型与缓存账本](docs/01_model.md) · [实测单草稿峰值](tools/k18/results/remeasure2.txt)
 - **优先验证精确的单会话追加。** 用 token ID 的最长相同前缀和模型、模板、深度、KV 格式等身份匹配；checkpoint 保留各 visit 的有效 KV/SWA、位置和 conv，以及活动草稿继续需要的状态或可重算依据。一次 spec round 可能已经提交多行，而 stop、length 或取消使客户端只收到其中一部分；最后返回的 correction/bonus 也可能尚未作为输入消费。首版只复用能证明的一致边界，其余重算。比较冷全量 prefill 与复用结果，包括 chunk 算术差异、SWA wrap、拒绝后续写、跨轮工具消息、模板变化及取消。记录命中 token、节省的 prefill 秒数、重建成本和任务总用时。[引擎提交边界](https://github.com/lkyprogramer/inkling-4090-engine/blob/6d735ca80b4798a7c7e043257e217134e8fe2225/crates/api/src/engine.rs#L149) · [RadixAttention](https://arxiv.org/abs/2312.07104)
 - **区分精确复用、压缩和遗忘。** 对提前编辑的历史，优先重算失效后缀。字节无损压缩先在真实 FP8 数据上测净容量和解码带宽。KIVI 等低位 KV、仅保留部分远块、折叠历史或跨遍共享都会影响数值、甚至改变模型目标，分别对 frozen prefix 与真实多轮任务验收。原 T28 远块稀疏和已关闭的 KV4 扩容路线仅在新工作负载和新的机制证据成立时重开。[KIVI](https://arxiv.org/abs/2402.02750) · [LoomKV](https://arxiv.org/abs/2611.32954v1) · [T28/T44 台账](docs/07_tasks.md)
-- **后续服务边界。** 若真实轨迹出现多个同时活跃且互相等待的会话，先用到达/长度/共享前缀回放比较 FIFO、分段 prefill 和实际可容纳的短长配对。读写状态、取消回收、长任务公平性和每会话 p95 TTFT 一起看。只有排队损失与可驻留显存都成立，才比较分页 KV、VMM 或闲置会话卸载。按现场历史 pinned H2D 约 8.1 GB/s，从主存恢复一份 3.223 GiB global KV 到卡上估计就要 0.43 秒。D2H 写出、其余状态与重建成本还要实测，最后对比重新 prefill 的时间。[现场与 PCIe 基线](docs/02_site_and_safety.md) · [PagedAttention](https://arxiv.org/abs/2309.06180) · [vAttention](https://arxiv.org/abs/2405.04437) · [Sarathi-Serve](https://arxiv.org/abs/2403.02310)
+<a id="continuous-batching"></a>
+
+**连续批处理。** 若真实轨迹出现多个同时活跃且互相等待的会话，先用到达/长度/共享前缀回放比较 FIFO、分段 prefill 和实际可容纳的短长配对。用 [T53 补测](docs/07_tasks.md#t53-attribution)给回放计入各路径的建图、同步和执行成本。只有在 4090 可驻留显存内，回放仍显示可减少的排队损失，并能保住活跃会话的尾延迟，才重开连续批处理。读写状态、取消回收、长任务公平性和每会话 p95 TTFT 一起看。分页 KV、VMM 或闲置会话卸载按确认的容量需求评估。按现场历史 pinned H2D 约 8.1 GB/s，从主存恢复一份 3.223 GiB global KV 到卡上估计就要 0.43 秒。D2H 写出、其余状态与重建成本还要实测，最后对比重新 prefill 的时间。[现场与 PCIe 基线](docs/02_site_and_safety.md) · [PagedAttention](https://arxiv.org/abs/2309.06180) · [vAttention](https://arxiv.org/abs/2405.04437) · [Sarathi-Serve](https://arxiv.org/abs/2403.02310)
 
 <a id="rocokv"></a>
 
@@ -224,7 +228,7 @@ T58 先做 LoopCD-Hidden 的 L0/L1 与早退 margin 测量，保持 decode 路�
 
 ## 7. 单卡执行顺序、预算与里程碑
 
-下表为**建议窗口和裁决点**，时间为上限或估算。CPU 准备可以并行。GPU 运行沿用实验室窗口、驱动守卫与 M1 → T53 → T52 前置探针的顺序。
+下表保留原定窗口顺序与预算。v3.0.50 已登记 T37-A 的 NO_BENEFIT 和 T53 队列启动，T38 仍为 NOT_RUN，其独立预注册或结案以台账为准。CPU 准备可以并行。GPU 运行沿用实验室窗口、驱动守卫与 M1 → T53 → T52 前置探针的顺序。
 
 | 阶段 | 交付与依赖 | 何时停止或前进 |
 |---|---|---|

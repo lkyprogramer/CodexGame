@@ -48,6 +48,8 @@
 - **文档指出的问题属实**：我删除了 scratch 目录，`b50ac2d5…` 二进制与 T59-A / T50 的原始 HTTP 记录都不在了。07 里保留哈希和结论，`tools/t59/` 归档了两个重放脚本；T59-B 验证时在 fork main 上重建候选作为新的可复现身份。
 - KVX-01 的前提（每个请求 reset Session、跨轮重算前缀）与代码相符；收益大小未知，先做 KVX-00 记账。
 
+<a id="gr8-kv-disposition"></a>
+
 ## 5. GR8 / KV 条目的处置
 
 | 条目 | 状态 | 理由或门 |
@@ -55,7 +57,7 @@
 | G8-01 | T62，NOT_RUN | 首个候选；CPU 读窗 oracle + 默认关的开关；T53 显示 DFlash2 长 prefill 关键路径占比 ≥ 3% 才写 kernel 侧 |
 | G8-02 / 03 / 04 / 08（草稿驻留与 head） | DEFERRED | 受 T57（head 占比 < 5% 停）约束 |
 | G8-05 / 06、K13 / K22 | DEFERRED | 看 T53 的 prefill 分解；整层 BF16 双缓冲 3.8 GiB 超出 200K 余量 |
-| G8-07（EXLR8 权重） | DEFERRED | 没有容量用途；单矩阵 oracle 也只在需要时做；两张 bit225 卡的 KL 不同（.0413 / .0366） |
+| G8-07（EXLR8 权重） | DEFERRED | 重开需要明确的容量用途（如释放的显存可容纳目标上下文或草稿），或 [T53](../../docs/07_tasks.md#t53-attribution) 实测表明关键路径上的专家权重流量有可节省空间。先做单矩阵 oracle，对照同 shape 的本地量化路径，计入解码、scale 及布局转换的耗时，再决定是否继续。两张 bit225 卡的 KL 分别为 .0413 / .0366 |
 | KVX-00 | 并入 T60 | 只记账，不改行为 |
 | KVX-01 | NOT_RUN | KVX-00 给出可复用前缀与可移除墙钟占比后再排 |
 | KVX-02 / 03 / 04 | 后置 | 依赖 KVX-01 |

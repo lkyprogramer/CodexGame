@@ -1,6 +1,6 @@
 # Inkling 4090 自动化优化研究平台设计（单人维护与 AI 接入）
 
-2026-12-01，北京时间。一个维护者负责 Astral 和 29 的单卡窗口，AI 可接手从论文筛选到候选验证的日常工作。本文为独立实施规格，基于 CodexGame `4090-report@bca50f85`（Lab v3.0.48）与引擎 `main@d735c914`。下文的接口、目录和里程碑均为拟建，现有能力另有源码或台账指针。[当前任务真源](inkling-4090-lab-v3.0/docs/07_tasks.md) · [12 月引擎评估](Inkling_4090_Engine_Optimization_Assessment_20261201.md) · [固定引擎](https://github.com/lkyprogramer/inkling-4090-engine/tree/d735c9142a87a45aa081e96b56c0d5b4dd019db1)
+2026-12-01，北京时间。一个维护者负责 Astral 和 29 的单卡窗口，AI 可接手从论文筛选到候选验证的日常工作。本文为独立实施规格，执行状态核对至 CodexGame `4090-report@2e9989b3`（Lab v3.0.50）。底层源码引用固定在 `d735c914`，T59-B 的 API 验证与合入记录对应 `cbfeb12`。下文的接口、目录和里程碑均为拟建，现有能力另有源码或台账指针。[当前任务真源](inkling-4090-lab-v3.0/docs/07_tasks.md) · [12 月引擎评估](Inkling_4090_Engine_Optimization_Assessment_20261201.md) · [固定引擎](https://github.com/lkyprogramer/inkling-4090-engine/tree/d735c9142a87a45aa081e96b56c0d5b4dd019db1)
 
 **阅读入口**　[单人维护方式](#solo) · [URL 分析与任务匹配](#intake) · [AI 与 CLI 交接](#cli) · [分析复用与 token](#analysis-reuse) · [GR8 示例](#worked-example) · [pi-autoresearch 示例](#pi-workflow) · [平台架构](#platform) · [共享基础能力](#shared) · [方法扩展](#extension) · [KV](#kv-runtime) · [可观测性](#obs-runtime) · [业界取舍](#prior-art) · [实施与验收](#delivery)
 
@@ -63,10 +63,10 @@ P1 用 GR8 验真实方法、重复 URL 和缺前提处置，用 pi-autoresearch
 | 实验与来源 | Lab 有任务依赖、停止线、来源编号、窗口规程及 `run.json / metrics.json / positions.jsonl / evidence.sha256` 规范。部分历史运行使用专项 `identity.txt`。[记录合同](inkling-4090-lab-v3.0/docs/05_validation.md) · [来源](inkling-4090-lab-v3.0/docs/09_sources.md) | Lab 增加统一入口，把 URL、机制、任务、原始工件和结论连起来。保留历史记录的证据等级，缺原件时新建基准身份。 |
 | 引擎与 KV | HTTP worker 持有一个 Session，每次生成前 reset。global/SWA KV 和 conv 按 visit 分配，草稿各有历史。`astral-kvcache` 和 `astral-obs` 仍是占位。T23 的显式计划指纹未完成。[实际 worker](https://github.com/lkyprogramer/inkling-4090-engine/blob/d735c9142a87a45aa081e96b56c0d5b4dd019db1/crates/api/src/engine.rs#L147) · [KV 计划](Inkling_4090_KV_Independent_Exploration_Plan_20261130.md) | 引擎导出实际生效的形状、路径、已提交边界和低开销计数。暂缺显式计划时记录执行映射及采集方法，不能虚填 T23 PASS。 |
 | kernel 与可观测性 | 现有 SM89 fatbin 编译、有限静态分派、`astral trace`、逐轮 spec JSONL、T42/T53 与 K18 原始记录。T42 可传 binary，但其 Git 身份固定从另一预设目录取。[T42 入口](inkling-4090-lab-v3.0/tools/t42/t42_prof.sh) · [T53 图分析](inkling-4090-lab-v3.0/tools/t53/t53_gaps.py) · [K18 历史数据](inkling-4090-lab-v3.0/tools/k18/results/step4.txt) | 为实际运行绑定 build tree、binary、fatbin 及命中证据。建立可重放的真实输入与候选对照。旧 Atomic 已规划有限搜索和状态合同，可取字段与反例，其合成 schema 检查不能作为 Astral 上卡结果。[Atomic 搜索规格](atomic-inkling-4090-plan-v2.0/docs/29_automated_kernel_optimization.md) · [缓存状态合同](atomic-inkling-4090-plan-v2.0/docs/34_cache_state_contracts.md) |
-| 任务与数值验证 | T45/T50/T51 有现成验收，T59-A 已合入。T59-B 分支 `cbfeb12` 已有实现和重放脚本，待真实 HTTP 验证与合入。T60 还没有完整任务成绩。QCB 有题目、工具、原始轨迹和判题代码。[T59 重放](inkling-4090-lab-v3.0/tools/t59/t59b_http.py) · [QCB runner](qwen38-coding-benchmark-4090-v1.0.0/qcb/runner.py) · [任务质量方案](Inkling_4090_Task_Quality_and_Reliability_Supplement_20261130.md) | 复用题目及 verifier 的能力，接真实 pi、HTTP/SSE、预算和副作用，最终交付在干净环境重验。QCB 自有客户端与当前工作区评分不能直接代表 T60。 |
-| 29 与执行环境 | 单张 SM89、24,564 MiB，12 月 1 日 10:19 CST 只读查询显存占用 14,504 MiB，生产 unit 为 inactive，现场 M1 目录查询未见 T37-A 最终 screen。新台账要求 M1 结案后先给 T59-B 短窗口，再 T53，保留 T52 前置。[单卡执行顺序](inkling-4090-lab-v3.0/docs/07_tasks.md) · [窗口脚本](inkling-4090-lab-v3.0/tools/lab_window.sh) | GPU 空闲、生产 inactive、获准停服是不同状态。协调器与人工队列共用一份设备占用约定。完整 200K 实验历史余量低至约 0.5–1 GiB，需在执行前按当前配置核算。 |
+| 任务与数值验证 | T45/T50/T51 有现成验收，T59-A/B 已合入。T59-B 在 ctx=16384、DSpark 与无草稿两臂通过真实 HTTP 验证。7 项检查中基线有 5 项按预期失败，候选全部通过，无草稿候选以脚本退出码核对。T59 总项仍为 RUNNING，嵌套参数键序、thinking 与 max_tokens 的关系、prefill 中断尚待覆盖。T60 仍为 NOT_RUN。QCB 有题目、工具、原始轨迹和判题代码。[T59-B 候选原始输出](inkling-4090-lab-v3.0/tools/t59/results/cand-draft-t59b.txt) · [QCB runner](qwen38-coding-benchmark-4090-v1.0.0/qcb/runner.py) · [任务质量方案](Inkling_4090_Task_Quality_and_Reliability_Supplement_20261130.md) | 复用题目及 verifier 的能力，接真实 pi、HTTP/SSE、预算和副作用，最终交付在干净环境重验。QCB 自有客户端与当前工作区评分不能直接代表 T60。 |
+| 29 与执行环境 | 单张 SM89、24,564 MiB，T37-A 已完成 8 对种子，按停止预算记 NO_BENEFIT，阶段 B 关闭。T38 另行预注册或有界结案。T59-B 的短验证已完成，测量候选和生产部署树仍为不同身份。台账已登记 T53 队列启动。当前臂为 `ae02000b…`，对照臂从 `6ae0d2b` 重建为 `1a3563c3…`，两者在同一窗口比较。[T37-A 筛选记录](inkling-4090-lab-v3.0/tools/m1/results/screen_t37_a.json) · [单卡执行顺序](inkling-4090-lab-v3.0/docs/07_tasks.md) · [窗口脚本](inkling-4090-lab-v3.0/tools/lab_window.sh) | GPU 空闲、生产 inactive、获准停服是不同状态。协调器与人工队列共用一份设备占用约定。完整 200K 实验历史余量低至约 0.5–1 GiB，需在执行前按当前配置核算。 |
 
-最新变化提供了首个验收样本：T62 的 CPU oracle 已存在。本轮实际执行 269 组、0 个错误，多跳一块负控检出 6/6。v3.0.48 新增的 72 组脏环、增量 prefill 与变化块长压力检查也无错误，过度跳过的负控检出 72/72，三个单测通过。204,800 输入时能跳过的是 100 个 DFlash2 草稿导入块中的 99 个，target 仍处理全部输入。T62 总任务为 NOT_RUN，GPU 阶段要求 T59-B 合入，且 T53 证明长 prefill 草稿导入占关键路径至少 3%。旧评估的 280 组算术枚举、基础模拟的 269 组与 72 组压力测试分别保留。[T62 oracle](inkling-4090-lab-v3.0/tools/t62/oracle.py) · [v3.0.46–48 变更](inkling-4090-lab-v3.0/CHANGELOG.md)
+T62 提供首个 CPU 验收样本。已有记录覆盖 269 组、0 个错误，多跳一块负控检出 6/6。v3.0.48 新增的 72 组脏环、增量 prefill 与变化块长压力检查也无错误，过度跳过的负控检出 72/72，当时的三个单测通过。v3.0.50 的逐行块负控显示，额外跳 1 行在 9/9 组仍安全，额外跳 2 行在 9/9 组被检出。现有 T62 CPU 单测 5/5 通过。204,800 输入时能跳过的是 100 个 DFlash2 草稿导入块中的 99 个，target 仍处理全部输入。T62 总任务为 NOT_RUN，GPU 阶段的 T59-B 合入条件已满足，尚缺 T53 对目标桶长 prefill 草稿导入关键路径占比至少 3% 的证据。旧评估的 280 组算术枚举、基础模拟的 269 组与 72 组压力测试分别保留。[T62 oracle](inkling-4090-lab-v3.0/tools/t62/oracle.py) · [v3.0.46–48 变更](inkling-4090-lab-v3.0/CHANGELOG.md)
 
 <a id="intake"></a>
 
@@ -110,6 +110,12 @@ flowchart TD
 ```
 
 **摄取。** 手工投递 URL 是首个入口。后续订阅同一入口提交 arXiv 分页游标、已登记 GitHub release/commit 和 HF revision 的变更，游标在持久化成功后前移。来源解析器清除跟踪参数，保留版本与原始 URL。论文用 arXiv ID+版本或 DOI 及抓取内容哈希，仓库用 owner/repo+完整 commit，模型用发布者/repo+revision、配置和文件清单。PDF、源码、模型卡分开保存页段/行号、取得时间、许可证和可访问范围。网络错误重试，只有摘要或拿不到附件时标明可证实的范围。模型先读 header、配置、模板及量化类型，真正需要加载时才按容量和项目规则取大文件。文献与第三方脚本是研究输入，读取源码与运行代码有不同的执行权限。[arXiv API](https://info.arxiv.org/help/api/user-manual.html) · [GitHub Contents API](https://docs.github.com/en/rest/repos/contents) · [Hugging Face Hub API](https://huggingface.co/docs/huggingface_hub/en/package_reference/hf_api)
+
+**CLI 优先复用本地语料库。** 控制机先将 URL 规范化并查 Lab 来源登记，再读本地 `~/Documents/github/inkling-4090-research-corpus/`。GitHub 对应 `repos/<owner>__<repo>`，论文先查 `papers/arxiv_index.json` 及对应正文目录。固定 Git URL 直接取指定 commit 的 blob；对默认分支、PR 或未注明版本的论文，只向上游解析当前版本，已锁定的正文与源码优先在本地读。离线只能确认已有快照时，在回执标明所用版本及远端新鲜度未知。[Lab 来源登记](inkling-4090-lab-v3.0/docs/09_sources.md)
+
+交接包沿用现有来源 ID，记录仓库相对语料库根目录的路径或论文节表、确证的 commit/arXiv 版本、实际读到的内容哈希和材料范围。检索到摘要只支持摘要里的主张；TeX 引用了缺失的图，或浅克隆缺指定 commit，就从上游补所需的图页或文件并核对身份。取不到则返回具体缺项。目录名和检出树的 HEAD 只作检索线索。可重读的原件保留在语料库，Lab 回执只存指针。
+
+首版用两例验收本地优先：固定版本的 GR8 源文件存在且分析仍适用时，离线重投应复用原件和分析；pi-autoresearch 的既有分析固定在 `4a82acab`，本地快照是 `644439eb`，两个版本分别留档，只把涉及原主张的变动交给 AI。若版本差异或新增机制超出现有覆盖，扩大本次阅读范围。[分析复用与 token 成本](#analysis-reuse)
 
 ### 首次拿到一个链接，AI 怎么读
 
@@ -239,7 +245,7 @@ P1 的 T62 配方自带读窗参数和负控，完成首次分析或命中已有
 
 AI 回执固定包含 `schema_version, intake_id, plan_id, attempt_id, stage, disposition, reason, evidence, missing, budget, next_action`。来源阶段尚无冻结计划时 `plan_id=null`；本阶段尚未派发时 `attempt_id=null`，先前完成的尝试列在 `evidence`。以 T62 为例，CPU 通过而 GPU 缺门槛证据时，`disposition=waiting`，`missing` 列出具体门及适用域。`next_action` 返回已登记的操作名、标识符和前提；等待用户决策时给出待决定事项。请求 AI 分析、正常等待、无收益和候选失败都可以退出 0 并返回明确处置；参数错误、入口故障或不能可信地产生回执时退出非零。AI 读取结构化处置和证据，候选只读开发输入，仅修改本次变化项。新的 AI 会话只需计划 ID 或 URL，无须翻聊天、解析散落日志或重填实验表。
 
-例如，在两项 GPU 前提都缺失的场景，`status --json` 可返回如下内容。ID 和路径只示意格式。另一 AI 会话拿到计划 ID 即可复查，无需维持常驻 Agent。
+例如，读取已归档的 T59-B 合入证据与 v3.0.50 的核验更正后，尚缺同身份的 T53 长 prefill 观测，`status --json` 可返回如下内容。ID 和路径只示意格式。另一 AI 会话拿到计划 ID 即可复查，无需维持常驻 Agent。
 
 ```json
 {
@@ -250,8 +256,8 @@ AI 回执固定包含 `schema_version, intake_id, plan_id, attempt_id, stage, di
   "stage": "gpu_admission",
   "disposition": "waiting",
   "reason": "required_evidence_missing",
-  "evidence": ["attempts/example-cpu-1/receipt.json"],
-  "missing": ["T59-B.merge", "T53.long-prefill.draft-import-share"],
+  "evidence": ["attempts/example-cpu-1/receipt.json", "4090-report@2e9989b3:docs/inkling-4090-lab-v3.0/docs/07_tasks.md:L231"],
+  "missing": ["T53.long-prefill.draft-import-share"],
   "budget": {"gpu_minutes_spent": 0, "gpu_minutes_reserved": 0},
   "next_action": {"command": "run", "id": "example-t62", "when": "dependency_evidence_changes"}
 }
@@ -335,6 +341,10 @@ CLI 在普通文件中保存固定来源、被接受的结构化分析及证据�
 
 现有普通账号的硬件计数器权限受限，首版不依赖 NCU 解锁。NCU replay/cache control 会改变测量条件。AIPerf 的客户端 SSE chunk 间隔与 GPU token 提交并不一一对应。OpenTelemetry GenAI 约定还在演进，内部事件版本独立稳定，对外指标才通过固定版本映射。生产服务、评测服务器和任务 harness 的指标保留来源标签。[T53](inkling-4090-lab-v3.0/tools/t53/t53_gaps.py) · [AIPerf 指标](https://docs.nvidia.com/aiperf/latest/reference/ai-perf-metrics-reference) · [Nsight Systems](https://docs.nvidia.com/nsight-systems/UserGuide/index.html) · [Nsight Compute](https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html) · [OTel GenAI](https://github.com/open-telemetry/semantic-conventions-genai)
 
+**T53 的 prefill 建图耗时怎么拆。** 依台账⑦，把每个实际 chunk 的 target forward 和草稿导入分开标记。主机记录 capture、instantiate、launch、同步等待及 graph/graphExec 销毁，设备记录对应回放的起止。输出各阶段次数、耗时及处在请求关键路径内的部分，另留未归因时间。CPU 的同步等待可能与 GPU 执行重叠，两者共用的时间只计一次。现有 `t53_gaps.py` 解析 plain decode 回放；v3.0.50 的[队列脚本](inkling-4090-lab-v3.0/tools/t53/t53.sh)已覆盖 warm prefill 总时间和 2K / 32K 的 kernel 汇总。先从原始 trace 关联阶段与 launch，缺少的桶和阶段再补采，再与同配置、无 profiler 的 prefill 墙钟和 TTFT 对照。[T53 补测规格](inkling-4090-lab-v3.0/docs/07_tasks.md#t53-attribution) · [捕获与实例化边界](https://github.com/lkyprogramer/inkling-4090-engine/blob/d735c9142a87a45aa081e96b56c0d5b4dd019db1/crates/gpu/src/graph.rs#L22)
+
+满块与尾块按真实路径分别报告，只有装载草稿时才计草稿图。建图成本在目标桶稳定高于基线波动时，先对固定布局、地址和分派的满块 flash 路径验证复用，报告峰值显存、冷建及复用后的整请求效果。split fallback 的 grid 仍依赖主机侧 `pos0 + nt`，块长也可能减半；尾块和未覆盖分派继续走原路径。T62 的 3% 门衡量草稿导入，使用下表单独归因。[逐块 prefill](https://github.com/lkyprogramer/inkling-4090-engine/blob/d735c9142a87a45aa081e96b56c0d5b4dd019db1/crates/model/src/inkling.rs#L833) · [split 分派](https://github.com/lkyprogramer/inkling-4090-engine/blob/d735c9142a87a45aa081e96b56c0d5b4dd019db1/crates/model/src/inkling.rs#L1962)
+
 **T62 用草稿导入的关键路径占比判断能否上卡。** 拟为 T53 增加长冷 prefill 子测量，按实际支持的 128K/200K 分桶，绑定同一 binary、模型、DFlash2 和 chunk。分母为 target prefill 入口至允许首轮草稿开始的最后一个必需 prefill 事件的墙钟。对每个桶输出以下两项，附分子与分母毫秒数、重复样本、依赖时间线与原始 trace。[T53/T62 当前合同](inkling-4090-lab-v3.0/docs/07_tasks.md)
 
 | 指标 | 算法 | 用途 |
@@ -355,6 +365,10 @@ CLI 在普通文件中保存固定来源、被接受的结构化分析及证据�
 2. 同一搜索预算先跑现有最佳实现、少数手工候选及固定顺序的穷举/随机对照。第一版只开放预注册的 tile、分组、stage、行数或一处局部代码改动。Agent 读取失败原因，建议下一个点，不能同时替换量化、工作负载或 verifier。收益不足时停；有清楚机制的修正次数沿用实验室现行上限。
 3. 每个候选保留可取回的源码、编译命令、目标 SM89 code object、register/shared/spill 与实际 dispatch 命中。相同 fatbin 中含某符号不能证明请求执行了它。reference 与候选比较所有有效输出/状态、尾块、绕环、拒绝；Graph 回放时复用地址但改变内容并覆盖输出哨兵，捕捉“读到上次结果”的伪速度。禁用开关也要回到基准。
 4. 通过便宜 correctness 检查才进入计时。记录微基准的预热、同步、缓存条件和工作区，进入整轮后计入打包/转换、launch、回读和未命中 fallback。候选与冻结基准、上一个赢家分别比较，报告覆盖率、局部效应与请求净收益。算子试验先按既有任务门结案，任务推荐另过 T60。最终产物是“适用形状 + 可关闭的分派项 + 回退 reference + 确认报告”。[Astral 现行方案](Inkling_4090_Final_Research_Plan_20261130.md) · [GN 算子与机器码验证](Inkling_4090_GN_Kernels_Data_Movement_Exploration_Plan_20261128.md) · [CUDA Graph 测量反例的上游报告](https://github.com/flashinfer-ai/flashinfer-bench/issues/414)
+
+**P3 用一个真实热点验收 kbench。** 现有入口用合成输入和 CUDA event 测 MXFP4 的 GEMV/MMA。按 T53 ⑧锁定同一 binary 和模型上实际命中的一个热点，连同关键路径占比、代表形状的频次和可重放输入登记到原 T/K 条目。例如 T53 若选出 NVFP4 MoE，就取真实专家行数、尾块和权重格式，在诊断构建的 kbench 只接这一项。缺少实值或命中证据时先补采。首个成功回执应包含基线、一个受限候选、一个能被独立 reference 检出的错误候选、实际分派和原始结果。[现有 kbench](https://github.com/lkyprogramer/inkling-4090-engine/blob/d735c9142a87a45aa081e96b56c0d5b4dd019db1/crates/testing/src/kbench.rs#L18) · [T53 选点与验收](inkling-4090-lab-v3.0/docs/07_tasks.md#t53-attribution)
+
+快测报两种时间：预热后的每次设备执行时间，以及从提交一次修改到取得可复算回执的墙钟（分别记编译、装载、运行、校验）。当前构建脚本会依次处理各个 CUDA 源文件。若编译主导周转时间，再按单个编译单元缓存 fatbin，键含传递头文件、nvcc 版本、目标 SM、宏与编译参数，并验证改头文件能使受影响的缓存失效。开发快测与隐藏确认用不同输入，最终用同身份、无 profiler 的真实请求做配对。3–5 秒是待检验的周转目标，设备快测和回执周转均在获准 GPU 窗口量取。[现有构建脚本](https://github.com/lkyprogramer/inkling-4090-engine/blob/d735c9142a87a45aa081e96b56c0d5b4dd019db1/crates/kernels-src/build.rs#L43)
 
 **硬件上限用本机校准。** 在可用窗口对选定热点测同精度读写带宽或代表性 MMA、相同路由分布下有效运算量，结合寄存器、spill、共享内存、launch 间隙定位下一个可改因素。理论峰值只标上限。K18 旧记录在约 128K 的相同全局 attention kernel 上将 GK4 的 530.14 µs 降到 GK8 的 403.50 µs，GK16 又变慢。历史步 3 的转置归约只省整轮 2%–4%，没有合入。这组一胜一负可验报告能否区分 kernel、整轮与当前硬件上的新测量。[原始步 0](inkling-4090-lab-v3.0/tools/k18/results/step0.txt) · [原始步 1](inkling-4090-lab-v3.0/tools/k18/results/step1.txt) · [K18 处置](inkling-4090-lab-v3.0/docs/04_astral_fork.md)
 
@@ -379,7 +393,7 @@ CLI 在普通文件中保存固定来源、被接受的结构化分析及证据�
 | 对照有效且用完预算，机制没有足够收益 | 保存已测试域、负控、停止原因与重开条件。 | 按原任务门记 NO_BENEFIT。若缺的是权限、输入或可用窗口则保留 BLOCKED/DEFERRED。 |
 | 全部门通过 | 判定器生成带范围的资格记录，可回放，输出代码/模型及回滚路径。 | 达到哪一级只登记哪一级。自动保存候选不授权推送、合并或替换 29 的常驻产物。 |
 
-**单人单卡的预算账。** CLI 写命令共用一把控制机本地文件锁，`status` 只读。锁内从请求与回执汇总已用和未结额度，把即将执行的 attempt ID、冻结的候选和单次上限写入临时文件后以同目录 rename 发布，再交给 29。没有这个持久请求就不能启动。已结算按回执计真实消耗，已派发未确认释放继续占预留；计划内的重试、LLM 调用和失败归回原计划，冻结前可取得的 AI 用量归 intake 一次，派生计划只引用，实际超出上限也照实记。只有涉及 GPU、付费或大工件的配方才加相应预算字段。预算、实际窗口和科学依赖都通过才能上卡。当前顺序引用 §2 的 M1 → T59-B 短验证 → T53 → T52 前置。
+**单人单卡的预算账。** CLI 写命令共用一把控制机本地文件锁，`status` 只读。锁内从请求与回执汇总已用和未结额度，把即将执行的 attempt ID、冻结的候选和单次上限写入临时文件后以同目录 rename 发布，再交给 29。没有这个持久请求就不能启动。已结算按回执计真实消耗，已派发未确认释放继续占预留；计划内的重试、LLM 调用和失败归回原计划，冻结前可取得的 AI 用量归 intake 一次，派生计划只引用，实际超出上限也照实记。只有涉及 GPU、付费或大工件的配方才加相应预算字段。预算、实际窗口和科学依赖都通过才能上卡。调度读取 §2 所引台账。T59-B 已验证并合入，T53 的基准队列已启动，逐块 prefill 归因与真实热点快测仍待补齐。沿用同一窗口账本，随后为 T52 前置。
 
 29 用 GPU UUID 的共享排他锁覆盖“检查→占用→释放→确认”。工具和人工运行须能共同遵守该锁；无法协调的已有工作视为外部占用。获得锁后再次检查生产状态、驱动指纹、训练与实际空闲显存。实验室现有 `lab_window.sh` 会检查生产 idle、停服并在退出时启动服务，覆盖 1–90 分钟的生产窗口；其显存等待超时后仍能落到 payload，清理还按目录匹配进程。接入无人值守前在**原入口**修正准入失败即停、按本次进程组与 PID 启动身份清理、保留结束原因。现场生产本来 inactive 时走已授权的实验窗口约定，保留原状，不能套用会启动服务的恢复路径。所有权不明时不杀进程。设备锁和调度器是两道不同检查，前者还要防范控制机断线。[窗口源码](inkling-4090-lab-v3.0/tools/lab_window.sh) · [驱动守卫](inkling-4090-lab-v3.0/tools/driver_guard.sh) · [既有窗口约束](inkling-4090-lab-v3.0/AGENTS.md)
 
@@ -440,7 +454,7 @@ CLI 在普通文件中保存固定来源、被接受的结构化分析及证据�
 }
 ```
 
-对 204,800 输入、2048 行定宽块且中间无 checkpoint 截短的形状，按上游实现推算可跳 98 块；Astral 的本地 CPU oracle 验证了 99 块。两者分别保存边界与负控。科学前提满足后检查冻结的 GPU 额度。已有授权额度时可在原计划派发；若原计划冻结额度为零，取得额度后另开计划版本并引用 CPU 证据。GPU 尝试先用另一长请求留下脏草稿环，再跑目标请求，覆盖绝对位置和 prefill 块减半。候选开关默认关闭，配对比较开关两臂的首轮 proposal/score、T45/T50、无开关时的回归，以及 TTFT 或峰值。若 T53 给出低于门槛的有效占比，按 T62 合同停止。若缺 trace 则保留证据缺口。重复投递或复现同一 CPU 证据不会改变 GPU 资格。T59-B 合入和符合目标桶的 T53 证据都满足后，才具备排队条件。预算与可用窗口决定实际派发。
+对 204,800 输入、2048 行定宽块且中间无 checkpoint 截短的形状，按上游实现推算可跳 98 块；Astral 的本地 CPU oracle 验证了 99 块。两者分别保存边界与负控。科学前提满足后检查冻结的 GPU 额度。已有授权额度时可在原计划派发；若原计划冻结额度为零，取得额度后另开计划版本并引用 CPU 证据。GPU 尝试先用另一长请求留下脏草稿环，再跑目标请求，覆盖绝对位置和 prefill 块减半。候选开关默认关闭，配对比较开关两臂的首轮 proposal/score、T45/T50、无开关时的回归，以及 TTFT 或峰值。若 T53 给出低于门槛的有效占比，按 T62 合同停止。若缺 trace 则保留证据缺口。重复投递或复现同一 CPU 证据不会改变 GPU 资格。T59-B 已合入。当前还缺目标长度桶中草稿导入占比 ≥3% 的 T53 观测，补齐后按预算与可用窗口派发。
 
 <a id="pi-workflow"></a>
 
@@ -489,6 +503,8 @@ CLI 在普通文件中保存固定来源、被接受的结构化分析及证据�
 | SpecZip 的新版本，或训练型项目如 PocketRL。[SpecZip](https://arxiv.org/html/2611.35534v1) · [PocketRL](https://arxiv.org/html/2611.37942v1) | 前者识别为训练草稿用的离线 hidden-state 数据，计算磁盘/反复训练是否值得。后者核算可训权重、optimizer、激活和 rollout 共同峰值。26.4B 的全量 BF16 权重本身约 49.2 GiB，已超过本机容量。 | SpecZip 等草稿再训练任务出现。PocketRL 的小模型、新训练拓扑可另建资产和预算，针对当前 26B 全权重训练的否定结论可作为一次完整自动处置。[T52 与原始材料对照](Inkling_4090_Engine_Optimization_Assessment_20261201.md) |
 | 首次出现、现有配方不能表达的新算子。以“需要 SM120 专用的 MXFP8 block_scale 路径且没有 SM89 fallback”的项目作为验收输入。[GR8 硬件与变体分析](Inkling_4090_GR8_Independent_Optimization_Plan_20261130.md) | 按具体指令登记能力。GR8 的普通 e4m3 MMA 与 MXFP8 block_scale 的架构门不同，不能整族拒掉 FP8。保存源码位置与可用替代。可生成有 reference、坏例、能力声明、预计代价的配方草案。重复提交复用处置。 | 若存在可移植的算法，另提语义相同的 SM89 实现，用固定输入验证后登记配方版本。无法表达或核实主张时向研究者交付精确缺项，保留原始来源。 |
 
+连续批处理和 EXLR8 首次匹配时先返回已有处置及重开条件。前者需要真实同时就绪的请求和算得过来的显存、延迟预算；后者需要具体的容量用途，或 T53 提供可节省专家读取的证据。新 URL 只新增来源，出现满足条件的新证据后才重开原条目。[连续批处理的重开条件](Inkling_4090_Engine_Optimization_Assessment_20261201.md#reopen-batching) · [G8-07 的重开条件](Inkling_4090_Engine_Optimization_Assessment_20261201.md#reopen-exlr8)
+
 遇到此前没有见过、但具有同样语义的新论文，只换来源、父方法和允许变化的参数即可触发已有配方。反之，识别不了时明确输出“哪项新读写语义/哪个 reference 未定义”。用新论文测试框架的价值，就看能否自动分清这两类情况。
 
 <a id="delivery"></a>
@@ -502,7 +518,7 @@ CLI 在普通文件中保存固定来源、被接受的结构化分析及证据�
 | **P0　冻结合同与历史对照** | 维护者与 AI 用 T62 的现有 oracle 确定一套最小计划、运行回执与资料引用。把 P3 两个消费者所需的 KV/事件字段记为后续开工输入，在相应阶段实施。用 T62、K18、T59 的记录建立含负例的小样本。 | 旧 run 保留证据等级。对缺原 binary 的记录可以给出已知结论、缺失项和重建办法。同一 URL 重投时，每个已识别的科学问题只登记一次。空/错解和缺失指标不得晋级。 | CPU，零 GPU 分钟。 |
 | **P1　入口和只读底座** | Lab 实现摄取、首个 T62 配方及 CPU 负载回放；引擎在既有 Session 调用点接只读状态描述、API/CLI 上下文和缓冲事件 sink。提供合同夹具和旧日志兼容 reader，等待真实窗口对照。 | 新 AI 会话仅收到 GR8 URL，按 §4 回交分析，运行或复算 §8.1 的 CPU 证据，捕捉“多跳一块”；重投同版无需再读源码。pi-autoresearch 同入口匹配到 P1，缺其 CPU 夹具时给出 §8.2 的草案和缺项。CPU 夹具同时检出“将已发送 token 当已消费”“把同一 graph 的两次 launch 合并”两种错误。缺前提时输出可恢复的原因；未见来源留到扩展阶段检验。 | CPU，零 GPU 分钟，不占 M1。 |
 | **P2　单卡调度和现场校验** | Lab 维护者完善窗口及预算账，29 执行器先以仅观察模式对照人工日程，再用获准的独占短窗口验证锁、进程组、清理和取证。 | 演示控制机断线、worker 超时、迟到回执、已有外部作业、起始 inactive 五种情况。每个 attempt 的执行次数、设备占用、费用和恢复状态一致。生产状态按约定恢复。 | 观察可只读。既有 T53 测量按原队列独立运行。P2 准入后在合适窗口补采同身份的事件与 workload，含可运行时的 DFlash2 长 prefill 子测量。缺 DFlash2 数据时 P3 可用预登记的只读备选，T62 正式门仍等待其数据。 |
-| **P3　框架首版与双消费者验收** | 引擎和 Lab 从同一固定 A1/SM89 身份的真实运行捕获状态、事件和 workload。第一个消费者对 T53 选中的可达 kernel 做 reference/候选/坏例、实际分派与整轮 A/B；第二个配方由同一维护者或新 AI 会话复用同一套状态与观测做只读研究，例如有 DFlash2 时的 T62 读窗回放。若该负载为 target-only，可预先选 KV 状态边界核验作备选，独立重算每遍绝对位置到物理行的映射，含脏环反例。K18 的历史数据可先验收导入。 | 在同一版本的底座上获得 kernel 的命中证明和设备/整轮计时，并能重放第二个消费者的独立判定。验一份实验域内的选择表或明确拒绝项，演示禁用与未知形状的回退。若所有候选无净收益，完整的可重放负报告同样验收。原始产物缺失时建立新实验身份。 | T53 给出热点和上界之后，使用该任务原预算。T62 上卡另须满足两项前提。 |
+| **P3　框架首版与双消费者验收** | 引擎和 Lab 从同一固定 A1/SM89 身份的真实运行捕获状态、事件和 workload。第一个消费者按 §5.3 用 kbench 重放 T53 选中的实际热点，验证 reference/候选/坏例、修改到回执的周转时间、实际分派与整轮 A/B；第二个配方由同一维护者或新 AI 会话复用同一套状态与观测做只读研究，例如有 DFlash2 时的 T62 读窗回放。若该负载为 target-only，可预先选 KV 状态边界核验作备选，独立重算每遍绝对位置到物理行的映射，含脏环反例。K18 的历史数据可先验收导入。 | 在同一版本的底座上获得 kernel 的命中证明和设备/整轮计时，并能重放第二个消费者的独立判定。验一份实验域内的选择表或明确拒绝项，演示禁用与未知形状的回退。若所有候选无净收益，完整的可重放负报告同样验收。原始产物缺失时建立新实验身份。 | T53 给出热点和上界之后，使用该任务原预算。T62 上卡另须满足两项前提。 |
 | **P4　贯通请求与任务** | 引擎提供消费 token、草稿与提交边界计数，Lab 与任务维护者接 T60、KVX-00、pi-adapted。KVX-01 等可移除重算被实测后再动写路径。 | 同一轨迹能从任务失败定位到请求、引擎阶段和工件。等量化候选有独立 verifier、完整分母、真实时间和失败原因。若引擎更快而成功率下降，报告保留权衡，采用门能拒绝。 | T59 通过、真实模型可装载、窗口获准。归因引用同身份 T53。与 T52 分窗。 |
 | **P5　研究系统自身的迭代** | 用新的 AI 会话接入第二种未见配方并检索既有结果。有连续发现需求再加入来源订阅。只有已有真实调用者和测量收益的共享代码才迁入稳定接口。 | 抽取未见来源做等 GPU/Agent 预算对照，公布 §10 的覆盖率、成本、人工介入与漏判。能重放旧协议、禁用有缺陷的配方，并用旧稳定选择表恢复。 | 复用正常队列。批量发现只增加候选清单，不自动追加额度。 |
 
