@@ -1,0 +1,18 @@
+{
+ "stage": "K22-A step 0 (v3.0.86): measurement only, zero code change in the engine",
+ "frozen": "2026-12-02, before the run; the rule below decides whether step 1 (pipelined prefill attention) is built",
+ "inputs": {
+  "executable": "the fork main executable at run time (prefill attention is unchanged from 43de30f: inkling.cu astral_ink_attn_prefill / _kv8)",
+  "prompts": "T53's p32768.ids and p130944.ids (runs/t53/20261201T034716Z, the T53 pf prompts' source); 130,944 with ASTRAL_KV8=1 as T53 pf",
+  "trace": "ASTRAL_NO_GRAPH=1, nsys --trace=cuda --cuda-graph-trace=node; generate 1 token (cold prefill)"
+ },
+ "source_facts": "24 layers, local_layer_ids lists 20 sliding-window layers (window 1,024) and 4 global (5, 11, 17, 23); 24 Q / 8 KV heads, head dim 128 for both (inkling-native config.json). The f16 kernel commits cp.async then waits for group 0 before every 64-key tile; the KV8 kernel (used at 130,944) does not use cp.async at all: kv8_tile8 loads and dequantizes each tile synchronously into shared memory (inkling.cu around 1880-1890 on 43de30f)",
+ "rule": {
+  "length": 130944,
+  "min_global_share": 0.15,
+  "max_peak_fraction": 0.6,
+  "meaning": "step 1 is built only if global prefill attention is at least 15% of the summed kernel time at 130,944 (then a 1.5x faster kernel saves at least 5% of kernel time) and runs at no more than 60% of the 165.2 TFLOP/s dense peak (room left for pipelining); otherwise K22-A step 1 is NO_BENEFIT and K23-A goes first"
+ },
+ "outputs": "summary_<L>.json (kernel time, global / SWA attention ms, share, TFLOP/s, first / last chunk), cuda_gpu_kern_sum CSV, report.txt; the .nsys-rep and .sqlite are deleted after the analysis",
+ "not_covered": "wall-clock effect (eager adds launch gaps; the share is of busy time); the step 1 gate stays: 130,944 unprofiled prefill -5% and final logits bit-identical, else G2"
+}
