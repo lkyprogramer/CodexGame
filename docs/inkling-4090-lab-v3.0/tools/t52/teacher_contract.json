@@ -1,0 +1,41 @@
+{
+ "stage": "LPW00 teacher contract (completes data_contract.json teacher_plan; v3.0.78)",
+ "frozen": "2026-12-02, written before any teacher generation and before the T0 calibration; the T0 script is committed with its gates before it runs",
+ "inputs": {
+  "base": "A4 varloop-native, thinkingmachines/TML-d24-varloop-research @91a57fe (contract.json base)",
+  "problems": "data_contract.json build 70bf0f36...: train 1,024 / dev 128 / screen 256 (screen gets no teacher; it is only for the screening evaluation)",
+  "template": "the model's own chat template, one user turn, default reasoning effort (as in LPW01, where the depth signal was measured); system prompt none"
+ },
+ "branches": {
+  "N": "plan default (LPW 5.3): R1 / R3 teachers from the training reference N-B0 (tools/t52/lpw_model.py, transformers 5.24.1 inkling2_loop with frozen packed experts, bf16), greedy, DynamicCache",
+  "E": "cross-backend branch (LPW 5.3): R1 / R3 teachers from the Astral engine on the same A4 checkpoint (native loader: dense in Q8_0, MXFP8 experts in Q8_0, NVFP4 kept; ASTRAL_PASSES=1 / 3, plain decode, --no-draft), with exact token ids from fork branch t52-token-ids (return_token_ids, rebased onto the current main before use). Results are named E-S11 / E-W31 and are never pooled with an N branch"
+ },
+ "t0_calibration": {
+  "budget": "<= 0.4 GPU h, counted in the LPW 10 h limit",
+  "sample": "16 train problems, the first 4 by id of each family (code, math, structured, retrieval)",
+  "a_hf_cache_check": "N-B0 at R1 and R3, 4 of the 16 (one per family): greedy 128 new tokens with the cache; then one forward without the cache over prompt + those tokens. Gate: argmax of the uncached forward equals the generated token at >= 98% of positions, and every mismatch has a top-2 logit margin <= 0.05 in the uncached forward (bf16 near-tie). If it fails, branch N would need uncached generation (quadratic) and is ruled out",
+  "b_hf_speed": "N-B0 at R3 and R1, batch 1, all 16, cap 1,024 total tokens: generated tokens per second (median over problems, wall clock, cache on)",
+  "c_engine": "same 16 at R1 and R3 on the engine (branch E settings): tokens per second, finish reasons and token ids",
+  "d_drift": "N-B0 teacher-forced at the same depth on the 16 engine R3 trajectories: top-1 agreement over completion positions and mean completion NLL; reported with the decision, not gated (it is the size of the cross-backend difference that branch E carries)"
+ },
+ "decision_rule": "projected N cost = (train + dev problems) x 2 depths x 540 tokens (LPW01 median total at R1 / R3 under the 1,024 cap, rounded) / the b_hf_speed of that depth. Branch N with train 1,024 if a passes and the projection <= 2.0 GPU h; else branch N with train 512 (the LPW minimum; first 512 by id within each family's quota share) if a passes and the projection at 512 <= 2.0 GPU h; else branch E with train 1,024 (projection from c, must also be <= 2.0 GPU h, else LPW03 is BLOCKED on budget). The choice and both projections go to 07 before generation starts",
+ "generation": {
+  "decoding": "greedy (temperature 0), one trajectory per problem and depth, no retries",
+  "cap": "prompt + completion <= 1,024 tokens (LPW training sequence length); a trajectory that has not stopped by then is truncated and kept with truncated = true; no EOS is added",
+  "stop": "the template's end-of-turn token, kept in output_token_ids",
+  "no_filtering": "trajectories are not filtered by correctness; every problem keeps its scorer result and failure class"
+ },
+ "supervision": {
+  "channels": "analysis and final: every assistant output token after the assistant header, up to and including the stop token; prompt, system and user tokens get mask 0 (they still carry gradients through the core, LPW 7.3)",
+  "pairing": "S11 and W31 train on the problem ids where both the R1 and the R3 trajectory stopped within the cap; excluded ids are listed per family with the depth that truncated (LPW01 under the same cap: 107 / 128 both stopped, code 29-36 / 48 per depth)",
+  "shift": "labels are output_token_ids shifted by one inside the full sequence; the loss is LPW_CHUNK=4 bf16 chunked CE (LPW02 deviation)"
+ },
+ "record_fields": "per trajectory (LPW appendix B1): problem_id, group_id, split, data build sha256, branch, R_T, base identity (revision, shard sha256), backend identity (astral sha256 + fork commit, or torch / transformers versions + lpw_model.py sha256), tokenizer and template sha256, prompt_token_ids, channel spans, output_token_ids, finish reason, truncated, scorer version and result, failure class, prefill s, generation s, peak MiB",
+ "storage": "token ids and metadata only (jsonl, about 4 MB per million tokens); no logits outside the d_drift diagnostic",
+ "not_covered": "the evaluation cost of the trained arms at R_E 1 / 2 / 3 is not part of this contract; it is planned with LPW03 itself. T35's AD data contract (AD00-AD09) is not a prerequisite for LPW03: LPW00's data_contract.json covers what LPW 7.1 asks for (decision recorded here, inference)",
+ "open_risks": [
+  "N-B0 generation with DynamicCache has not been run for the loop model; a checks it before any use",
+  "the engine needs t52-token-ids on top of the current main; that merge is checked with the t45 / SHA gates before branch E generates",
+  "LPW01 lengths come from the LPW01 problem set; the LPW03 pool is different, so truncation rates are re-measured in t0 b / c"
+ ]
+}
