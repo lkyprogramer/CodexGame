@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.91 · 2026-12-02
+
+- **C1K + KVX-03a 合入 fork main `1a143d1`**：selftest 110 / 110（含 `astral_dsp_conv_commit`），t45_sha rc 0，G2 PASS。T54 记 PASS。4090 主树已快进，并装上 G2 验证过的二进制。记录在 [tools/t54/results/merge_1a143d1](tools/t54/results/merge_1a143d1/STATUS)。
+- **K22-A 第 0 步：第 1 步 GO**：130,944（KV8）上全局预填注意力占 kernel 时间的 33.0%，吞吐 88.5 TFLOP/s，约为峰值的 54%。第 1 步先做 KV8 版：原始 int8 用 cp.async 多级环，再在共享内存里反量化。32,768 一档导出失败，之后补测。见 [报告](tools/k22/results/s0_20261202T151204Z/report.txt)。
+- **K23 再更正**：图内 kernel 之间的空隙只有 0.6%，空 kernel 每个 0.53 µs，融合掉一个 kernel 只省约 1–1.5 µs。K23 上界约 +1.5%–2%，暂缓。
+- LPW03 E 分支教师生成已开始（queue h），之后是 T55d（queue i）。
+
 ## v3.0.90 · 2026-12-02
 
 - **T55d 合同冻结（运行前）**：在 9 个新窗口（32k ×3、64k ×2、128k ×2、200k ×2）上留出验证 chance 在长上下文的收益。可执行文件与 T55c 相同，运行前核对 SHA-256。门：逐 token 相同，四桶各 ≥ 1.00，总体 ≥ 1.03。PASS 后才写按位置门控的默认开关并过 G2。脚本 [t55d_run.sh](tools/t55/t55d_run.sh) 和 [t55d_sum.py](tools/t55/t55d_sum.py) 有 4 项 CPU 测试，均通过。排在 4090 队列 h 之后。

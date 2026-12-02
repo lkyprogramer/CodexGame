@@ -1,0 +1,346 @@
+   Compiling astral-kernels-src v0.0.1 (/home/hhtele/inkling-lab-v3/scratch/merge/crates/kernels-src)
+warning: the loop variable `i` is used to index `VALS`
+   --> crates/quant/src/lib.rs:680:14
+    |
+680 |     for i in 1..8 {
+    |              ^^^^
+    |
+note: for this index operation
+   --> crates/quant/src/lib.rs:681:29
+    |
+681 |         let (d, db) = ((a - VALS[i]).abs(), (a - VALS[best]).abs());
+    |                             ^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_range_loop
+    = note: `#[warn(clippy::needless_range_loop)]` on by default
+help: consider using an iterator and `.enumerate()`
+    |
+680 -     for i in 1..8 {
+680 +     for (i, <item>) in VALS.iter().enumerate().skip(1) {
+    |
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> crates/quant/src/lib.rs:713:8
+    |
+713 |     if scales.iter().any(|&e| e == 0xff) {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `scales.contains(&0xff)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contains
+    = note: `#[warn(clippy::manual_contains)]` on by default
+
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/quant/src/lib.rs:864:37
+    |
+864 |     for (blk, (src, dst)) in packed.chunks_exact(16).zip(qs.chunks_exact_mut(16)).enumerate() {
+    |                                     ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<16>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+    = note: `#[warn(clippy::chunks_exact_to_as_chunks)]` on by default
+
+warning: using `chunks_exact_mut` with a constant chunk size
+   --> crates/quant/src/lib.rs:864:61
+    |
+864 |     for (blk, (src, dst)) in packed.chunks_exact(16).zip(qs.chunks_exact_mut(16)).enumerate() {
+    |                                                             ^^^^^^^^^^^^^^^^^^^^
+    |
+help: consider using `as_chunks_mut::<16>()` instead
+   --> crates/quant/src/lib.rs:864:61
+    |
+864 |     for (blk, (src, dst)) in packed.chunks_exact(16).zip(qs.chunks_exact_mut(16)).enumerate() {
+    |                                                             ^^^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/quant/src/lib.rs:892:18
+    |
+892 |     for blk in x.chunks_exact(64) {
+    |                  ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<64>().0`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/quant/src/lib.rs:970:18
+    |
+970 |     for blk in x.chunks_exact(32) {
+    |                  ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<32>().0`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+
+warning: `astral-quant` (lib) generated 6 warnings (run `cargo clippy --fix --lib -p astral-quant -- ` to apply 4 suggestions)
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/loader/src/safetensors.rs:116:24
+    |
+116 |             "F32" => b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect(),
+    |                        ^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<4>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+    = note: `#[warn(clippy::chunks_exact_to_as_chunks)]` on by default
+
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/loader/src/safetensors.rs:117:25
+    |
+117 |             "BF16" => b.chunks_exact(2).map(|c| f32::from_bits((u16::from_le_bytes([c[0], c[1]]) as u32) << 16)).collect(),
+    |                         ^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<2>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/loader/src/safetensors.rs:118:24
+    |
+118 |             "F16" => b.chunks_exact(2).map(|c| astral_quant::f16_to_f32(u16::from_le_bytes([c[0], c[1]]))).collect(),
+    |                        ^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<2>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+
+warning: `astral-loader` (lib) generated 3 warnings (run `cargo clippy --fix --lib -p astral-loader -- ` to apply 3 suggestions)
+    Checking astral-kernels v0.0.1 (/home/hhtele/inkling-lab-v3/scratch/merge/crates/kernels)
+warning: duplicated attribute
+    --> crates/kernels/src/inkling.rs:1137:13
+     |
+1137 |     #[allow(clippy::too_many_arguments)]
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: first defined here
+    --> crates/kernels/src/inkling.rs:1135:13
+     |
+1135 |     #[allow(clippy::too_many_arguments)]
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: remove this attribute
+    --> crates/kernels/src/inkling.rs:1137:13
+     |
+1137 |     #[allow(clippy::too_many_arguments)]
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#duplicated_attributes
+     = note: `#[warn(clippy::duplicated_attributes)]` on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> crates/kernels/src/inkling.rs:345:15
+    |
+345 |         outs: &mut [(&dyn Dev<f32>, Option<&mut dyn DevMut<f32>>, &mut QAct)],
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+    = note: `#[warn(clippy::type_complexity)]` on by default
+
+warning: this function has too many arguments (8/7)
+   --> crates/kernels/src/inkling.rs:573:5
+    |
+573 |     pub fn situ(&self, s: &Stream, gu: &impl Dev<f32>, act: &mut impl DevMut<f32>, n_ff: u32, slots: u32, beta: f32, lb: f32) -> Result<()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+    = note: `#[warn(clippy::too_many_arguments)]` on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> crates/kernels/src/inkling.rs:795:15
+    |
+795 |         jobs: &mut [(&GemvMatrix, &GemvMatrix, &dyn Dev<f32>, &dyn Dev<f32>, &mut dyn DevMut<f32>, &mut dyn DevMut<f32>)],
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> crates/kernels/src/inkling.rs:842:50
+    |
+842 |     pub fn rms_q8_multi(&self, s: &Stream, jobs: &mut [(&dyn Dev<f32>, &dyn Dev<f32>, Option<&mut dyn DevMut<f32>>, &mut QAct)], x_...
+    |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+
+warning: this function has too many arguments (8/7)
+    --> crates/kernels/src/inkling.rs:1188:5
+     |
+1188 |     pub fn moe_combine_t(&self, s: &Stream, y: &dyn Dev<f32>, w: &dyn Dev<f32>, out: &mut dyn DevMut<f32>, dim: u32, slots: u32, ntok: u32) -> Result<()> {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this pattern reimplements `Option::unwrap_or`
+    --> crates/kernels/src/ops.rs:1193:21
+     |
+1193 |               let r = match std::env::var("ASTRAL_GEMV_R").ok().and_then(|v| v.parse::<u32>().ok()) {
+     |  _____________________^
+1194 | |                 Some(r @ (1 | 2 | 4)) => r,
+1195 | |                 _ => 1, // fastest on H100 for every shape measured (Qwen3.8 and Inkling decode)
+1196 | |             };
+     | |_____________^ help: replace with: `std::env::var("ASTRAL_GEMV_R").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(1)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_unwrap_or
+     = note: `#[warn(clippy::manual_unwrap_or)]` on by default
+
+warning: this function has too many arguments (8/7)
+    --> crates/kernels/src/ops.rs:1240:5
+     |
+1240 |     fn raw(&self, stream: &Stream, m: &GemvMatrix, x: DevicePtr, x_stride: u32, y: DevicePtr, slots: u32, ids: DevicePtr) -> Result<()> {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+   --> crates/kernels/src/qwen.rs:134:5
+    |
+134 |     pub fn embed(&self, s: &Stream, table: &impl Dev<u16>, rows: u32, dim: u32, token: &impl Dev<i32>, out: &mut impl DevMut<f32>, ntok: u32) -> Result<()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: called `expect` on `scratch` after checking its variant with `is_some`
+   --> crates/kernels/src/qwen.rs:219:22
+    |
+218 | ... GDN_CHUNK_MIN && std::env::var_os("ASTRAL_GDN_RECUR").is_none() && std::env::var_os("ASTRAL_GDN_TWOPASS").is_some() && scratch.is_some() {
+    |                                                                                                                            ----------------- the check is happening here
+219 | ... = scratch.expect("checked");
+    |       ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: try using `if let` or `match`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary_unwrap
+    = note: `#[warn(clippy::unnecessary_unwrap)]` on by default
+
+warning: `astral-kernels` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p astral-kernels -- ` to apply 1 suggestion)
+    Checking astral-model v0.0.1 (/home/hhtele/inkling-lab-v3/scratch/merge/crates/model)
+warning: manually reimplementing `div_ceil`
+   --> crates/model/src/dspark.rs:513:30
+    |
+513 |                         2 => (k + j + 1) / 2,
+    |                              ^^^^^^^^^^^^^^^ help: consider using `.div_ceil()`: `(k + j).div_ceil(2)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_div_ceil
+    = note: `#[warn(clippy::manual_div_ceil)]` on by default
+
+warning: the loop variable `i` is used to index `cfg.swa`
+   --> crates/model/src/inkling.rs:349:18
+    |
+349 |         for i in 0..cfg.n_layer {
+    |                  ^^^^^^^^^^^^^^
+    |
+note: for this index operation
+   --> crates/model/src/inkling.rs:351:23
+    |
+351 |             let swa = cfg.swa[i];
+    |                       ^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_range_loop
+    = note: `#[warn(clippy::needless_range_loop)]` on by default
+help: consider using an iterator and `.enumerate()`
+    |
+349 -         for i in 0..cfg.n_layer {
+349 +         for (i, <item>) in cfg.swa.iter().enumerate().take(cfg.n_layer) {
+    |
+
+warning: redundant guard
+   --> crates/model/src/inkling.rs:839:32
+    |
+839 |             Some((t, _, _)) if t == 0.0 => [0u32; 4],
+    |                                ^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#redundant_guards
+    = note: `#[warn(clippy::redundant_guards)]` on by default
+help: try
+    |
+839 -             Some((t, _, _)) if t == 0.0 => [0u32; 4],
+839 +             Some((0.0, _, _)) => [0u32; 4],
+    |
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+    --> crates/model/src/inkling.rs:1972:27
+     |
+1972 |             let mut outs: Vec<(&dyn Dev<f32>, Option<&mut dyn DevMut<f32>>, &mut QAct)> = Vec::with_capacity(n_in);
+     |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+     = note: `#[warn(clippy::type_complexity)]` on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+    --> crates/model/src/inkling.rs:2003:27
+     |
+2003 | ...   let mut jobs: [(&GemvMatrix, &GemvMatrix, &dyn Dev<f32>, &dyn Dev<f32>, &mut dyn DevMut<f32>, &mut dyn DevMut<f32>); 3] = [
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+    --> crates/model/src/inkling.rs:2019:21
+     |
+2019 | ...   let mut rj: [(&dyn Dev<f32>, &dyn Dev<f32>, Option<&mut dyn DevMut<f32>>, &mut QAct); 3] = [(&*i0, norm(0)?, Some(n0), q0), ...
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+
+warning: manual implementation of `.is_multiple_of()`
+    --> crates/model/src/inkling.rs:2240:24
+     |
+2240 |     let starts_block = ip % cfg.attn_res_block == 0;
+     |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace with: `ip.is_multiple_of(cfg.attn_res_block)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_is_multiple_of
+     = note: `#[warn(clippy::manual_is_multiple_of)]` on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+    --> crates/model/src/inkling.rs:2273:23
+     |
+2273 | ...   let mut outs: [(&dyn Dev<f32>, Option<&mut dyn DevMut<f32>>, &mut QAct); 1] = [(&l.ffn_norm, Some(mn as &mut dyn DevMut<f32>...
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+
+warning: large size difference between variants
+   --> crates/model/src/qwen35.rs:90:1
+    |
+ 90 | /   enum Mixer {
+ 91 | | /     Linear {
+ 92 | | |         /// [in_proj_qkv; in_proj_z] stacked by rows.
+ 93 | | |         wqkvz: GemvMatrix,
+ 94 | | |         /// [in_proj_a; in_proj_b] (BF16), and an F32 copy for the prefill GEMM.
+...   | |
+101 | | |         out: GemvMatrix,
+102 | | |     },
+    | | |_____- the largest variant contains at least 736 bytes
+103 | | /     Full {
+104 | | |         /// [q_proj (query, gate per head); k_proj; v_proj] stacked by rows.
+105 | | |         wqkv: GemvMatrix,
+106 | | |         wo: GemvMatrix,
+107 | | |         q_norm: DeviceBuffer<f32>,
+108 | | |         k_norm: DeviceBuffer<f32>,
+109 | | |     },
+    | | |_____- the second-largest variant contains at least 368 bytes
+110 | |   }
+    | |___^ the entire enum is at least 736 bytes
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#large_enum_variant
+    = note: `#[warn(clippy::large_enum_variant)]` on by default
+help: consider boxing the large fields or introducing indirection in some other way to reduce the total size of the enum
+    |
+ 96 ~         wab32: Box<GemvMatrix>,
+ 97 |         conv: DeviceBuffer<f32>,
+...
+100 |         norm: DeviceBuffer<f32>,
+101 ~         out: Box<GemvMatrix>,
+    |
+
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/model/src/qwen35.rs:272:33
+    |
+272 |         let e16: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    |                                 ^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<2>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+    = note: `#[warn(clippy::chunks_exact_to_as_chunks)]` on by default
+
+warning: the loop variable `i` is used to index `cfg.full_attn`
+   --> crates/model/src/qwen35.rs:291:18
+    |
+291 |         for i in 0..cfg.n_layer {
+    |                  ^^^^^^^^^^^^^^
+    |
+note: for this index operation
+   --> crates/model/src/qwen35.rs:293:28
+    |
+293 |             let mixer = if cfg.full_attn[i] {
+    |                            ^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_range_loop
+help: consider using an iterator and `.enumerate()`
+    |
+291 -         for i in 0..cfg.n_layer {
+291 +         for (i, <item>) in cfg.full_attn.iter().enumerate().take(cfg.n_layer) {
+    |
+
+warning: `astral-model` (lib) generated 11 warnings (run `cargo clippy --fix --lib -p astral-model -- ` to apply 3 suggestions)
+    Finished `release` profile [optimized + debuginfo] target(s) in 32.91s
