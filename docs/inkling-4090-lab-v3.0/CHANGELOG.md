@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.95 · 2026-12-02
+
+- **LPW03 引擎 sidecar 与评测工具（运行前提交）**：fork `lpw-sidecar` `1568a9c`（main `1a143d1` + token-ids + `ASTRAL_LORA`）在每一遍的 Q / O 投影后加 f32 的 rank-8 增量；不设变量时前向不变。[lpw03_eval.py](tools/t52/lpw03_eval.py) / [lpw03_eval.sh](tools/t52/lpw03_eval.sh) 依次执行：零 B 逐字节门与 t45_sha，HF 对拍与可见性，然后跑 screen 与 dev，最后按冻结判定出结论。`lpw03_gen.py` 增加 split、子集和 LoRA 三个开关。训练导出补 `scale`。CPU 测试 eval 4 项、train 2 项、gen 13 项通过。
+
 ## v3.0.94 · 2026-12-02
 
 - **LPW03 首轮合同与训练脚本（运行前提交）**：[lpw03_contract.json](tools/t52/lpw03_contract.json)、[lpw03_train.py](tools/t52/lpw03_train.py)、[lpw03_train.sh](tools/t52/lpw03_train.sh)。E-S11 / E-W31 的 R1 学生按等有效 token 预算筛选，超参照 LPW v1 §9.2。评测改用引擎 LoRA sidecar（HF 生成太慢），sidecar 先过零 B 逐位、HF 对拍和可见性三道门。判定：screen R_E 3 时 W31 − S11 ≥ +2.0 pp 且 W31 ≥ B0 为 SIGNAL，否则 NO_BENEFIT。W33 等有信号后再做。CPU 测试 2 项通过，训练排在 queue k 之后。

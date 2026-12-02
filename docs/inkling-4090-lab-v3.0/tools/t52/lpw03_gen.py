@@ -35,7 +35,11 @@ HERE = Path(__file__).resolve().parent
 # scorer would then turn the ImportError into a 0 score
 sys.path.insert(0, str(HERE))
 CAP, BUDGET_S = 1024, 7200.0
-SPLITS = ("train", "dev")
+# Evaluation (lpw03_contract.json, v3.0.95): LPW03_SPLITS picks the splits, LPW03_LIMIT keeps the first N problems of each
+# family in each split, LPW03_LORA is handed to the server as ASTRAL_LORA (the engine sidecar). Unset: teacher generation.
+SPLITS = tuple(s for s in os.environ.get("LPW03_SPLITS", "train,dev").split(",") if s)
+LIMIT = int(os.environ.get("LPW03_LIMIT", "0") or 0)
+LORA = os.environ.get("LPW03_LORA", "")
 MSG_MODEL, CH_THINK, CH_FINAL = 200001, 200008, 200004
 END = (200010, 200006)
 CLASSES = ("pass", "truncated", "no_answer", "wrong")
@@ -56,7 +60,14 @@ def problems():
     got = hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     if got != want:
         sys.exit(f"data build {got} differs from data_contract.json {want}")
-    return [p for s in SPLITS for p in sorted(data[s], key=lambda p: p["id"])], got
+    out = []
+    for s in SPLITS:
+        ps, seen = sorted(data[s], key=lambda p: p["id"]), {}
+        for p in ps:
+            seen[p["family"]] = seen.get(p["family"], 0) + 1
+            if not LIMIT or seen[p["family"]] <= LIMIT:
+                out.append(p)
+    return out, got
 
 
 def spans(out):
@@ -173,6 +184,10 @@ def gen(astral, model, out, passes, port=18341):
     log = open(out / f"server_r{passes}.log", "a")
     env = {k: v for k, v in os.environ.items() if not k.startswith("ASTRAL_")}
     env["ASTRAL_PASSES"] = str(passes)
+    lora_sha = None
+    if LORA:
+        env["ASTRAL_LORA"] = LORA
+        lora_sha = sha(LORA)
     proc = subprocess.Popen([astral, "serve", model, "--no-draft", "--ctx", "2048", "--host", "127.0.0.1", "--port", str(port), "--name", "lpw03"],
                             env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     poll = GpuPoll()
@@ -188,6 +203,8 @@ def gen(astral, model, out, passes, port=18341):
                 if time.time() - t0 > 900:
                     sys.exit("server not ready")
                 time.sleep(2)
+        if LORA and "ASTRAL_LORA: rank" not in (out / f"server_r{passes}.log").read_text(errors="replace"):
+            sys.exit("ASTRAL_LORA set but the server did not report loading the sidecar")
         used = spent(out)
         with open(path, "a") as f:
             for p in probs:
@@ -215,7 +232,7 @@ def gen(astral, model, out, passes, port=18341):
                        "prompt_token_ids": ids, "prompt_ids_equal_engine": ids == r.get("prompt_token_ids"),
                        "channel_spans": spans(outp), "output_token_ids": outp, "content": ch.get("message", {}).get("content") or "",
                        "finish": ch.get("finish_reason"), "truncated": ch.get("stop_token_id") is None,
-                       "prefill_s": pre, "generation_s": max(wall - pre, 0.0), "wall_s": wall, "peak_mib": poll.peak()}
+                       "prefill_s": pre, "generation_s": max(wall - pre, 0.0), "wall_s": wall, "peak_mib": poll.peak(), "lora_sha256": lora_sha}
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 f.flush()
                 used += wall

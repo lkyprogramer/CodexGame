@@ -196,6 +196,7 @@ def train(model_dir, gen, arm, out):
         for tag, holder in (("q", attn.q_proj), ("o", attn.o_proj)):
             lora[f"core.{li}.{tag}.A"] = holder.linear.A.detach().float().cpu().contiguous()
             lora[f"core.{li}.{tag}.B"] = holder.linear.B.detach().float().cpu().contiguous()
+    lora["scale"] = torch.tensor([2.0])  # alpha / r, read by the engine sidecar (ASTRAL_LORA)
     save_file(lora, str(out / "lora.safetensors"), metadata={"rank": "8", "alpha": "16", "scale": "2.0", "arm": arm, "layers": "6-17", "targets": "q_proj.linear o_proj.linear"})
     back = load_file(str(out / "lora.safetensors"))
     check("export reloads bit-identical", set(back) == set(lora) and all(torch.equal(back[k], lora[k]) for k in lora), len(lora))
