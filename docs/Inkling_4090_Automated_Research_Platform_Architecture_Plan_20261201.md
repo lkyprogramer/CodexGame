@@ -521,6 +521,8 @@ CLI 在普通文件中保存固定来源、被接受的结构化分析及证据�
 
 连续批处理和 EXLR8 首次匹配时先返回已有处置及重开条件。前者需要真实同时就绪的请求和算得过来的显存、延迟预算；后者需要具体的容量用途，或 T53 提供可节省专家读取的证据。新 URL 只新增来源，出现满足条件的新证据后才重开原条目。[连续批处理的重开条件](Inkling_4090_Engine_Optimization_Assessment_20261201.md#reopen-batching) · [G8-07 的重开条件](Inkling_4090_Engine_Optimization_Assessment_20261201.md#reopen-exlr8)
 
+12 月 2 日实际收到的九份初稿可作为 T63-B 首次验收输入。清单用原稿哈希关联固定版一手来源、机制、已有任务及离线回执。例如 tqLLM 同时命中 KVX 的前缀复用和 T55 的投机轮长，二者各有对照。HF 的同一来源保留稳定版与开发版的计时差异。按本周首次入库、同一来源同版本去重，三个独立新来源已达到 07 的来源数量条件，T63-B 仍登记为 DEFERRED。本次用现有 JSON 验证了三个固定来源、一个重复链接及一个未知版本。已知版本返回现有任务和回执，未知版本返回空结果。[本机固定输入与回执](../../inkling-4090-research-corpus/snapshots/20261202_lunwen/manifest.json) · [已核对的机制与取舍](Inkling_4090_Source_Research_Supplement_20261201.md#dec02-mechanisms) · [本机查询回执](../../inkling-4090-research-corpus/snapshots/20261202_lunwen/source-lookup.json)
+
 遇到此前没有见过、但具有同样语义的新论文，只换来源、父方法和允许变化的参数即可触发已有配方。反之，识别不了时明确输出“哪项新读写语义/哪个 reference 未定义”。用新论文测试框架的价值，就看能否自动分清这两类情况。
 
 <a id="delivery"></a>
