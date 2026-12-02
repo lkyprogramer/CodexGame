@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # K22-A step 1 (k22a_s1_contract.json), committed before it runs: identity of prefill logits (base vs candidate),
 # selftest and t45_sha of the candidate, then prefill timing; verdict by k22a_s1_sum.py.
-# usage: k22a_s1.sh BASE_ASTRAL CANDIDATE_ASTRAL
+# usage: k22a_s1.sh BASE_ASTRAL CANDIDATE_ASTRAL     (K22A_CONTRACT: the frozen contract recorded in identity.txt;
+#        default k22a_s1_contract.json, step 1b passes k22a_s1b_contract.json)
 set -u
 source "$HOME/inkling-lab-v3/env.sh"
 TOOLS=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
@@ -11,7 +12,7 @@ O="$LAB/runs/k22/s1_$(date -u +%Y%m%dT%H%M%SZ)"; mkdir -p "$O" && echo "$O" > "$
 echo "$O"
 [ -x "$BASE" ] && [ -x "$CAND" ] || { echo "missing executable" >&2; exit 1; }
 guard > "$O/guard_before.txt" 2>&1 || exit 3
-{ sha256sum "$BASE" "$CAND" "$A1" "$TOOLS/k22a_s1.sh" "$TOOLS/k22a_s1_sum.py" "$TOOLS/k22a_s1_contract.json"; date -u +%FT%TZ; } > "$O/identity.txt"
+{ sha256sum "$BASE" "$CAND" "$A1" "$TOOLS/k22a_s1.sh" "$TOOLS/k22a_s1_sum.py" "${K22A_CONTRACT:-$TOOLS/k22a_s1_contract.json}"; date -u +%FT%TZ; } > "$O/identity.txt"
 "$PY" -I - "$LAB/runs/t17/inputs/ids.json" "$O" <<'E'
 import json, sys
 ids = json.load(open(sys.argv[1]))

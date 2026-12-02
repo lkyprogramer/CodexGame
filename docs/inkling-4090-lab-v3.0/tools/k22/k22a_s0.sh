@@ -20,8 +20,10 @@ for L in ${K22A_LENGTHS:-32768 130944}; do
   if (( L >= 130944 )); then e+=(ASTRAL_KV8=1); kv=KV8; fi
   "${e[@]}" timeout 1200 nsys profile --trace=cuda --cuda-graph-trace=node --sample=none --cpuctxsw=none -f true -o "$O/k22a_$L" "$AST" generate "$A1" 1 "@$IDS/p$L.ids" > "$O/k22a_$L.log" 2>&1
   echo "nsys $L rc=$? $(grep -m1 'prompt' "$O/k22a_$L.log")" | tee -a "$O/STATUS"
+  # v3.0.101: the kernel-sum CSV is optional; an nsys stats failure (usage error at 32,768 in v3.0.100) no longer
+  # skips the analysis, which reads the sqlite export.
   nice -n 10 nsys export --type sqlite -f true -o "$O/k22a_$L.sqlite" "$O/k22a_$L.nsys-rep" > "$O/export_$L.err" 2>&1 &&
-  nice -n 10 nsys stats -r cuda_gpu_kern_sum -f csv -o "$O/k22a_$L" "$O/k22a_$L.nsys-rep" > "$O/stats_$L.err" 2>&1 &&
+  { nice -n 10 nsys stats --force-export=true -r cuda_gpu_kern_sum -f csv -o "$O/k22a_$L" "$O/k22a_$L.sqlite" > "$O/stats_$L.err" 2>&1 || echo "stats $L rc=$? (CSV only)" >> "$O/STATUS"; } &&
   python3 -I "$TOOLS/k22a_s0.py" analyse "$O/k22a_$L.sqlite" "$CFG" "$L" $kv > "$O/summary_$L.json" 2> "$O/analyse_$L.err"
   a=$?; echo "analyse $L rc=$a" | tee -a "$O/STATUS"
   [ "$a" = 0 ] && rm -f "$O/k22a_$L.nsys-rep" "$O/k22a_$L.sqlite"

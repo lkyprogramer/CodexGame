@@ -1,0 +1,23 @@
+{
+ "stage": "K22-A step 1b (v3.0.101): step 1's register prefetch plus ldmatrix fragments and a bulk-tile logits path in the prefill attention kernels",
+ "frozen": "2026-12-02, after step 1's NO_BENEFIT (130,944 -4.79% against -5%, 200,704 -6.68%) and before any run of this candidate. The gates and numbers are step 1's (k22a_s1_contract.json), measured against the same base; step 1's threshold is not relaxed, 1b is a new candidate with more change judged by the same frozen gates",
+ "candidate": "fork branch k22a-s1b 06e4bba (5be31e2 + 06e4bba, on main 1a143d1), runs/k22/astral-06e4bba, sha256 400b370685f6ca3cc2d462162fd3350c9aac5ec40a5c5a87f26d7f6261313864; ptxas sm_89: KV8 kernel 255 registers, f16 kernel 216, no spills, 34,816 B shared, 2 blocks per SM",
+ "changed": "both prefill kernels (f16 and KV8): QK^T B fragments by one ldmatrix.x2 per k-step (was two 32-bit shared loads), PV fragments by one ldmatrix.x4.trans per two output column blocks (was one x2 each), and a bulk-tile logits path without the per-key mask and distance tests when there is no window and the whole tile lies past the relative-bias extent from the block's first query. MMA inputs, MMA order and logit arithmetic are unchanged. The f16 kernel changes too, so the f16 identity lengths now test it and the 32,768 timing is reported, not a control",
+ "base": "fork main 1a143d1, runs/merge/astral-1a143d1 (dec03496..., the G2-checked binary)",
+ "harness": "k22a_s1.sh BASE CANDIDATE with K22A_CONTRACT pointing here (identity only); verdict by k22a_s1_sum.py, unchanged",
+ "gates": {
+  "ident": "dump-final-logits with ASTRAL_DUMP_KINDS=prefill, one process per arm and manifest: f16 lengths 2048 4097 32768 65536 and KV8 lengths 65537 130944 200704; every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 110 / 110",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "in every timed run the generated tokens equal the base arm's",
+  "time": "generate n 2, 3 rounds, arm order swapped in even rounds, 'prompt N tok in X s' at KV8 130944, KV8 200704 and f16 32768 (reported). KEEP needs median(base) - median(candidate) >= 5% of median(base) at 130944 and, at 200704, median(candidate) <= median(base) + the larger max-min spread of the two arms"
+ },
+ "verdict": {
+  "KEEP": "every gate: G2 (g2_candidate.sh) on the candidate; fork main moves only after G2 passes, rebased onto whatever main is then (T55 may land first) with a rebuild, selftest, t45_sha and G2 of the combined binary",
+  "NO_BENEFIT": "ident, selftest, t45 and tokens pass, a time gate fails: the branch stays unmerged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "expected": "inference only: step 1 measured about 1.17x on 130,944 global attention; fewer shared-load instructions and no per-key tests on bulk tiles may add 5-15% to attention speed, i.e. 130,944 prefill about -6% to -9% in total",
+ "budget_gpu_h": 0.5
+}
