@@ -37,5 +37,17 @@
   "N-B0 generation with DynamicCache has not been run for the loop model; a checks it before any use",
   "the engine needs t52-token-ids on top of the current main; that merge is checked with the t45 / SHA gates before branch E generates",
   "LPW01 lengths come from the LPW01 problem set; the LPW03 pool is different, so truncation rates are re-measured in t0 b / c"
- ]
+ ],
+ "runner_v3_0_85": {
+  "written": "2026-12-02, after T0 chose branch E (v3.0.84) and before any teacher generation; the runner is committed before it runs",
+  "runner": "tools/t52/lpw03_gen.sh with lpw03_gen.py (identity / gen / score / check); CPU tests in test_lpw03_gen.py",
+  "executable": "runs/t52/astral-tokids-cb1b8e4, the executable T0 c measured (fork t52-token-ids on main 43de30f), checked again with t45_sha.sh before generation. Commits merged into main after it (C1K, chance policy, the KVX-03a selftest) change only speculative paths and the selftest, not plain --no-draft decode (inference); the teachers do not wait for them",
+  "problems": "train 1,024 + dev 128 by id, R1 then R3; a restarted run skips ids already written",
+  "timing": "the API has no timing fields: prefill_s is the wall clock of a separate max_tokens = 1 request on the same prompt, generation_s the main request's wall clock minus prefill_s; peak_mib is the GPU's memory.used polled every 1 s during the main request (Strata stopped). These are record fields, not gates",
+  "failure_class": "pass | truncated (no stop token within the cap) | no_answer (no parsable answer for the family: ANSWER line, JSON object or code block) | wrong",
+  "base_identity": "model id, hf_revision and shard SHA-256 from models.lock.json (verified by ms_fetch at download); shard sizes are rechecked, the shards are not rehashed",
+  "content": "the API's final-channel content is stored with the ids and is what the scorer reads; channel_spans lists every thinking and final span inside output_token_ids",
+  "budget_guard": "no new problem starts once the main-request wall clock over both depths reaches 7,200 s; the run then stays INCOMPLETE and LPW03 is recorded as BLOCKED on budget. Expected about 5,900 s (T0 c mean wall per family x quota, inference)",
+  "done_when": "check prints COMPLETE: 1,152 trajectories per depth, one identity, none over 1,024 tokens, prompt ids equal to the engine's, data build equal, every record classed; pairing.json lists the S11 / W31 train ids (both depths stopped) and the dev ids"
+ }
 }

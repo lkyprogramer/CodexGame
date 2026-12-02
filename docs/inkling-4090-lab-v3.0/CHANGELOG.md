@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.85 · 2026-12-02
+
+- **LPW03 E 分支教师生成脚本（运行前提交）**：[lpw03_gen.sh](tools/t52/lpw03_gen.sh) 与 [lpw03_gen.py](tools/t52/lpw03_gen.py) 按 teacher_contract.json 生成 train 1,024 + dev 128 的 R1 / R3 轨迹，记录 B1 字段，然后在沙箱里打分并检查完整性与 S11 / W31 配对。合同追加 `runner_v3_0_85`，写明可执行文件、计时方法、失败类、身份来源和 7,200 s 预算守卫。CPU 测试 11 项通过。排在 T55c 记账、C1K + chance 合入、K22-A 第 0 步之后运行。
+
 ## v3.0.84 · 2026-12-02
 
 - **LPW03 T0 完成，判 E（train 1,024）**：修复后 HF 重跑的 a 项按冻结门 FAIL（4 / 8 例一致率 < 0.98 或 margin > 0.05，最大 0.111），且 N 的预算投影 94.86 GPU h 远超 2.0 上限；E 预计 1.74 GPU h。原始记录入库 [tools/t52/results/t0_20261202T111048Z](tools/t52/results/t0_20261202T111048Z/report.txt)。下一步写引擎教师生成脚本。
