@@ -1,0 +1,71 @@
+{
+ "task": "T55d (v3.0.90): held-out check of the chance window at long context, the only place T55c found a gain",
+ "frozen": "2026-12-02, after T55c (NO_BENEFIT: short bucket 1.0155 < 1.03, long buckets 1.027-1.170) and before any T55d run. The threshold 32,768 was chosen after seeing T55c, so only prompts T55 W and T55c did not use count here",
+ "executable": "runs/t55c/astral-b9894b4, the T55c executable (sha256 dd1f54f7f472c2a248c5db3f22db25579d24bfc7bb17d3a9f570b38162434059, checked before the run); its unit test and t45_sha passed in T55c. Every T55d prompt is at least 32,768 tokens, so ASTRAL_SPEC_POLICY=chance there behaves as the position-gated default would",
+ "arms": {
+  "burst": "ASTRAL_SPEC_POLICY unset (the production default)",
+  "chance": "ASTRAL_SPEC_POLICY=chance"
+ },
+ "requests": "greedy (no ASTRAL_SAMPLE), DFlash2 draft, k 7, adaptive",
+ "buckets": [
+  {
+   "id": "32k",
+   "len": 32768,
+   "offsets": [
+    20000,
+    125000,
+    230000
+   ]
+  },
+  {
+   "id": "64k",
+   "len": 65536,
+   "offsets": [
+    80000,
+    160000
+   ]
+  },
+  {
+   "id": "128k",
+   "len": 130944,
+   "offsets": [
+    40000,
+    120000
+   ],
+   "kv8": true
+  },
+  {
+   "id": "200k",
+   "len": 204800,
+   "offsets": [
+    25000,
+    95000
+   ],
+   "kv8": true
+  }
+ ],
+ "corpus": "runs/t17/inputs/ids.json (310,761 tokens) as T55 W / T55c; window starts differ from W's (32k 0 / 100000 / 200000, 64k 0 / 120000 / 240000, 128k 0 / 179000, 200k 0 / 105000) and T55c's (32k 50000 / 150000 / 270000, 64k 30000 / 200000, 128k 90000 / 150000, 200k 50000 / 80000), so every prompt ends at a new position",
+ "generate_tokens": 512,
+ "reps": 3,
+ "order": "per case: burst then chance for an even case index, chance then burst for an odd one",
+ "metric": "decode tok/s of each 'run i:' line, median of the 3 runs per arm",
+ "gates": {
+  "executable": "sha256 of the executable equals the T55c one",
+  "identity": "every case: the chance arm's spec tokens equal the burst arm's",
+  "engaged": "in at least one case the chance arm's round k sequence differs from the burst arm's",
+  "benefit": "geometric mean of chance / burst median tok/s: 32k, 64k, 128k and 200k each >= 1.00, and the geometric mean of the four bucket means >= 1.03"
+ },
+ "numbers": {
+  "reps": 3,
+  "bucket_min": 1,
+  "overall_min": 1.03
+ },
+ "verdict": {
+  "PASS": "every gate: the fork gets the chance window as the default for greedy DFlash2 requests from position 32,768 (ASTRAL_SPEC_CHANCE_FROM, DSpark excluded) with a unit test of the gate, then selftest, t45_sha and G2 before fork main moves",
+  "NO_BENEFIT": "executable, identity and engaged pass, a benefit gate fails: T55 closes NO_BENEFIT and the chance branch stays unmerged",
+  "FAIL": "executable differs or the policy never engaged",
+  "INVESTIGATE": "an identity difference: no verdict until the first differing token is explained",
+  "INVALID": "a missing or malformed run, rc != 0, or fewer than 3 runs in an arm"
+ },
+ "budget_gpu_h": 0.9
+}
