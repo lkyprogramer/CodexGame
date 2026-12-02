@@ -1,0 +1,147 @@
+{
+  "task": "T55 W",
+  "version": "v3.0.79",
+  "frozen": "before the W run; buckets, configs, cost rules and decision thresholds do not change after results are seen",
+  "question": "On the current binary, what do fixed-k rounds cost per context bucket, how far is the burst policy from the per-round oracle at 32K-200K, and does an online policy (depth-conditional acceptance, or DFlash2 chance truncation) estimate a gain worth implementing?",
+  "engine": {
+    "fork_branch": "t55-chance",
+    "base": "43de30f",
+    "commit": "f885739",
+    "change": "ASTRAL_SPEC_LOG_CHANCE adds the DFlash2 selector chances of each round's drafts to ASTRAL_SPEC_LOG, read before the timed part of the round; off by default"
+  },
+  "target": "$MODELS/unsloth/Mainline_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf",
+  "drafts": {
+    "df2": {
+      "dir": "$MODELS/dflash2",
+      "burst_k": 7
+    },
+    "dsp": {
+      "dir": "$MODELS/inkling-native",
+      "burst_k": 6,
+      "max_context": 114688
+    }
+  },
+  "decoding": "greedy (T = 0, the T60 / Pi profile)",
+  "buckets": [
+    {
+      "id": "short",
+      "source": "W2 V8 chat prompts p00 p03 p07 p12 (thinking effort 0.9)",
+      "prompts": [
+        "p00",
+        "p03",
+        "p07",
+        "p12"
+      ],
+      "drafts": [
+        "df2",
+        "dsp"
+      ]
+    },
+    {
+      "id": "32k",
+      "len": 32768,
+      "offsets": [
+        0,
+        100000,
+        200000
+      ],
+      "drafts": [
+        "df2",
+        "dsp"
+      ]
+    },
+    {
+      "id": "64k",
+      "len": 65536,
+      "offsets": [
+        0,
+        120000,
+        240000
+      ],
+      "drafts": [
+        "df2",
+        "dsp"
+      ]
+    },
+    {
+      "id": "128k",
+      "len": 130944,
+      "offsets": [
+        0,
+        179000
+      ],
+      "drafts": [
+        "df2"
+      ],
+      "note": "f16 K/V (capacity under MAX_CONTEXT); DSpark does not fit"
+    },
+    {
+      "id": "200k",
+      "len": 204800,
+      "offsets": [
+        0,
+        105000
+      ],
+      "drafts": [
+        "df2"
+      ],
+      "note": "KV8 (capacity above MAX_CONTEXT)"
+    }
+  ],
+  "long_source": "$LAB/runs/t17/inputs/ids.json (310761 tokens of repository text), slice [offset, offset + len)",
+  "runs": {
+    "cost": "fixed k = 1..7 (ASTRAL_SPEC_FIXED=1), 256 tokens, the bucket's first prompt, each draft; c(k) = median round ms",
+    "acc": "fixed k = 7, 512 tokens, every prompt, each draft; DFlash2 also logs chances; the first prompt's DFlash2 run keeps the plain check (plain step cost and spec == plain)",
+    "burst": "default policy, k = burst_k, 512 tokens, every prompt, each draft"
+  },
+  "estimates": {
+    "tps": "tokens over summed round ms (sum(acc + 1) / sum(ms)); HTTP and client overhead excluded on every side",
+    "plain_step": "ms per token of the plain decode in the check run",
+    "oracle": "along each fixed-k7 round: verify exactly its accepted count a (plain step when a = 0); upper bound, not a policy",
+    "fixed": "along each fixed-k7 round: tokens min(a, k) + 1 at c(k)",
+    "policy_depth": "online depth-conditional acceptance r_j with exponential decay lambda; each round picks L in 0..7 maximising (1 + sum_{j<=L} prod_{i<=j} r_i) / cost(L), cost(0) = plain step; after the round, depths 1..min(a, L) count as accepted and depth a + 1 (when a < L) as rejected; r_j starts at 0.5; after 8 consecutive plain steps the next round verifies one draft (probe)",
+    "policy_chance": "DFlash2 only: L = the largest j <= 7 with prod_{i<=j} chance_i >= tau, L = 0 (plain step) when chance_1 < tau",
+    "simulation": "along the fixed-k7 trajectory: tokens min(a, L) + 1 at cost(L); the drafts of a shorter window are the first L of the k7 drafts (DFlash2 drafts a block at once; DSpark drafts greedily in order), the next round's start is taken from the k7 run (T21's approximation)",
+    "grids": {
+      "lambda": [
+        0.8,
+        0.9,
+        0.95,
+        0.99
+      ],
+      "tau": [
+        0.05,
+        0.1,
+        0.2,
+        0.3,
+        0.4,
+        0.5,
+        0.6,
+        0.7,
+        0.8,
+        0.9
+      ]
+    },
+    "cross_fit": "per bucket and draft: prompts split by index parity; the parameter with the highest tps on one fold scores the other fold; the estimate pools both folds"
+  },
+  "decisions": {
+    "prune": "07 T55: a bucket and draft whose oracle bound over burst is below 1.5% keeps only plain / draft-source gating (dynamic k pruned there)",
+    "implement": "a policy qualifies for an engine implementation (behind a switch, with its own paired end-to-end gate) when its cross-fitted estimate beats burst by >= 3% in at least 2 bucket-draft cells and loses no more than 1% in any cell",
+    "otherwise": "NO_BENEFIT for that policy; the cost table and the per-bucket bounds are kept for later planning"
+  },
+  "validity": {
+    "runs": "every planned run rc 0 with its round log",
+    "fixed": "fixed-k logs use only k; the DFlash2 k7 logs carry 7 chances per round in (0, 1]",
+    "check": "each check run reports spec output equal to plain greedy for all 512 tokens",
+    "min_rounds": 20,
+    "invalid_means": "no decision; fix and rerun"
+  },
+  "budget": {
+    "gpu_hours_max": 1.5
+  },
+  "n": {
+    "cost": 256,
+    "acc": 512,
+    "burst": 512
+  }
+}
