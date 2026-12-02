@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.94 · 2026-12-02
+
+- **LPW03 首轮合同与训练脚本（运行前提交）**：[lpw03_contract.json](tools/t52/lpw03_contract.json)、[lpw03_train.py](tools/t52/lpw03_train.py)、[lpw03_train.sh](tools/t52/lpw03_train.sh)。E-S11 / E-W31 的 R1 学生按等有效 token 预算筛选，超参照 LPW v1 §9.2。评测改用引擎 LoRA sidecar（HF 生成太慢），sidecar 先过零 B 逐位、HF 对拍和可见性三道门。判定：screen R_E 3 时 W31 − S11 ≥ +2.0 pp 且 W31 ≥ B0 为 SIGNAL，否则 NO_BENEFIT。W33 等有信号后再做。CPU 测试 2 项通过，训练排在 queue k 之后。
+
 ## v3.0.93 · 2026-12-02
 
 - **GPT 12-02 反馈核对**（07 执行记录）。T54 已在 v3.0.91 合入 main，反馈说“还没进主线”是过时信息；两例变慢和工具例 512 token 的限制补进了 T54 行。T55c 已实测为 NO_BENEFIT，T55 没有计入收益。LPW03 的 HF 修复重跑在 v3.0.84 已完成，E 分支有两条互不依赖的理由，照常执行。
