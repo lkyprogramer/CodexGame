@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.83 · 2026-12-02
+
+- T55 第 2 步的构建失败：`572d9de` 把 `CHANCE_TAU_DEFAULT` 插在 `#[derive]` 与 `struct Policy` 之间（E0774），提交时没有编译。fork `b9894b4` 只移动这个常量；合同的 executable 改为 `b9894b4`，门与数字不变，运行排在 LPW03 T0 的 HF 重跑之后。
+
 ## v3.0.82 · 2026-12-02
 
 - **T54 第 2 步（C1K 端到端）PASS**：fork `fd43051`，对话 48 例 tok/s 几何均值 1.0714（门 1.03；三档 1.094 / 1.056 / 1.065），lf32k 1.017，工具 1.032；两臂 63 例输出逐 token 相同，selftest 的 C1K 用例逐位一致。原始结果入库 [tools/t54/results/k_20261202T112056Z-9UBYdP](tools/t54/results/k_20261202T112056Z-9UBYdP/summary.txt)，控制机复算逐字节相同。合入 main 前与 T55 的 chance 一起过一次 `t16_g2.sh`。
