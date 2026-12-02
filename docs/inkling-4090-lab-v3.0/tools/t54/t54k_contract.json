@@ -1,0 +1,97 @@
+{
+  "task": "T54 step 2: C1K in the DFlash2 candidate selector, end-to-end gate",
+  "frozen": "2026-12-02, before the C1K executable is built or run",
+  "executable": "fork branch t54-c1k on main 43de30f: astral_df2_select draws draft t at temperature rho * T with astral_ink_sample's Philox-Gumbel noise for position anchor + t; ASTRAL_DF2_C1K=<rho> selects the arm (greedy requests are unchanged)",
+  "arms": {
+    "off": "0",
+    "on": "0.75"
+  },
+  "rho_source": "T54 offline gate (run 20261202T084843Z): cross-fitted rho 0.75 in both folds",
+  "prompts": "the T54 run's inputs/<group>.ids, each checked against its inputs/prompts.json sha256",
+  "groups": {
+    "chat": [
+      "p00",
+      "p01",
+      "p02",
+      "p03",
+      "p04",
+      "p05",
+      "p06",
+      "p07",
+      "p08",
+      "p09",
+      "p10",
+      "p11",
+      "p12",
+      "p13",
+      "p14",
+      "p15"
+    ],
+    "long": [
+      "lf32k"
+    ],
+    "tool": [
+      "SF002",
+      "SF004",
+      "BF002",
+      "RE004"
+    ]
+  },
+  "settings": [
+    {
+      "id": "s1",
+      "temperature": 1,
+      "top_p": 1
+    },
+    {
+      "id": "s2",
+      "temperature": 0.7,
+      "top_p": 1
+    },
+    {
+      "id": "s3",
+      "temperature": 1,
+      "top_p": 0.9
+    }
+  ],
+  "seed": 20261202,
+  "seed_note": "a new seed, not T54's 42, so the gate does not reuse the trajectories rho was chosen on",
+  "generate_tokens": 512,
+  "draft": {
+    "k": 7,
+    "policy": "adaptive burst rule (the production default; ASTRAL_SPEC_FIXED unset)"
+  },
+  "reps": 3,
+  "order": "per case: off then on for an even case index, on then off for an odd one (index in plan order)",
+  "check_cases": [
+    "p00_s1",
+    "p05_s2",
+    "p10_s3",
+    "lf32k_s1"
+  ],
+  "check_note": "these run with the plain-decoding check (ASTRAL_SPEC_NO_CHECK unset) in both arms; reported, the identity gate covers correctness",
+  "metric": "decode tok/s of each 'run i:' line, median of the 3 runs per arm; tokens per round from the same lines",
+  "gates": {
+    "selftest": "astral selftest exits 0 and reports the astral_df2_select C1K cases (draft == target sample, bit-identical greedy) as passing",
+    "greedy": "t45_sha.sh with the C1K executable as candidate exits 0 (T = 0 never takes the C1K path)",
+    "identity": "every case (all families): the on arm's spec tokens equal the off arm's; the target's samples depend only on logits, seed and position, so the draft cannot change them",
+    "benefit_chat": "48 chat cases: geometric mean of on / off median decode tok/s >= 1.03, and >= 1.00 within each of s1, s2, s3",
+    "benefit_long": "3 lf32k cases: geometric mean >= 0.99",
+    "tool": "reported only (outputs end within about 70 tokens and generation continues past the stop; T54 saw C1K below C1 in the tool channel)"
+  },
+  "numbers": {
+    "chat_min": 1.03,
+    "setting_min": 1,
+    "long_min": 0.99,
+    "reps": 3
+  },
+  "verdict": {
+    "PASS": "selftest, greedy, identity and both benefit gates pass: merge t54-c1k into fork main with the 0.75 default, then t16_g2.sh on the shared checkout before the package records it",
+    "NO_BENEFIT": "selftest, greedy and identity pass, a benefit gate fails: the branch stays unmerged and main keeps the greedy selector",
+    "FAIL": "selftest or greedy fails",
+    "INVESTIGATE": "an identity difference: no verdict until the first differing position is explained (dump and compare); any fix is committed before a rerun",
+    "INVALID": "a missing or malformed run, rc != 0, a prompt hash mismatch, or fewer than 3 runs in an arm"
+  },
+  "budget_gpu_h": 1.25,
+  "budget_note": "63 cases x 2 arms, one process each (about 13 s of weights loading), 3 runs of 512 tokens"
+}
