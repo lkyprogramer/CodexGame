@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.84 · 2026-12-02
+
+- **LPW03 T0 完成，判 E（train 1,024）**：修复后 HF 重跑的 a 项按冻结门 FAIL（4 / 8 例一致率 < 0.98 或 margin > 0.05，最大 0.111），且 N 的预算投影 94.86 GPU h 远超 2.0 上限；E 预计 1.74 GPU h。原始记录入库 [tools/t52/results/t0_20261202T111048Z](tools/t52/results/t0_20261202T111048Z/report.txt)。下一步写引擎教师生成脚本。
+- **K23 第 0 步（零 GPU）**：T53 的 1K decode 表中 AttnRes 深度混合类每步 609 µs、controller 类 437 µs。mix 类在 decode 时每个 query 只用一个 CTA，把全部深度状态读两遍。推断上界：1K plain decode 约 +6%。第 1 步候选（多 CTA 两级归约，或寄存器缓存单遍）记入 04。
+
 ## v3.0.83 · 2026-12-02
 
 - T55 第 2 步的构建失败：`572d9de` 把 `CHANCE_TAU_DEFAULT` 插在 `#[derive]` 与 `struct Policy` 之间（E0774），提交时没有编译。fork `b9894b4` 只移动这个常量；合同的 executable 改为 `b9894b4`，门与数字不变，运行排在 LPW03 T0 的 HF 重跑之后。
