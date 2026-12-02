@@ -1,0 +1,273 @@
+{
+  "task": "T54",
+  "version": "v3.0.79",
+  "frozen": "before any T54 GPU run; thresholds, grid, cases and controls do not change after results are seen",
+  "question": "At T > 0, does a DFlash2 draft that shares the target's Philox-Gumbel noise (C1K) raise first-position acceptance over the deterministic draft (C1) enough to write a kernel?",
+  "engine": {
+    "fork_branch": "t54-df2-dump",
+    "base": "43de30f",
+    "export": "dump-verify-logits with ASTRAL_SPEC_FIXED=1 ASTRAL_DUMP_VERIFY_ALL_ROWS=1 ASTRAL_DUMP_DF2=1: every verify row and the DFlash2 top-16 candidates, head logits, selector gates and chances of each round",
+    "note": "the export is diagnostic only; the default numeric path is unchanged"
+  },
+  "draft": {
+    "dir": "$MODELS/dflash2",
+    "k": 7,
+    "policy": "ASTRAL_SPEC_FIXED=1 (every round verifies 7 drafts) in generation and in the dump"
+  },
+  "target": "$MODELS/unsloth/Mainline_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf",
+  "seed": 42,
+  "control_seed": 43,
+  "generate_tokens": 512,
+  "stop_tokens": [
+    200006
+  ],
+  "settings": [
+    {
+      "id": "s1",
+      "temperature": 1,
+      "top_p": 1,
+      "why": "generation_config.json of the native checkpoint (do_sample, temperature 1.0)"
+    },
+    {
+      "id": "s2",
+      "temperature": 0.7,
+      "top_p": 1,
+      "why": "T50 setting"
+    },
+    {
+      "id": "s3",
+      "temperature": 1,
+      "top_p": 0.9,
+      "why": "T50 setting"
+    }
+  ],
+  "groups": {
+    "chat": {
+      "ids": "$LAB/runs/w2/LATEST/t13/p00.ids .. p15.ids (the frozen W2 V8 prompts, thinking effort 0.9)",
+      "names": [
+        "p00",
+        "p01",
+        "p02",
+        "p03",
+        "p04",
+        "p05",
+        "p06",
+        "p07",
+        "p08",
+        "p09",
+        "p10",
+        "p11",
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ]
+    },
+    "tool": {
+      "names": [
+        "SF002",
+        "SF004",
+        "BF002",
+        "RE004"
+      ],
+      "source": "docs/qwen38-coding-benchmark-4090-v1.0.0/tasks/<id>/prompt.md and workspace/<first allowed change>, sha256 of prompt.md checked against tools/t60/tiny.json",
+      "messages": "system prompt below, user = prompt.md, assistant = one read tool call of the first allowed file, tool = that workspace file; the model continues from there",
+      "reasoning_effort": "none (the T60 profile)",
+      "approximation": "the system prompt and tool schemas imitate Pi's six tools; they are not Pi's exact text",
+      "system": "You are a coding agent working inside a repository. Use the tools to inspect files and to make changes. Keep edits minimal and correct.",
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "offset": {
+                "type": "integer"
+              },
+              "limit": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
+        },
+        {
+          "name": "grep",
+          "description": "Search file contents with a regular expression",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "pattern": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "glob": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pattern"
+            ]
+          }
+        },
+        {
+          "name": "find",
+          "description": "Find files by glob pattern",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "pattern": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pattern"
+            ]
+          }
+        },
+        {
+          "name": "ls",
+          "description": "List a directory",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "edit",
+          "description": "Replace exact text in a file",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "oldText": {
+                "type": "string"
+              },
+              "newText": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "oldText",
+              "newText"
+            ]
+          }
+        },
+        {
+          "name": "bash",
+          "description": "Run a shell command",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "timeout": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "command"
+            ]
+          }
+        }
+      ]
+    },
+    "long": {
+      "names": [
+        "lf32k",
+        "lf128k"
+      ],
+      "source": "$LAB/runs/t17/inputs/lf32k.tsv and lf128k.tsv: the first length of each line is the prompt (32704 and 131008 tokens of repository text)"
+    }
+  },
+  "metrics": {
+    "unit": "one verify round; its first position P = round start + 1 is predicted by verify row 0 and draft row 1",
+    "p": "target sampling distribution at P: softmax(logits / T) restricted to the engine's top-p nucleus (astral_ink_sample), computed in float64 from the dumped float32 row",
+    "q": "softmax(score / Td) over the 16 DFlash2 candidates of row 1, score = cap tanh((cand_v + sum_r succ[c][r] pred[prev][r] gate[r]) / cap), prev = the round's anchor",
+    "C1": "p(d1), d1 = the deterministic draft (the selector's argmax); the current engine's first-position acceptance at T > 0",
+    "C1K": "shared-Gumbel match probability sum_c 1 / (sum_{j in top16} max(p_j/p_c, q_j/q_c) + p_out/p_c), p_out = target mass outside the 16 candidates; exact for independent Gumbel noise shared by token id",
+    "C2": "sum_c min(p_c, q_c): acceptance of a sampled draft with min(1, p/q) acceptance and residual resampling (reported only; needs a different acceptance rule, not a kernel trigger here)",
+    "Lpos": "first-position acceptance (the value of C1, C1K or C2 averaged over rounds)",
+    "Td": "Td = rho * T, rho on the grid",
+    "realized": "with the run's seed: C1 hit = (d1 == sampled token); C1K hit = (argmax_c score_c/Td + g_c == sampled token), g_c the engine's Gumbel noise for (P, c, seed)",
+    "reported": [
+      "greedy hit (d1 == target argmax)",
+      "first-position match at the actual T and top-p (C1)",
+      "target mass outside the DFlash2 top 16",
+      "survival to draft j: prod_{i<=j} p_{row i-1}(d_i) along the drafted prefix",
+      "tokens committed per verify (realized and expected)",
+      "round milliseconds from the generation log (ASTRAL_SPEC_LOG)"
+    ],
+    "strata": {
+      "channel": "by the last content marker before P inside the current model message: thinking (200008), final (200004), tool (200049 or 200057); header otherwise",
+      "context": "chat (prompts under 200 tokens), tool (one tool round trip), long32k, long128k"
+    }
+  },
+  "grid_rho": [
+    0.25,
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    2,
+    3
+  ],
+  "gate": {
+    "groups": "22 prompt groups (16 chat, 4 tool, 2 long); a group value is the mean over its 3 settings of the per-round mean",
+    "td_choice": "two-fold cross-fitting: groups sorted by name, fold = index mod 2; rho for one fold is the grid value with the highest group-mean C1K on the other fold (ties: smaller rho); each group is scored with the rho chosen on the other fold",
+    "pass": "mean over groups of cross-fitted C1K >= 1.05 x mean over groups of C1, and cross-fitted C1K > C1 in at least ceil(2/3 x groups) groups (15 of 22 when none is dropped)",
+    "pass_means": "write the C1K kernel (a new K item, with output-distribution, same-seed and throughput gates of its own)",
+    "otherwise": "NO_BENEFIT",
+    "scope": "T > 0 only; at T = 0 the C1K draft equals the deterministic draft and the greedy path is unchanged. The T60 / Pi deployment profile is T = 0, so a PASS only helps sampled requests"
+  },
+  "validity": {
+    "planned_cases": "all 66 cases (22 groups x 3 settings), each once",
+    "generation": "spec-generate rc 0 and exactly 512 sampled tokens per case; dump-verify-logits rc 0 per group",
+    "rounds": "each case: rounds start at the prompt length, follow pos += committed, reach the stop token or the last fully drafted position, and number at least 20 (else the case is recorded as too short and the group keeps its other settings)",
+    "positive_selector": "each case: in >= 99% of rounds the CPU selector reproduces all 7 drafted tokens and every exported chance within 1e-3 relative",
+    "positive_sampling": "each case: in >= 99% of rounds a CPU Philox-Gumbel sample of row 0 (seed 42, counter = P, engine top-p rule) equals the token the path took",
+    "negative_selector": "pooled: with prev replaced by the token before the anchor, the CPU selector reproduces the exported first chance in <= 50% of the rounds where that token differs",
+    "negative_sampling": "pooled: with seed 43 the CPU sample matches in at least 5 points fewer rounds than with seed 42",
+    "replay": "reported: share of rounds whose (position, accepted) in the dump equals the generation log",
+    "invalid_means": "no verdict (INVALID); fix the cause and rerun before any conclusion",
+    "groups_rule": "a group with no valid setting is dropped; the 2/3 count uses the remaining groups; fewer than 18 remaining groups is INVALID"
+  },
+  "budget": {
+    "gpu_hours_max": 2,
+    "disk": "verify rows are deleted per group after the CPU analysis; compact per-round records are kept"
+  },
+  "numbers": {
+    "min_rounds": 20,
+    "min_groups": 18,
+    "pass_ratio": 1.05,
+    "pass_share": [
+      2,
+      3
+    ],
+    "sel_min": 0.99,
+    "samp_min": 0.99,
+    "selw_max": 0.5,
+    "seed_gap": 0.05,
+    "chance_rtol": 0.001
+  }
+}
