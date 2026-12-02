@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.102 · 2026-12-02
+
+- **T55 合入 PASS**：候选 `c1835e0` 过了 selftest、t45_sha、G2（71 min）和 T55-FB。T55-FB 确认 ≥ 32,768 的贪心请求触发 chance，其余请求不触发，所有输出都与普通解码相同。fork main 已非强制快进到 `c1835e0`，4090 主树装上二进制 `0247d9d9…` 并留了备份。T55 状态改为 PASS。
+
 ## v3.0.101 · 2026-12-02
 
 - **K22-A 第 1b 步候选（运行前提交）**：fork `k22a-s1b` `06e4bba` 在第 1 步之上改了三处：K 片段改用 `ldmatrix.x2`；V 改用 `ldmatrix.x4.trans`；远离对角线的块走不做逐 key 判断的快路径。数值不变；ptxas 显示无溢出（K 用 `x4` 会溢出，所以没用）。[合同](tools/k22/k22a_s1b_contract.json)沿用第 1 步的冻结门，排在 queue o。k22a_s1.sh 新增 `K22A_CONTRACT` 参数；k22a_s0.sh 的 CSV 失败不再跳过分析。
