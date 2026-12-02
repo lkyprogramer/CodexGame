@@ -1,0 +1,610 @@
+{
+  "date": "2026-12-02",
+  "inputs": [
+    "/Users/luo/Documents/codexPlans/lunwen/l5.md",
+    "/Users/luo/Documents/codexPlans/lunwen/l12.md"
+  ],
+  "arxiv": {
+    "2605.22791": {
+      "title": "Gated DeltaNet-2: Decoupling Erase and Write in Linear Attention",
+      "history": {
+        "v1": "2026-05-21T17:44:57Z",
+        "v2": "2026-11-06T06:08:17Z"
+      },
+      "history_url": "https://arxiv.org/abs/2605.22791",
+      "full_text": "https://arxiv.org/html/2605.22791v2",
+      "mechanism": "Token recurrence. Key-channel decay precedes a rank-one edit using independent key-side erase and value-side write vectors. Tying both to the same scalar recovers KDA; also tying decay across key channels recovers GDN. State O(Hv*d_k*d_v) independent of context length for recurrent layers; full-attention layers in hybrids keep growing KV.",
+      "verified": {
+        "table_3_1_3B_100B_FineWeb_Edu": {
+          "columns": [
+            "GDN",
+            "KDA",
+            "GDN-2"
+          ],
+          "units": "accuracy percent",
+          "recurrent_SNIAH2_4K": [
+            87.2,
+            89.0,
+            93.0
+          ],
+          "recurrent_SNIAH2_8K": [
+            32.0,
+            30.6,
+            39.2
+          ],
+          "recurrent_SNIAH3_2K": [
+            54.2,
+            63.2,
+            89.8
+          ],
+          "recurrent_SNIAH3_4K": [
+            60.6,
+            26.2,
+            31.8
+          ],
+          "recurrent_MKNIAH1_4K": [
+            27.8,
+            28.0,
+            37.8
+          ],
+          "boundary": "S-NIAH-1/2 reach 8K; S-NIAH-3 and MK-NIAH-1 reach 4K. GDN-2 does not win every cell. No 100K/200K retrieval evidence."
+        },
+        "table_5_v2_moe_31_6B_A3_2B_300B": {
+          "columns": [
+            "Mamba-2",
+            "KDA",
+            "GDN-2"
+          ],
+          "code": [
+            49.52,
+            50.78,
+            51.69
+          ],
+          "math": [
+            66.34,
+            69.54,
+            72.25
+          ],
+          "overall": [
+            60.14,
+            61.25,
+            62.67
+          ],
+          "boundary": "Matched recurrent state, active parameters, recipe and full attention placement. Small FFN-width adjustment matches total parameters. Train separate models."
+        },
+        "appendix_J_table_S5": {
+          "SM": "Blackwell SM100",
+          "head_dims": [
+            128,
+            64,
+            64
+          ],
+          "prefix_tokens": "8K",
+          "batch": [
+            1,
+            2,
+            8,
+            16
+          ],
+          "gdn2_ms_per_token": [
+            0.048,
+            0.049,
+            0.056,
+            0.066
+          ],
+          "kda_ms_per_token": [
+            0.046,
+            0.047,
+            0.053,
+            0.062
+          ],
+          "reported_overhead_percent": [
+            4.3,
+            6.5
+          ],
+          "boundary": "Modeled single recurrent kernel step, not on RTX 4090, not end-to-end and not measured NInfer baseline."
+        },
+        "appendices_C_D": "64-token WY, asymmetric erase factors and gate-aware backward, FP32 recurrent state/accumulators/log decay, output cast to model dtype, independent WY precision flag (IEEE FP32 path where needed)."
+      },
+      "source": {
+        "repository": "https://github.com/NVlabs/GatedDeltaNet-2/tree/de8476de0fecae08fc16f0bf3154900244c61c73",
+        "layer": "https://github.com/NVlabs/GatedDeltaNet-2/blob/de8476de0fecae08fc16f0bf3154900244c61c73/lit_gpt/gdn2.py#L329",
+        "chunk": "https://github.com/NVlabs/GatedDeltaNet-2/blob/de8476de0fecae08fc16f0bf3154900244c61c73/lit_gpt/gdn2_ops/chunk_gdn2.py#L2273",
+        "recurrent_pool_read": "https://github.com/NVlabs/GatedDeltaNet-2/blob/de8476de0fecae08fc16f0bf3154900244c61c73/lit_gpt/gdn2_ops/fused_recurrent_gdn2.py#L187",
+        "recurrent_per_position_state_write": "https://github.com/NVlabs/GatedDeltaNet-2/blob/de8476de0fecae08fc16f0bf3154900244c61c73/lit_gpt/gdn2_ops/fused_recurrent_gdn2.py#L320",
+        "wrapper": "https://github.com/NVlabs/GatedDeltaNet-2/blob/de8476de0fecae08fc16f0bf3154900244c61c73/lit_gpt/gdn2_ops/fused_recurrent_gdn2.py#L566",
+        "license": "https://github.com/NVlabs/GatedDeltaNet-2/blob/de8476de0fecae08fc16f0bf3154900244c61c73/LICENSE#L22",
+        "boundary": "Layers implement independent projections, q/k normalization and cache both state and short conv. The lower-level fwd helper has paged pool/accepted-position hooks and writes per-position full states; public wrapper does not pass pool/accepted options and sets inplace_final_state=False. This is a kernel facility, not complete serving integration or raw-input ReplaySSM. NVIDIA Source Code License-NC §3.3 limits code and derivatives to non-commercial research/evaluation."
+      }
+    },
+    "2610.07591": {
+      "title": "Recurrent Looped Transformer",
+      "history": {
+        "v1": "2026-10-06T01:29:46Z",
+        "v2": "2026-10-11T20:51:00Z"
+      },
+      "history_url": "https://arxiv.org/abs/2610.07591",
+      "full_text": "https://arxiv.org/html/2610.07591v2",
+      "mechanism": "Full previous decoder output feeds next token's input through RMSNorm, projection and per-token gated merge. Known tokens can be encoded in parallel; decoder serial depth approximately T*Ld at B=1, ceil(T/B)*Ld at fixed B>1. Block count per token is fixed while full-memory attention still reads an increasing prefix. B=4 is a different model computation; partial chunks preserve their anchor and do not commit feedback. RLT-0 removes learned merge entirely.",
+      "cache": "Full causal encoder layer KV and encoder-projected global KV groups are O(T). Each decoder SWA retains at most W-1 history rows for the next token. Feedback state O(d). G=1 shares a learned encoder memory projection across decoder layers, not K/V from separate pre-existing layers. The 25/48=52.083% (47.917% decrease) example is conditional on equal widths/types and a 48-global-layer baseline. Astral has 8 global visits, not 48.",
+      "section_3_figure_6": {
+        "units": "percent, three seeds, mean and sample SD",
+        "parity_256_5plus3_or_7plus1_vs_GPT": [
+          [
+            100,
+            0
+          ],
+          [
+            50.07,
+            1.63
+          ]
+        ],
+        "S5_swaps_256_4plus4_vs_GPT": [
+          [
+            97.3,
+            2.76
+          ],
+          [
+            0.85,
+            0.3
+          ]
+        ],
+        "S5_swaps_512_4plus4_vs_GPT": [
+          [
+            55.7,
+            25.78
+          ],
+          [
+            0.85,
+            0.3
+          ]
+        ],
+        "flat_mod5_63_6plus2_vs_GPT": [
+          [
+            93.36,
+            5.69
+          ],
+          [
+            33.2,
+            2.33
+          ]
+        ],
+        "bracketed_mod5_64_5plus3_vs_GPT": [
+          [
+            67.97,
+            2.91
+          ],
+          [
+            46.71,
+            1.21
+          ]
+        ],
+        "boundary": "26.10–28.73M versus 25.31M GPT, matched logical depth but not parameter count or FLOPs. Standard S5 stays near chance, 32-digit addition teacher-forced accuracy 14.89–16.84%. These are synthetic supervised tasks, not general language, Agent, GPU throughput or RL."
+      },
+      "section_3_3_and_J_10": {
+        "parity_64_4plus4_B1_vs_B4": [
+          [
+            100,
+            0
+          ],
+          [
+            98.99,
+            1.66
+          ]
+        ],
+        "S5_swaps_64_4plus4_B1_vs_B4": [
+          [
+            100,
+            0
+          ],
+          [
+            19.6,
+            6.54
+          ]
+        ],
+        "wall_speed": "2.27x four-token chunk training step vs B=1 on two mod-5 tasks; single CPU seed 42, second thousand steps, excluding validation/checkpoint I/O/logging. RLT-0 4.17–4.30x."
+      },
+      "source": {
+        "repository": "https://github.com/yifanzhang-pro/recurrent-looped-tranformer/tree/07e76c22d804c5744755c2a81af2fcf0dbc39c99",
+        "readme": "https://github.com/yifanzhang-pro/recurrent-looped-tranformer/blob/07e76c22d804c5744755c2a81af2fcf0dbc39c99/README.md",
+        "license": "https://github.com/yifanzhang-pro/recurrent-looped-tranformer/blob/07e76c22d804c5744755c2a81af2fcf0dbc39c99/LICENSE",
+        "experiment_source_cited": "https://github.com/yifanzhang-pro/nanogptpro-dev/commit/d1a4516",
+        "rlt0_control_cited": "https://github.com/yifanzhang-pro/nanogptpro-dev/pull/164",
+        "vllm_rlt": "https://github.com/InferMatrixLab/vllm-rlt",
+        "inkling_platform_description": "https://vllm.ai/blog/2026-11-20-inkling2-mini",
+        "boundary": "Apache-2.0 project landing page plus static results/figures/PDF links. No runnable author experiment implementation in default or addition-feedback branch tree. The paper §J.3/J.5 gives an implementation provenance lead, but HTTP produced 404 and git ls-remote said Repository not found. No training reproduction claimed. InferMatrixLab/vllm-rlt is a separate loop-depth/CDB serving engine, not the Zhang et al. temporal feedback implementation."
+      },
+      "transfer": "Appendices E, H, I support identity-checked exact boundary reuse, editing invalidation and partial boundary metadata. Astral uses different state and its own checkpoint contract. Numerical repeat/long-agent drift hypothesis remains unproven."
+    },
+    "2604.21215": {
+      "title": "The Recurrent Transformer: Greater Effective Depth and Efficient Decoding",
+      "history": {
+        "v1": "2026-04-23T02:12:58Z"
+      },
+      "history_url": "https://arxiv.org/abs/2604.21215",
+      "full_text": "https://arxiv.org/html/2604.21215v1",
+      "attribution": "Oncescu et al., cited by Zhang et al. §4 Temporal feedback. This architecture is distinct from both the Zhang et al. RLT and vllm-rlt.",
+      "mechanism": "Each layer's historical K,V depend on that same layer's outputs at j<t; current-position diagonal still derives K,V from that layer's input. All Q for known layer inputs are available early. Tile old KV once for multiple future queries, update online softmax max/normalizer/numerator, and retain the serial per-token state production. Training/prefill attention HBM traffic model Θ(N²)→Θ(N log N); attention FLOPs stay Θ(N²); floating-point reduction order can change.",
+      "measured": "C4 pretraining 150M/300M; 300M CE advantage 0.03 at 12 layers and 0.057 at 6 versus same-depth baseline. 150M batch256 App E.3 C4 val CE 3.037 (6-layer RT), 3.036 (12-layer RT), 3.091 (6-layer Transformer), 3.059 (12-layer Transformer). Fig.4 H100, B=512, D=1024, one layer; §6 includes attention and MLP, not end-to-end. Detailed optimized serving/decode latency deferred in §7.3.",
+      "source": {
+        "repository": "https://github.com/geniucos/recurrent-transformer/tree/a21b42d2bc292edb86ed1b62cee4bcab809a9d21",
+        "tiled": "https://github.com/geniucos/recurrent-transformer/blob/a21b42d2bc292edb86ed1b62cee4bcab809a9d21/olmo/model.py#L1152",
+        "tiling_and_diag": "https://github.com/geniucos/recurrent-transformer/blob/a21b42d2bc292edb86ed1b62cee4bcab809a9d21/olmo/model.py#L1173",
+        "strict_lower_and_updates": "https://github.com/geniucos/recurrent-transformer/blob/a21b42d2bc292edb86ed1b62cee4bcab809a9d21/olmo/model.py#L1198",
+        "runtime_limit": "https://github.com/geniucos/recurrent-transformer/blob/a21b42d2bc292edb86ed1b62cee4bcab809a9d21/olmo/model.py#L1006",
+        "oracle": "https://github.com/geniucos/recurrent-transformer/blob/a21b42d2bc292edb86ed1b62cee4bcab809a9d21/debug_test_recurrent.py",
+        "boundary": "Apache-2.0 Recurrent OLMo public training implementation includes reference and custom autograd tiled blocks. Recurrent block pre_forward asserts layer_past=None and use_cache=False; no incremental-serving support attested for that path. Source offers useful arithmetic scheduling oracle, not Astral runtime integration."
+      }
+    }
+  },
+  "checkout_validation": [
+    {
+      "path": "repos/NVlabs__GatedDeltaNet-2",
+      "remote": "https://github.com/NVlabs/GatedDeltaNet-2.git",
+      "commit": "de8476de0fecae08fc16f0bf3154900244c61c73",
+      "checkout": "GIT_LFS_SKIP_SMUDGE=1, depth=1, blob:none, sparse checkout, detached HEAD",
+      "tracked_files": 26,
+      "checked_out_files": [
+        "Dockerfile",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "cache.py",
+        "data.py",
+        "lit_gpt/__init__.py",
+        "lit_gpt/config.py",
+        "lit_gpt/fused_cross_entropy.py",
+        "lit_gpt/fused_rotary_embedding.py",
+        "lit_gpt/gdn2.py",
+        "lit_gpt/gdn2_ops/chunk_gdn2.py",
+        "lit_gpt/gdn2_ops/fused_recurrent_gdn2.py",
+        "lit_gpt/model.py",
+        "lit_gpt/packed_dataset.py",
+        "lit_gpt/rmsnorm.py",
+        "lit_gpt/rotary.py",
+        "lit_gpt/speed_monitor.py",
+        "lit_gpt/tokenizer.py",
+        "lit_gpt/utils.py",
+        "pretrain.py",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts/tsz1024x4k_100B_swa_gdn2.sh"
+      ],
+      "excluded_files": 2,
+      "all_excluded_unique_blobs_unmaterialized": true
+    },
+    {
+      "path": "repos/yifanzhang-pro__recurrent-looped-tranformer",
+      "remote": "https://github.com/yifanzhang-pro/recurrent-looped-tranformer.git",
+      "commit": "07e76c22d804c5744755c2a81af2fcf0dbc39c99",
+      "checkout": "GIT_LFS_SKIP_SMUDGE=1, depth=1, blob:none, sparse checkout, detached HEAD",
+      "tracked_files": 73,
+      "checked_out_files": [
+        "LICENSE",
+        "README.md",
+        "assets/experiments-depth8/README.md",
+        "assets/variants-20260925/README.md",
+        "index.html"
+      ],
+      "excluded_files": 68,
+      "all_excluded_unique_blobs_unmaterialized": true
+    },
+    {
+      "path": "repos/geniucos__recurrent-transformer",
+      "remote": "https://github.com/geniucos/recurrent-transformer.git",
+      "commit": "a21b42d2bc292edb86ed1b62cee4bcab809a9d21",
+      "checkout": "GIT_LFS_SKIP_SMUDGE=1, depth=1, blob:none, sparse checkout, detached HEAD",
+      "tracked_files": 1108,
+      "checked_out_files": [
+        ".gitignore",
+        "CHANGELOG.md",
+        "LICENSE",
+        "Makefile",
+        "README.md",
+        "benchmark_block_latencies.py",
+        "configs/annealing/peteish1-anneal-from-1907359-50B-nowup-moremath-dclm07-fw2-se-flan-google.yaml",
+        "configs/annealing/peteish13-anneal-from-596057-100B-legal-whammy-2-google.yaml",
+        "configs/annealing/peteish13-anneal-from-596057-300B-legal-whammy-2-google.yaml",
+        "configs/annealing/peteish7-anneal-from-477000-100B-moremath-dclm07-fw2-se-flan-google.yaml",
+        "configs/annealing/peteish7-medlr-anneal-from-477000-100B-moremath-dclm07-fw2-se-flan-google.yaml",
+        "configs/annealing/peteish7-weka-anneal-from-928646-50B-nowup_legal-whammy-2_seed42.yaml",
+        "configs/annealing/peteish7-weka-anneal-from-928646-50B-nowup_legal-whammy-2_seed42069.yaml",
+        "configs/annealing/peteish7-weka-anneal-from-928646-50B-nowup_legal-whammy-2_seed666.yaml",
+        "configs/custom_dataset_example.yaml",
+        "configs/kempner/base-c4-t5.yaml",
+        "configs/kempner/models/150m.yaml",
+        "configs/kempner/models/150m_6.yaml",
+        "configs/kempner/models/300m.yaml",
+        "configs/kempner/models/300m_12.yaml",
+        "configs/kempner/models/300m_6.yaml",
+        "configs/kempner/sweeps/adam.yaml",
+        "configs/kempner/sweeps/blockwise_adamw.yaml",
+        "configs/kempner/sweeps/cosine_default.yaml",
+        "configs/kempner/sweeps/debug.yaml",
+        "configs/kempner/sweeps/qk_norm.yaml",
+        "configs/kempner/sweeps/rotated_adamw.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_automathtext.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_bestof-v1.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_mathcoder-synthetic.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_mathpile.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_owm.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_pes2o.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_reddit-qa-all.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_reddit-v1.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_se.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_small-sources-big-dclm.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_small-sources-multiadd.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_small-sources.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_small-sources_x2.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_small-sources_x4.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_tiny-gsm-inline.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_tiny-gsm-mind.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-from928646_tiny-gsm-mind_x2.yaml",
+        "configs/microannealing/peteish7-weka-microanneal-fromMegaMath1.1-5000_nonmath.yaml",
+        "configs/official-0425/OLMo-2-0425-1B-stage2.csv",
+        "configs/official-0425/OLMo-2-0425-1B.csv",
+        "configs/official-0425/OLMo2-1B-stage1.yaml",
+        "configs/official-0425/OLMo2-1B-stage2-seed42.yaml",
+        "configs/official-0425/OLMo2-1B-stage2-seed42069.yaml",
+        "configs/official-0425/OLMo2-1B-stage2-seed666.yaml",
+        "configs/official-0724/OLMo-1B.yaml",
+        "configs/official-0724/OLMo-7B-0424.yaml",
+        "configs/official-0724/OLMo-7B-0724.csv",
+        "configs/official-0724/OLMo-7B-0724.yaml",
+        "configs/official-0724/OLMo-7B.yaml",
+        "configs/official-1124/OLMo-2-1124-13B-stage2.csv",
+        "configs/official-1124/OLMo-2-1124-13B.csv",
+        "configs/official-1124/OLMo-2-1124-7B-stage2.csv",
+        "configs/official-1124/OLMo-2-1124-7B.csv",
+        "configs/official-1124/OLMo2-13B-stage1.yaml",
+        "configs/official-1124/OLMo2-13B-stage2-seed1110-100B.yaml",
+        "configs/official-1124/OLMo2-13B-stage2-seed2662-100B.yaml",
+        "configs/official-1124/OLMo2-13B-stage2-seed2662-300B.yaml",
+        "configs/official-1124/OLMo2-13B-stage2-seed6209-100B.yaml",
+        "configs/official-1124/OLMo2-7B-stage1.yaml",
+        "configs/official-1124/OLMo2-7B-stage2-seed42.yaml",
+        "configs/official-1124/OLMo2-7B-stage2-seed42069.yaml",
+        "configs/official-1124/OLMo2-7B-stage2-seed666.yaml",
+        "configs/official-1124/provenance.csv",
+        "configs/peteish1-google.yaml",
+        "configs/peteish1-weka.yaml",
+        "configs/peteish13-google.yaml",
+        "configs/peteish13-s3.yaml",
+        "configs/peteish13-weka.yaml",
+        "configs/peteish7-google.yaml",
+        "configs/peteish7-s3.yaml",
+        "configs/peteish7-weka.yaml",
+        "configs/tiny/OLMo-150M.yaml",
+        "configs/tiny/OLMo-20M.yaml",
+        "configs/tiny/OLMo-300M.yaml",
+        "configs/tiny/OLMo-60M.yaml",
+        "configs/tiny/OLMo-700M.yaml",
+        "conftest.py",
+        "debug_test_recurrent.py",
+        "debug_utils.py",
+        "docs/Checkpoints.md",
+        "docs/RELEASE_PROCESS.md",
+        "docs/Safetensors.md",
+        "hf_olmo/__init__.py",
+        "hf_olmo/configuration_olmo.py",
+        "hf_olmo/convert_olmo_to_hf.py",
+        "hf_olmo/modeling_olmo.py",
+        "hf_olmo/pyproject.toml",
+        "hf_olmo/requirements.txt",
+        "hf_olmo/tokenization_olmo_fast.py",
+        "olmo/__init__.py",
+        "olmo/aliases.py",
+        "olmo/beam_search.py",
+        "olmo/checkpoint.py",
+        "olmo/config.py",
+        "olmo/data/__init__.py",
+        "olmo/data/collator.py",
+        "olmo/data/custom_datasets.py",
+        "olmo/data/iterable_dataset.py",
+        "olmo/data/memmap_dataset.py",
+        "olmo/data/named_data_mixes.py",
+        "olmo/data/util.py",
+        "olmo/efficient_utils.py",
+        "olmo/eval/__init__.py",
+        "olmo/eval/downstream.py",
+        "olmo/eval/evaluator.py",
+        "olmo/exceptions.py",
+        "olmo/initialization.py",
+        "olmo/model.py",
+        "olmo/optim.py",
+        "olmo/ortho_basis.py",
+        "olmo/py.typed",
+        "olmo/safetensors_util.py",
+        "olmo/tokenizer.py",
+        "olmo/torch_util.py",
+        "olmo/train.py",
+        "olmo/util.py",
+        "olmo/version.py",
+        "pyproject.toml",
+        "scripts/add_code_eval.py",
+        "scripts/augusta/Dockerfile",
+        "scripts/augusta/peteish1-launch.sh",
+        "scripts/augusta/peteish1-seed-anneal-launch.sh",
+        "scripts/augusta/peteish1-seed-anneal.sh",
+        "scripts/augusta/peteish1.sh",
+        "scripts/augusta/peteish13-launch.sh",
+        "scripts/augusta/peteish13-seed-anneal-launch.sh",
+        "scripts/augusta/peteish13-seed-anneal.sh",
+        "scripts/augusta/peteish13.sh",
+        "scripts/augusta/peteish7-anneal-launch.sh",
+        "scripts/augusta/peteish7-anneal.sh",
+        "scripts/augusta/peteish7-lr-anneal-launch.sh",
+        "scripts/augusta/peteish7-lr-anneal.sh",
+        "scripts/augusta/peteish7-medlr-launch.sh",
+        "scripts/augusta/peteish7-medlr.sh",
+        "scripts/beaker/annealing/launch_annealing.sh",
+        "scripts/beaker/annealing/launch_annealing_jupiter.sh",
+        "scripts/beaker/annealing/launch_annealing_peteish7.sh",
+        "scripts/beaker/beaker_interactive.sh",
+        "scripts/beaker/ladder-launch.sh",
+        "scripts/beaker/ladder.sh",
+        "scripts/beaker/microannealing/launch_microannealing_peteish7.sh",
+        "scripts/beaker/peteish/peteish1-launch.sh",
+        "scripts/beaker/peteish/peteish1.sh",
+        "scripts/beaker/peteish/peteish13-highlr-launch.sh",
+        "scripts/beaker/peteish/peteish13-highlr.sh",
+        "scripts/beaker/peteish/peteish13-medlr-launch.sh",
+        "scripts/beaker/peteish/peteish13-medlr.sh",
+        "scripts/beaker/peteish/peteish7-anneal-launch.sh",
+        "scripts/beaker/peteish/peteish7-anneal.sh",
+        "scripts/beaker/peteish/peteish7-launch.sh",
+        "scripts/beaker/peteish/peteish7.sh",
+        "scripts/beaker/tiny/gantry-script.sh",
+        "scripts/beaker/tiny/torchrun-script.sh",
+        "scripts/beaker/unshard-launch.sh",
+        "scripts/beaker/unshard.sh",
+        "scripts/compare_model_state.py",
+        "scripts/compare_module_outputs.py",
+        "scripts/compare_wandb_configs.py",
+        "scripts/convert_olmo2_to_hf.py",
+        "scripts/convert_olmo_to_hf_new.py",
+        "scripts/convert_pt_to_safetensors.py",
+        "scripts/flops_by_perf_figure.py",
+        "scripts/group_name_from_wandb.py",
+        "scripts/init_config.py",
+        "scripts/inspect_train_data.py",
+        "scripts/kempner/launch_sweep.sh",
+        "scripts/kempner/run_sweep.py",
+        "scripts/ladder.py",
+        "scripts/learning_rate_at_step_from_wandb.py",
+        "scripts/list_evals_from_oe_eval.py",
+        "scripts/microanneal_config_maker.py",
+        "scripts/olmo2_modal_openai.py",
+        "scripts/peteish7_config_maker.py",
+        "scripts/prepare_changelog.py",
+        "scripts/prepare_memmap_dataset.py",
+        "scripts/prepare_tulu_data.py",
+        "scripts/release.sh",
+        "scripts/release_notes.py",
+        "scripts/run_dataloader.py",
+        "scripts/run_with_environment.sh",
+        "scripts/s3_unshard_to_hf.py",
+        "scripts/show_model_size.py",
+        "scripts/split_gz.py",
+        "scripts/storage_cleaner.py",
+        "scripts/test_entrypoint.sh",
+        "scripts/train.py",
+        "scripts/unshard.py",
+        "scripts/wandb_change_group.py",
+        "sweep_olmo.yaml",
+        "sweep_olmo_150m_512.yaml",
+        "sweep_olmo_512.yaml",
+        "sweep_recurrent_150m_512.yaml",
+        "sweep_recurrent_256.yaml",
+        "sweep_recurrent_512.yaml",
+        "tests/__init__.py",
+        "tests/beam_search_test.py",
+        "tests/checkpoint_test.py",
+        "tests/config_test.py",
+        "tests/data/__init__.py",
+        "tests/data/collator_test.py",
+        "tests/data/custom_dataset_test.py",
+        "tests/data/iterable_dataset_test.py",
+        "tests/data/memmap_dataset_test.py",
+        "tests/data/util_test.py",
+        "tests/ddp_checkpoint_test.py",
+        "tests/eval/downstream_test.py",
+        "tests/grad_norm_test.py",
+        "tests/hf_olmo/__init__.py",
+        "tests/hf_olmo/configuration_olmo_test.py",
+        "tests/hf_olmo/hf_olmo_test.py",
+        "tests/hf_olmo/hf_pipeline_test.py",
+        "tests/hf_olmo/modeling_olmo_test.py",
+        "tests/hf_olmo/tokenization_olmo_fast_test.py",
+        "tests/initialization_test.py",
+        "tests/model_test.py",
+        "tests/optim_test.py",
+        "tests/tokenizer_test.py",
+        "tests/torch_util_test.py",
+        "tests/train_test.py",
+        "tests/util_test.py"
+      ],
+      "excluded_files": 1148,
+      "all_excluded_unique_blobs_unmaterialized": true
+    }
+  ],
+  "ninfer": {
+    "identity": "Local HEAD and local origin/tensorninja tracking ref verified identical; no host deployment inferred.",
+    "sha": "f4089901fa17b83ecbb21bd2bde17bf614c3bf03",
+    "qwen_config": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/21a7c3ca68484a9987d62fd51b78130d9b9a11f8/config.json",
+    "config_shape_verified": "36 linear + 12 full labels in text_config, Hqk=16, Hv=48, d_k=d_v=128, mamba_ssm_dtype=float32. 108 MiB raw FP32, 54 MiB BF16, 27 MiB INT8, 13.5 MiB INT4 for one raw matrix set. 216 MiB logical per-step read+write for a complete FP32 state sweep, not measured HBM and excluding all ancillary buffers. NInfer's maintainer table cites 144 MiB for Qwen3.8-27B (48 recurrent layers), a separate variant.",
+    "source": {
+      "recurrent": "https://github.com/lkyprogramer/ninfer-4090/blob/f4089901fa17b83ecbb21bd2bde17bf614c3bf03/src/ops/linear_attention/gated_delta_net/recurrent.cu#L39",
+      "record_replay": "https://github.com/lkyprogramer/ninfer-4090/blob/f4089901fa17b83ecbb21bd2bde17bf614c3bf03/src/ops/linear_attention/gated_delta_net/recurrent.cu#L88",
+      "replay_ssm_contract": "https://github.com/lkyprogramer/ninfer-4090/blob/f4089901fa17b83ecbb21bd2bde17bf614c3bf03/docs/maintainer/replayssm-gdn.md",
+      "wy": "https://github.com/lkyprogramer/ninfer-4090/blob/f4089901fa17b83ecbb21bd2bde17bf614c3bf03/src/ops/linear_attention/gated_delta_net/chunked/prepare_wy_wu.cu",
+      "passing": "https://github.com/lkyprogramer/ninfer-4090/blob/f4089901fa17b83ecbb21bd2bde17bf614c3bf03/src/ops/linear_attention/gated_delta_net/chunked/state_passing.cu",
+      "output": "https://github.com/lkyprogramer/ninfer-4090/blob/f4089901fa17b83ecbb21bd2bde17bf614c3bf03/src/ops/linear_attention/gated_delta_net/chunked/output.cu",
+      "bench": "https://github.com/lkyprogramer/ninfer-4090/blob/f4089901fa17b83ecbb21bd2bde17bf614c3bf03/bench/ops/gated_delta_net_bench.cu#L1"
+    },
+    "decision": "Independent NInfer lane: use current same-GDN and FP32 state kernel as A/B reference. Profile running/snapshot/replay and production 64-token chunk breakdown first. Prototype same-arithmetic layout/read+write/kernel fusion only against measured stages and rejected-prefix in finite precision. Cold exact storage can be evaluated separately where actual workload retains idle states. BF16/INT8/INT4 are model-quality research, not lossless; a vector-gate GDN-2 requires corresponding weights and a different state-transition record. Fixed C=64 bench is baseline, candidate tilings need source edits and cannot be inferred from a CLI parameter."
+  },
+  "astral": {
+    "sha": "37e3d91f4401b41e8dbca979a26f804a02b1903f",
+    "source": {
+      "slots": "https://github.com/lkyprogramer/inkling-4090-engine/blob/37e3d91f4401b41e8dbca979a26f804a02b1903f/crates/model/src/inkling.rs#L151",
+      "session": "https://github.com/lkyprogramer/inkling-4090-engine/blob/37e3d91f4401b41e8dbca979a26f804a02b1903f/crates/model/src/inkling.rs#L585",
+      "prefill": "https://github.com/lkyprogramer/inkling-4090-engine/blob/37e3d91f4401b41e8dbca979a26f804a02b1903f/crates/model/src/inkling.rs#L891",
+      "cancel_commit": "https://github.com/lkyprogramer/inkling-4090-engine/blob/37e3d91f4401b41e8dbca979a26f804a02b1903f/crates/model/src/inkling.rs#L984",
+      "verify": "https://github.com/lkyprogramer/inkling-4090-engine/blob/37e3d91f4401b41e8dbca979a26f804a02b1903f/crates/model/src/inkling.rs#L1220",
+      "accept_and_conv_commit": "https://github.com/lkyprogramer/inkling-4090-engine/blob/37e3d91f4401b41e8dbca979a26f804a02b1903f/crates/kernels-src/cu/dspark.cu#L301",
+      "messages": "https://github.com/lkyprogramer/inkling-4090-engine/blob/37e3d91f4401b41e8dbca979a26f804a02b1903f/crates/model/src/inkling.rs#L1612",
+      "http_reset": "https://github.com/lkyprogramer/inkling-4090-engine/blob/37e3d91f4401b41e8dbca979a26f804a02b1903f/crates/api/src/engine.rs#L275"
+    },
+    "lab": "https://github.com/lkyprogramer/CodexGame/blob/9a1689d4b58479caddcd99f9c2619b799ba527a9/docs/inkling-4090-lab-v3.0/docs/07_tasks.md",
+    "kv_plan": "https://github.com/lkyprogramer/CodexGame/blob/9a1689d4b58479caddcd99f9c2619b799ba527a9/docs/Inkling_4090_KV_Independent_Exploration_Plan_20261130.md",
+    "r01": "https://github.com/lkyprogramer/CodexGame/blob/9a1689d4b58479caddcd99f9c2619b799ba527a9/docs/inkling-4090-lab-v3.0/tools/t60/results/r01_20261201.md#L18",
+    "observed": "24 physical weights/48 visits in A1 R3, 8 global/40 SWA. Per-visit K/V and short-conv; message buffers recomputed as scratch over the current token/block. Verify executes rows together, advances target position through accepted input rows (anchor plus accepted proposals), commits each of four 3-row conv histories per slot, then stores eligible draft context. Rejected K/V writes beyond valid prefix are excluded by position and guarded ring spare rows. HTTP entry resets each request. Cancellable incremental target prefill works at existing pos with target/draft/complete checks; a cancelled block may already write target KV/conv or draft, so old pos is not a reusable checkpoint.",
+    "decision": "No model or pipeline change from these papers. Transfer the acceptance contract into existing KVX-01/02/03 and T45/T50/T60, only upon existing workload gates. R01 has 12 eligible whole blocks per arm with modeled time 3.732027/3.772089 s over the historical trace; observed skipped blocks and savings are zero. Start with existing target-only prefill and fixed session scope when KVX-00 supports it. Keep K20 KV-read reuse/K22 prefill scheduling separately attributed. RT tiling could only inform existing exact prefill study if the same work/traffic is demonstrated via T53 and same-step oracle, not replace attention or import RT.",
+    "falsifiable_cases": [
+      "Identical token stream and same chunk schedule: serialized/resident valid checkpoint versus uninterrupted. Check exact committed KV bytes+KV8 scales, SWA absolute positions/ring mapping, all visit/site conv rows, logits and then same-seed tokens. Separately compare normal cold batching under T45/T50 and count any numerical gap.",
+      "Inject early rejection after an accepted prefix at ring tail, large values in rejected slots, and continue versus fresh prefix. Perturb one visit slot or drop one conv site as an oracle negative. Exercise no draft, loaded-inactive draft, DSpark and DFlash2 when relevant.",
+      "Cancel before target, between target/draft, and before complete; ensure no partial checkpoint publication. Edit a token, invalidate all descendant state, replay from a valid earlier boundary. Distinguish committed consumed IDs, emitted output and pending anchor.",
+      "Use an explicitly scoped runner first; checkpoint memory/restore/prefill repair/draft rebuild must fit the existing KVX accounting and show net task-level gains. Do not treat same logical token prefix as positive cache hit without restorable state."
+    ]
+  },
+  "cpu_validation": {
+    "status": "PASS",
+    "command_to_replay_from_snapshot_directory": "python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[\"cpu_validation\"][\"python_source\"])' gdn-rlt.json | python3 -",
+    "source_sha256": "66859eecbdcbe8b8de671d261ba655024a4ded6d9e80b3804f2c4ca259b7d1bc",
+    "python_source": "from copy import deepcopy\nfrom math import exp, sqrt, tanh\nfrom platform import python_version\nfrom struct import pack, unpack\nimport json\n\n\ndef f32(x):\n    return unpack(\">f\", pack(\">f\", x))[0]\n\n\ndef bf16(x):\n    bits = unpack(\">I\", pack(\">f\", x))[0]\n    bits += 0x7fff + ((bits >> 16) & 1)\n    return unpack(\">f\", pack(\">I\", bits & 0xffff0000))[0]\n\n\ndef gdn(state, key, value, decay, erase, write, arithmetic=float, storage=float):\n    decayed = [arithmetic(decay[i] * state[i]) for i in range(2)]\n    old = arithmetic(sum(arithmetic(arithmetic(erase[i] * key[i]) * decayed[i]) for i in range(2)))\n    corrected = arithmetic(arithmetic(write * value) - old)\n    return [storage(arithmetic(decayed[i] + arithmetic(key[i] * corrected))) for i in range(2)]\n\n\ndef tied_gdn(state, key, value, decay, beta):\n    old = decay * sum(key[i] * state[i] for i in range(2))\n    return [decay * state[i] + key[i] * beta * (value - old) for i in range(2)]\n\n\ndef gated_feedback(embeddings, interval, checkpoint=(0, 0.25)):\n    position, state = checkpoint\n    outputs = []\n    for embedding in embeddings:\n        gate = 1.0 / (1.0 + exp(-(0.7 * embedding + 0.2)))\n        output = embedding + 0.1 * gate * state / sqrt(state * state + 1e-5)\n        position += 1\n        if position % interval == 0:\n            state = output\n        outputs.append(output)\n    return outputs, (position, state)\n\n\ndef visit_attention(tokens, cache=None, alias_first_visit=False):\n    # Synthetic two-visit causal operator: identical projection weights and\n    # fresh prelude at each visit, with a same-token message for the second visit.\n    cache = [[], []] if cache is None else deepcopy(cache)\n    outputs = []\n    for position, token in enumerate(tokens, start=len(cache[0])):\n        previous = None\n        for visit in range(2):\n            x = token if previous is None else token + 0.17 * previous\n            row = (0.8 * x, 1.1 * x)\n            cache[visit].append(row)\n            rows = cache[0] if visit == 1 and alias_first_visit else cache[visit]\n            rows = rows[max(0, position - 2):position + 1]\n            logits = [0.9 * x * key for key, _ in rows]\n            weights = [exp(logit - max(logits)) for logit in logits]\n            previous = tanh(x + sum(w * row[1] for w, row in zip(weights, rows)) / sum(weights))\n        outputs.append(previous)\n    return outputs, cache\n\n\ndef recurrent_attention(inputs, tiled):\n    # Scalar RT toy with q available immediately, K,V produced from the\n    # same layer output and consumed only by later positions. The diagonal\n    # uses input-projected K,V, as in the paper and the author implementation.\n    queries = [0.8 * x for x in inputs]\n    rows = []\n    outputs = [0.0] * len(inputs)\n    partials = [(q * (0.7 * x), 1.0, 1.2 * x) for q, x in zip(queries, inputs, strict=True)]\n    entries_loaded = 0\n\n    def merge(i, entries):\n        if not entries:\n            return\n        logits = [queries[i] * key for key, _ in entries]\n        old_m, old_z, old_v = partials[i]\n        m = max(old_m, max(logits))\n        f = exp(old_m - m)\n        w = [exp(logit - m) for logit in logits]\n        partials[i] = (m, f * old_z + sum(w), f * old_v + sum(a * b[1] for a, b in zip(w, entries)))\n\n    def commit(i):\n        _, z, v = partials[i]\n        outputs[i] = tanh(inputs[i] + v / z)\n        rows.append((0.7 * outputs[i], 1.2 * outputs[i]))\n\n    def tree(lo, hi):\n        nonlocal entries_loaded\n        if hi - lo == 1:\n            commit(lo)\n            return\n        mid = (lo + hi) // 2\n        tree(lo, mid)\n        entries = rows[lo:mid]\n        entries_loaded += len(entries)\n        for i in range(mid, hi):\n            merge(i, entries)\n        tree(mid, hi)\n\n    if tiled:\n        tree(0, len(inputs))\n    else:\n        for i in range(len(inputs)):\n            entries_loaded += len(rows)\n            merge(i, rows)\n            commit(i)\n    return outputs, entries_loaded\n\n\ndef max_error(left, right):\n    return max(abs(a - b) for a, b in zip(left, right, strict=True))\n\n\ninitial = [0.25, -0.5]\ntied = tied_gdn(initial, [0.6, 0.8], 0.75, 0.99, 0.21)\ngdn2_tied = gdn(initial, [0.6, 0.8], 0.75, [0.99, 0.99], [0.21, 0.21], 0.21)\ngdn2_untied = gdn(initial, [0.6, 0.8], 0.75, [0.99, 0.81], [0.21, 0.62], 0.44)\nassert max_error(tied, gdn2_tied) < 1e-15\nassert max_error(tied, gdn2_untied) > 0.1\nbaseline = initial.copy()\nrounded = initial.copy()\ndrift = {}\nfor step in range(1, 513):\n    for state, storage in [(baseline, f32), (rounded, bf16)]:\n        state[:] = gdn(state, [0.6, 0.8], 0.75 if step % 2 else -0.3,\n                       [0.999, 0.996], [0.025, 0.04], 0.15, f32, storage)\n    if step in (1, 32, 256, 512):\n        drift[step] = max_error(baseline, rounded)\nassert drift[512] > drift[1] > 0\n\nsample = [0.55, -0.4, 0.15, 0.6, -0.25, -0.48, 0.2, 0.1]\nby_token, _ = gated_feedback(sample, 1)\nby_chunk, _ = gated_feedback(sample, 4)\n_, boundary = gated_feedback(sample[:3], 4)\nchunk_append, _ = gated_feedback(sample[3:], 4, boundary)\n_, original_boundary = gated_feedback(sample[:3], 1)\nmodified_input = sample.copy()\nmodified_input[2] = -0.9\n_, edited_boundary = gated_feedback(modified_input[:3], 1)\nfrom_stale, _ = gated_feedback(modified_input[3:], 1, original_boundary)\nfrom_exact, _ = gated_feedback(modified_input[3:], 1, edited_boundary)\nedited, _ = gated_feedback(modified_input, 1)\nassert max_error(by_token, by_chunk) > 0.05\nassert max_error(by_chunk[3:], chunk_append) == 0\nassert max_error(edited[3:], from_exact) == 0\nassert max_error(edited[3:], from_stale) > 0.05\n\nfresh, _ = visit_attention(sample)\n_, cache = visit_attention(sample[:3])\nappend, _ = visit_attention(sample[3:], cache)\naliased, _ = visit_attention(sample[3:], cache, alias_first_visit=True)\nassert max_error(fresh[3:], append) == 0\nassert max_error(fresh[3:], aliased) > 0.01\n\nvalues = [((i * 17) % 31 - 15) / 16 for i in range(64)]\nplain, plain_reads = recurrent_attention(values, False)\ntiled, tiled_reads = recurrent_attention(values, True)\nassert max_error(plain, tiled) < 1e-15\nassert (plain_reads, tiled_reads) == (2016, 192)\n\nprint(json.dumps({\n    \"python\": python_version(),\n    \"gdn\": {\n        \"tied_vs_gdn_max_abs\": max_error(tied, gdn2_tied),\n        \"untied_vs_gdn_max_abs\": max_error(tied, gdn2_untied),\n        \"fp32_vs_bf16_storage_max_abs_by_step\": drift,\n    },\n    \"rlt\": {\n        \"same_weights_B1_vs_B4_max_abs\": max_error(by_token, by_chunk),\n        \"fixed_B4_split_append_max_abs\": max_error(by_chunk[3:], chunk_append),\n        \"edit_plus_correct_checkpoint_max_abs\": max_error(edited[3:], from_exact),\n        \"edit_plus_stale_checkpoint_max_abs\": max_error(edited[3:], from_stale),\n    },\n    \"visit_attention\": {\n        \"separate_state_split_append_max_abs\": max_error(fresh[3:], append),\n        \"alias_first_visit_max_abs\": max_error(fresh[3:], aliased),\n    },\n    \"rt\": {\n        \"plain_tiled_max_abs\": max_error(plain, tiled),\n        \"illustrative_kv_pair_loads\": [plain_reads, tiled_reads],\n        \"strict_past_query_key_pairs_each\": 2016,\n        \"input_projected_diagonal_pairs_each\": 64,\n    },\n}, indent=2))\n",
+    "result": {
+      "python": "3.14.6",
+      "gdn": {
+        "tied_vs_gdn_max_abs": 0.0,
+        "untied_vs_gdn_max_abs": 0.32217599999999996,
+        "fp32_vs_bf16_storage_max_abs_by_step": {
+          "1": 0.0003451108932495117,
+          "32": 0.0019956231117248535,
+          "256": 0.08371317386627197,
+          "512": 0.14703822135925293
+        }
+      },
+      "rlt": {
+        "same_weights_B1_vs_B4_max_abs": 0.11683639081856112,
+        "fixed_B4_split_append_max_abs": 0.0,
+        "edit_plus_correct_checkpoint_max_abs": 0.0,
+        "edit_plus_stale_checkpoint_max_abs": 0.13000532525791497
+      },
+      "visit_attention": {
+        "separate_state_split_append_max_abs": 0.0,
+        "alias_first_visit_max_abs": 0.044344011950499966
+      },
+      "rt": {
+        "plain_tiled_max_abs": 1.1102230246251565e-16,
+        "illustrative_kv_pair_loads": [
+          2016,
+          192
+        ],
+        "strict_past_query_key_pairs_each": 2016,
+        "input_projected_diagonal_pairs_each": 64
+      }
+    },
+    "scope": "Four deterministic synthetic examples from equations/contract. No model weights loaded, GPU or host29 run, kernel benchmark, CUDA arithmetic validation, package builds, model accuracy claim or performance extrapolation. RT reads are a count of logical strict-past KV pairs under ideal reuse and exclude Q, diagonal, RAM/HBM/cache effects."
+  }
+}

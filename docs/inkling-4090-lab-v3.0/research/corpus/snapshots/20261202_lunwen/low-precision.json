@@ -1,0 +1,563 @@
+{
+  "scope": "l7 论文全文、Ada 规格、当前引擎与实验室历史结果；附纯 CPU 有理数反例。未下载权重、运行模型或使用 GPU。",
+  "as_of": "2026-12-02 Asia/Shanghai",
+  "paper_review": {
+    "2611.00301v2": {
+      "role": "主论文，Guy Lemieux、Michael L. Overton，arXiv v2 2026-11-09",
+      "anchors": "Fig. 1、pp. 6–7 OPEN COMPUTE PROJECT FORMATS、Table 2、pp. 8–9 IEEE P3109 FORMATS、OUTLOOK",
+      "findings": [
+        "综述未给 RTX 4090、Inkling 或 KV cache 量化的吞吐和任务质量结果。Ada 规格从 NVIDIA 白皮书和 PTX 核实。",
+        "引用 [7] 与 [6] 的 arXiv ID 正确，分别为 2512.02010 与 2602.15965；[7] 的书目为早期五人，v5 标题页为十人。[24] 是 MX+，与 4/6 为独立工作。",
+        "P3109 signed 将 -0 的码位给 NaN，只有一个 NaN 码；域和 exponent bias 改变表示。原文“幅值一半”可解释共享有限码，不能推广到特殊码及整个值集，也不能用于 OFP8、GGUF、CUDA 的兼容映射。P3109 名称中的 p 含隐位，OCP E/M 的 M 为存储位。"
+      ],
+      "pdf": "https://arxiv.org/pdf/2611.00301v2",
+      "pdf_sha256_as_read": "dc3e1109426d59517d0ab9f6f6903a09fea438049ca4b3e2629ee4a8684d05e6"
+    },
+    "2512.02010v5": {
+      "role": "Four Over Six，2026-05-09 arXiv v5",
+      "anchors": "§2.1 Eq. 1–3、Fig. 2、Table 2、§3.1 Tables 3–4、§3.2、§4.1 Fig. 4、§4.2 Tables 5–7、§5.2、Appendix A Figs. 5–8",
+      "findings": [
+        "每 16 个 E2M1 共享 E4M3，再乘 tensor-wide FP32。每块试 M=6/M=4，比较反量化误差，仅持久化胜出的值和 scale，无需选择位。基线 alpha=amax/(6*448)、固定 M=6；另设 alpha=amax/(6*256)、固定 M=6，隔离新 tensor scale 的影响；同后一 alpha 做自适应。256×6/4=384 可准确表示，448×6/4=672 溢出。",
+        "Table 2 第二例的 L8 44×L10 的 3 应为 132，非 L11 的 136；L12 MSE 应为 68.25，非 96.25，仍选 M=6。首例 MSE=4.328125，表 4.33 合理。Fig. 2(b) 图注阈值端点与正文的 |x|≥阈值相反；条件下 0 时全量化，6 时仅上端点附近，引用以公式和曲线为准。",
+        "Table 3 六个模型整体用 M=4 均劣于 M=6。Table 4 MSE 多数有益，Qwen3-1.7B WikiText-2 23.06→23.60、C4 65.54→66.32 是反例。Table 5 AWQ、SmoothQuant 测试设置均改善 perplexity，与 BF16 的差距分别缩小 19.9% 和 5.3%；GPTQ 差距平均扩大 34.6%。",
+        "§4.1 使用 Nemotron 3 Nano 30B-A3B 架构、384 张 B200、1T token 与原生 NVFP4 GEMM。训练损失与 BF16 的差距缩小 13.0%，MAE 在预训练较好，激活单独使用 4/6 接近全用。§3.2 Blackwell 量化 kernel 开销低于 15%，不外推 Ada 或动态 KV 写入。",
+        "Fig. 2 为模拟量化；§2.2/§4.1 保留 attention 等精度敏感计算。全文未报告 Inkling KV Cache、循环状态、Ada 整请求；§5.2 指出 E8M0 相邻刻度比 2，无法像 E4M3 那样精确选择 1.5 倍尺度。"
+      ],
+      "pdf": "https://arxiv.org/pdf/2512.02010v5",
+      "pdf_sha256_as_read": "f6f898f0dce0049d37c6e37d0d6cab606d48cf3697e5cefdbe9604cfdfc0efa9"
+    },
+    "2602.15965v3": {
+      "role": "FLoPS，2026-05-17 arXiv v3",
+      "anchors": "§3.2 三方同构、§3.3 投影、§4 FastTwoSum、§5 ExtractScalar、§6 Lean Development、§7 Related Work",
+      "findings": [
+        "Lean 机械检查 bit encoding、代数模型、闭扩展实数值集的同构，以及舍入与饱和的投影。§4 给出在其前提下 FastTwoSum 的饱和溢出精确误差。§5 给出 P=1 下 ExtractScalar 的旧性质失效反例。",
+        "§6 记录 unsigned emax、unsigned extended infinity 编码、RU 投影说明等 interim report 错误。规格基于数学模型，未证明 Rust/CUDA kernel 的算术、布局、同步、存储或吞吐。与 Proofline 的理想 Roofline 延迟下界分别使用 Lean，合同不同。",
+        "读的是 v3，源代码固定为后来 FMCAD camera-ready 分支的快照。未声称 SHA 是 v3 同日发布物，未 build Lean 或下载 mathlib。"
+      ],
+      "pdf": "https://arxiv.org/pdf/2602.15965v3",
+      "pdf_sha256_as_read": "44d9ebca8b8eee15dcac3c8df68faf6f46bdc99056bde9bb529fc34659cbd228"
+    }
+  },
+  "official_sources": {
+    "ocp_mx_1_0": "https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1.0-spec-final-pdf/",
+    "ocp_mx_1_1": "https://www.opencompute.org/documents/ocp-microxcaling-mx-specification-v1-1-0/",
+    "ocp_status": "OCP MX 1.1 封面日期 2026-10-09，Version History 与 §§5.1–5.3、6.3 说明 E8M0 改名 UE8M0，澄清 NaN、舍入和转换。32 项、8-bit scale 不变；实现引用时写明版本。",
+    "ieee_sa": "https://standards.ieee.org/ieee/3109/11165/",
+    "ieee_working_group": "https://github.com/P3109/Public",
+    "ieee_status": "IEEE SA 当前为 Draft Standard / Active PAR，公开 interim repo 声明未获批准。综述称已送审，其 Table 2 和 pp. 8–9 讨论参数化表示、块与算术；不能据此声明合规。",
+    "ada_whitepaper_v2_02": "https://images.nvidia.com/aem-dam/Solutions/Data-Center/l4/nvidia-ada-gpu-architecture-whitepaper-V2.02.pdf#page=30",
+    "ptx_isa": "https://docs.nvidia.com/cuda/parallel-thread-execution/#warp-level-matrix-instructions-mma",
+    "te_matrix": "https://nvidia.github.io/TransformerEngine/support_matrix.html",
+    "ada_status": "Appendix A Table 2：FP8+FP16 accumulate dense/sparse 660.6/1321.2 TFLOP/s，FP8+FP32 accumulate 330.3/660.6，FP16+FP32 165.2/330.4，BF16+FP32 165.2/330.4，INT4 1321.2/2642.4 TOPS，显存带宽 1008 GB/s。白皮书是 boost 理论峰值，sparse 峰值不可当现行 kernel 的实测。",
+    "isa_status": "sm_89 支持 E4M3/E5M2 MMA 与打包转换，无原生 FP4/FP6 MMA；PTX 9.5 的 mma target notes 将 e3m2/e2m3/e2m1 指令限定于 sm_120a/同族 sm_120f，其他 Blackwell 有各自的 tcgen05。软件可压缩和解码。TE 3.0.0.dev0 上 Ada FP8 per-tensor 还依赖 cuBLASLt 12.1.3.x；12.0 的 NVFP4 recipe 部分支持，区分架构、指令、库、具体模型路径。"
+  },
+  "format_accounting": {
+    "widths_s_e_m": {
+      "FP32": [
+        1,
+        8,
+        23
+      ],
+      "FP16": [
+        1,
+        5,
+        10
+      ],
+      "BF16": [
+        1,
+        8,
+        7
+      ],
+      "OFP8_E4M3": [
+        1,
+        4,
+        3
+      ],
+      "OFP8_E5M2": [
+        1,
+        5,
+        2
+      ],
+      "MXFP6_E3M2": [
+        1,
+        3,
+        2
+      ],
+      "MXFP6_E2M3": [
+        1,
+        2,
+        3
+      ],
+      "MXFP4_E2M1": [
+        1,
+        2,
+        1
+      ]
+    },
+    "max_finite": {
+      "FP16": 65504,
+      "BF16": "(2 − 2^-7)·2^127 ≈ 3.3895314×10^38",
+      "OFP8_E4M3": 448,
+      "OFP8_E5M2": 57344,
+      "MXFP6_E3M2": 28,
+      "MXFP6_E2M3": 7.5,
+      "MXFP4_E2M1": 6
+    },
+    "e2m1_nonnegative": [
+      0,
+      0.5,
+      1,
+      1.5,
+      2,
+      3,
+      4,
+      6
+    ],
+    "mx_nvfp4": "MXFP4 17 B/32 项即 4.25 bit/项；NVFP4 9 B/16 项即 4.5 bit/项，另加 4 B/tensor，有效位宽 4.5 + 32/N（N 为项数，满块，无填充）。按 K/V 分别取 128 项 head，NVFP4 72 B + scope 分摊的 FP32 scale；若 scope 是一个 token 的一个 head，每个 K 或 V head 则 76 B。",
+    "l7_8GiB": "8 GiB 纯 FP16 payload，以 32 项配 FP16 scale，8/6/4-bit 为 4.25/3.25/2.25 GiB，8-bit 等容量倍数 8/4.25=1.882…；实际 T44 的 scale 账不同。"
+  },
+  "engine_as_read": {
+    "revision": "37e3d91f4401b41e8dbca979a26f804a02b1903f",
+    "local": "/Users/luo/Documents/github/inkling-4090-engine",
+    "cache_config": "crates/model/src/inkling.rs:144-180,408,522-526,688-707,1774-1777；docs/design/spec/06-model-inkling2-mini.md:11,44,62",
+    "cache_allocation": "crates/kernels/src/inkling.rs:180-189，u16 容器内原始 byte plane 与 f32 scale plane。40 个 f16 SWA ring 在 tmax=2048 时各 3072 行；受 capacity 与 ASTRAL_NO_SWA_RING 影响。",
+    "actual_kv8": "8 个全局 visit、8 KV heads、head_dim 128。K、V 各自 (位置, KV head) 一个 f32 scale=amax/448，空块为 1，E4M3 SATFINITE。每位置每 visit=2*8*(128+4)=2112 B；8 全局 visit 16896 B，f16 对照 32768 B。容量≤132096 默认 f16，ASTRAL_KV8 任意存在可打开；>132096 强制 KV8，上限 205824。总显存含 SWA、draft、workspace、权重及 allocator。",
+    "cache_readers": "crates/kernels-src/cu/inkling.cu:341-353,819-833,1130-1147,1166-1178,1262-1268,1819-1824,1881-1885。单行/多行 split 的 K scale 进 score，V scale 进加权读值。prefill 解到 f16 shared tile 并复用 MMA，全局 KV8 路径没有以 FP8 MMA 做 attention。",
+    "weight_vs_cache": "crates/quant/src/lib.rs:238-249,272-285,319-349 与 crates/kernels-src/cu/gemv.cu:6-14,139-140,202-233。Q8_0 每 32 项 32 B INT8+2 B f16 scale；GGUF NVFP4 每 64 项 32 B nibble+4 B ggml UE4M3（另有 per-expert f32 mat_scale），两平面、特定 nibble 顺序及 scale canonicalization，有软件解码/DP4A 与浮点路径。MXFP4 的 E8M0 与 NVFP4/缓存格式独立。",
+    "transfer_limit": "T44 的同 head 单 scale 可放到 K 点积或 V 加权之外。若有多个维度块，K 要对每组部分点积分别缩放，V 按维度组缩放；读 scale、乘法位置、归约与舍入需验证。等字节首例 FP8/128+FP32 与 FP8/64+FP16 在每个 K 或 V head 都为 132 B；也需固定粒度变 scale 类型，以及只变粒度的因素对照。"
+  },
+  "lab_evidence": {
+    "revision": "9a1689d4b58479caddcd99f9c2619b799ba527a9",
+    "ledger": "/Users/luo/Documents/github/CodexGame/docs/inkling-4090-lab-v3.0/docs/07_tasks.md",
+    "T44": "L276–277，198fcc8/8ddc5977…：容量 PASS，128K (64 tokens) plain 87.7→90.6 tok/s，prefill 31.9→33.5 s，峰值 23250→21266 MiB。KL 128K mean .00492、p99 .0428；f16 chunk 噪声 mean .00330、p99 .0282。160K/200K 无 logits 参考；原措辞 needle 终答 7/9，中性措辞 9/9；全 W1 V4/gencheck 未跑。",
+    "T45": "L273，d1f4012/e4fae693…：第 0 行逐位 48/48；p00 投机等于 plain 512/512，teacher-forced 零分歧。每精度内部做同位置逐位 decode/verify 对拍，有损跨精度另走 KLD 和任务门。T51 一位差负控应拒绝。",
+    "T50": "L291，eda5256/060ebc51…：两个 prompt × 两参数组，固定 seed 时各草稿配置与 plain 的 256 token 一致，换 seed 不同；小词表 χ² 四组过门，坏温度/top_p 拒绝，HTTP 参数验证。按 seed、绝对位置和 token id 对拍，采样 PASS 无法推出两种 KV 精度输出相同。",
+    "K18": "L279–286：GK8 解决早期单行在途读取限制，跳过反量化局部少约 4%；后续多行 verify 的计算/加载拆分为近似。旧 spec-generate 用整时减去另一次预填会污染长上下文投机吞吐，优先 T53。",
+    "T53": "L305，cbfeb12/ae02000b… 对重建 6ae0d2b/1a3563c3…；KV8 plain 130,944=99.8/99.5、204,800=84.5/84.2 tok/s，带身份与散布。32K/64K/122,624 的 KV8 对照禁用了 spec 检查，未作为默认切换依据。",
+    "K20": "L316，37e3d91 上的未合并原型：128K/200K KV8 每 visit −16.8%/−18.3%，plain decode +6.2%/+8.3%；200K n256 整请求改善 0.181 s 小于 0.229 s 散布，冻结 v2 判 NO_BENEFIT。",
+    "T52_K24": "LPW02 L310–315 RUNNING，冻结 gap3/gap4 有 FAIL、替代门待决定，未开始 LPW03。K24 L317 RUNNING，时间门通过，缺完整 t16_g2.sh。与新量化方案的质量无关。"
+  },
+  "source_snapshots": {
+    "4over6": {
+      "path": "repos/mit-han-lab__fouroversix",
+      "sha": "dadfad6901d473a734fe71e0b082e70ee993e23a",
+      "upstream": "https://github.com/mit-han-lab/fouroversix/tree/dadfad6901d473a734fe71e0b082e70ee993e23a",
+      "inspection": "src/fouroversix/quantize/pytorch/reference.py:27,246ff。该仓库也服务 Adaptive Block-Scaled Data Types，不能将 IF4 等算作 2512.02010 的成果。7 个 gitlink 保留，未初始化。"
+    },
+    "flops": {
+      "path": "repos/rutgers-apl__FLoPS",
+      "sha": "4ead906d8bceefd400620dcc52ec3245f84669e9",
+      "upstream": "https://github.com/rutgers-apl/FLoPS/tree/4ead906d8bceefd400620dcc52ec3245f84669e9",
+      "inspection": "camera-ready-fmcad-2026；Flops/P3109/{Projection,Bijection,Fast2SumSat}.lean；Lean v4.28.0。"
+    },
+    "proofline_comparison": {
+      "path": "repos/kongtou20070406__proofline",
+      "sha": "94b15a1bd9a936edf0567275ff882b5288efcc1f",
+      "upstream": "https://github.com/kongtou20070406/proofline/tree/94b15a1bd9a936edf0567275ff882b5288efcc1f",
+      "inspection": "既有源码只读；README 的 idealized latency/scheduling bounds、Z3 UNSAT、Lean >=4.34.1，与 FLoPS 分别验证不同合同。"
+    }
+  },
+  "decision_and_stop_gates": [
+    "P0 无 GPU：将 T44 KV8 作为实测容量底座，只做字节核算、格式 oracle、真实已留存逐遍 K/V 或 router 样本的清点和门的预注册；递推反例只示可能性，目前无量化导致复读/循环的证据。",
+    "P1 有真实现成样本再做 CPU：同字节、同对齐、仅全局，独立 K、V、K+V；固定 M=6/4、同 alpha 自适应 MSE、scale 余量对照。负控须检出故意跨 token 读错 scale、错位 head、给高敏方向注入误差。固定循环残差/controller 精度，分 visit/pass 查看 QK logit、softmax/KL、V 加权输出、router top-k 与 margin。只见合成算例收益、负控不触发、等字节无稳定质量或容量收益即在 CPU 停止。",
+    "P1 之后才讨论 GPU：冻结同权重/源码/seed/请求/分配，KV8 作产品基线，可容纳长度的 f16 作质量参考；超长无 f16 对照单列。先过 T46、num-4L、needle、gencheck、T45/T50 及单列草稿接受率，再记录同窗口三轮交替的 decode、prefill、峰值与整请求，整请求改善须超过散布，任一冻结门失败则不进主线。",
+    "P2 保持现有主线 K24/T52 的完成条件。Ada FP4→FP8 MMA、FP6 kernel、全模型重编码或 P3109 合规化延后；已有两个可验证格式且共享合同后再提抽象。验证 chunk、淘汰/回卷、分配边界、verify 拒绝再读回。缓存全局 alpha 保持范围内不可变，更新必须通过作用域或重编码保证旧读一致。"
+  ],
+  "cpu_reproduction": {
+    "command": "python3 -B low-precision.py",
+    "python_version": "3.14.6",
+    "results": {
+      "method": "All arithmetic is exact over rationals. RNE uses code parity on midpoint. Codebook lookup saturates at the largest finite value. No GPU, model, binary32 roundoff, latency or accuracy is measured.",
+      "paper_table2": [
+        {
+          "input": [
+            10,
+            20,
+            30,
+            40
+          ],
+          "scale_M4_M6": [
+            {
+              "fraction": "10",
+              "decimal": 10.0
+            },
+            {
+              "fraction": "13/2",
+              "decimal": 6.5
+            }
+          ],
+          "restored_M4": [
+            {
+              "fraction": "10",
+              "decimal": 10.0
+            },
+            {
+              "fraction": "20",
+              "decimal": 20.0
+            },
+            {
+              "fraction": "30",
+              "decimal": 30.0
+            },
+            {
+              "fraction": "40",
+              "decimal": 40.0
+            }
+          ],
+          "restored_M6": [
+            {
+              "fraction": "39/4",
+              "decimal": 9.75
+            },
+            {
+              "fraction": "39/2",
+              "decimal": 19.5
+            },
+            {
+              "fraction": "26",
+              "decimal": 26.0
+            },
+            {
+              "fraction": "39",
+              "decimal": 39.0
+            }
+          ],
+          "mse_M4_M6": [
+            {
+              "fraction": "0",
+              "decimal": 0.0
+            },
+            {
+              "fraction": "277/64",
+              "decimal": 4.328125
+            }
+          ],
+          "winner": 4
+        },
+        {
+          "input": [
+            15,
+            30,
+            120,
+            180
+          ],
+          "scale_M4_M6": [
+            {
+              "fraction": "44",
+              "decimal": 44.0
+            },
+            {
+              "fraction": "30",
+              "decimal": 30.0
+            }
+          ],
+          "restored_M4": [
+            {
+              "fraction": "22",
+              "decimal": 22.0
+            },
+            {
+              "fraction": "22",
+              "decimal": 22.0
+            },
+            {
+              "fraction": "132",
+              "decimal": 132.0
+            },
+            {
+              "fraction": "176",
+              "decimal": 176.0
+            }
+          ],
+          "restored_M6": [
+            {
+              "fraction": "15",
+              "decimal": 15.0
+            },
+            {
+              "fraction": "30",
+              "decimal": 30.0
+            },
+            {
+              "fraction": "120",
+              "decimal": 120.0
+            },
+            {
+              "fraction": "180",
+              "decimal": 180.0
+            }
+          ],
+          "mse_M4_M6": [
+            {
+              "fraction": "273/4",
+              "decimal": 68.25
+            },
+            {
+              "fraction": "0",
+              "decimal": 0.0
+            }
+          ],
+          "winner": 6
+        }
+      ],
+      "dynamic_scale_counterexample": {
+        "per_token_block": 16,
+        "first_token_all_values": 1,
+        "second_token_all_values": 8,
+        "initial_alpha": {
+          "fraction": "1/1536",
+          "decimal": 0.0006510416666666666
+        },
+        "grown_alpha": {
+          "fraction": "1/192",
+          "decimal": 0.005208333333333333
+        },
+        "first_before_scale_update": {
+          "fraction": "1",
+          "decimal": 1.0
+        },
+        "first_if_reinterpreted_after_update": {
+          "fraction": "8",
+          "decimal": 8.0
+        },
+        "second_if_old_alpha_frozen": {
+          "fraction": "7/4",
+          "decimal": 1.75
+        },
+        "second_with_row_local_alpha": {
+          "fraction": "8",
+          "decimal": 8.0
+        },
+        "row_local_scale_bytes_per_128_element_head_K_or_V": 4,
+        "implication": "A new tensor-wide scale cannot reinterpret older bytes. Fixed scale can saturate; row-local scales or explicit immutable scope have storage, traffic and lifecycle costs."
+      },
+      "equal_byte_objective_counterexample": {
+        "16_inputs": [
+          6,
+          5,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bytes_both": "8 packed bytes + 1 block scale byte + same amortized tensor scale",
+        "mse_M4_M6": [
+          {
+            "fraction": "5/256",
+            "decimal": 0.01953125
+          },
+          {
+            "fraction": "1/16",
+            "decimal": 0.0625
+          }
+        ],
+        "input_selected_by_unit_probe": 1,
+        "selected_coordinate_reconstructed_M4_M6": [
+          {
+            "fraction": "3/4",
+            "decimal": 0.75
+          },
+          {
+            "fraction": "1",
+            "decimal": 1.0
+          }
+        ],
+        "implication": "Adaptive MSE wins on the block, yet a unit query (K) or an isolated read of this coordinate (V) gives a strictly worse result."
+      },
+      "loop_error": {
+        "local_error": {
+          "fraction": "1/100",
+          "decimal": 0.01
+        },
+        "three_passes": [
+          {
+            "gain": {
+              "fraction": "1/2",
+              "decimal": 0.5
+            },
+            "absolute_error_after_each_pass": [
+              {
+                "fraction": "1/100",
+                "decimal": 0.01
+              },
+              {
+                "fraction": "3/200",
+                "decimal": 0.015
+              },
+              {
+                "fraction": "7/400",
+                "decimal": 0.0175
+              }
+            ]
+          },
+          {
+            "gain": {
+              "fraction": "1",
+              "decimal": 1.0
+            },
+            "absolute_error_after_each_pass": [
+              {
+                "fraction": "1/100",
+                "decimal": 0.01
+              },
+              {
+                "fraction": "1/50",
+                "decimal": 0.02
+              },
+              {
+                "fraction": "3/100",
+                "decimal": 0.03
+              }
+            ]
+          },
+          {
+            "gain": {
+              "fraction": "3/2",
+              "decimal": 1.5
+            },
+            "absolute_error_after_each_pass": [
+              {
+                "fraction": "1/100",
+                "decimal": 0.01
+              },
+              {
+                "fraction": "1/40",
+                "decimal": 0.025
+              },
+              {
+                "fraction": "19/400",
+                "decimal": 0.0475
+              }
+            ]
+          }
+        ],
+        "router_example": "Reference kth-to-next gap 0.001, per-logit error <= 0.0015: lower the kth logit and raise the next, reversing the order. A sufficient deterministic no-flip margin for a uniform epsilon bound is gap > 2*epsilon."
+      },
+      "cache_bytes": {
+        "global_f16_bytes_per_position_eight_visits": 32768,
+        "global_kv8_bytes_per_position_eight_visits": 16896,
+        "global_only_compression": {
+          "fraction": "64/33",
+          "decimal": 1.9393939393939394
+        },
+        "swa_ring_rows_each_at_tmax_2048": 3072,
+        "swa_ring_40_visits_MiB": {
+          "fraction": "480",
+          "decimal": 480.0
+        },
+        "combined_KV_excluding_draft_workspace_weights_and_runtime": [
+          {
+            "capacity": 65536,
+            "all_f16_counterfactual_MiB": {
+              "fraction": "2528",
+              "decimal": 2528.0
+            },
+            "global_kv8_plus_swa_f16_MiB": {
+              "fraction": "1536",
+              "decimal": 1536.0
+            },
+            "saving_MiB": {
+              "fraction": "992",
+              "decimal": 992.0
+            }
+          },
+          {
+            "capacity": 130944,
+            "all_f16_counterfactual_MiB": {
+              "fraction": "4572",
+              "decimal": 4572.0
+            },
+            "global_kv8_plus_swa_f16_MiB": {
+              "fraction": "41439/16",
+              "decimal": 2589.9375
+            },
+            "saving_MiB": {
+              "fraction": "31713/16",
+              "decimal": 1982.0625
+            }
+          },
+          {
+            "capacity": 131072,
+            "all_f16_counterfactual_MiB": {
+              "fraction": "4576",
+              "decimal": 4576.0
+            },
+            "global_kv8_plus_swa_f16_MiB": {
+              "fraction": "2592",
+              "decimal": 2592.0
+            },
+            "saving_MiB": {
+              "fraction": "1984",
+              "decimal": 1984.0
+            }
+          },
+          {
+            "capacity": 132096,
+            "all_f16_counterfactual_MiB": {
+              "fraction": "4608",
+              "decimal": 4608.0
+            },
+            "global_kv8_plus_swa_f16_MiB": {
+              "fraction": "5217/2",
+              "decimal": 2608.5
+            },
+            "saving_MiB": {
+              "fraction": "3999/2",
+              "decimal": 1999.5
+            }
+          },
+          {
+            "capacity": 204800,
+            "all_f16_counterfactual_MiB": {
+              "fraction": "6880",
+              "decimal": 6880.0
+            },
+            "global_kv8_plus_swa_f16_MiB": {
+              "fraction": "3780",
+              "decimal": 3780.0
+            },
+            "saving_MiB": {
+              "fraction": "3100",
+              "decimal": 3100.0
+            }
+          },
+          {
+            "capacity": 205824,
+            "all_f16_counterfactual_MiB": {
+              "fraction": "6912",
+              "decimal": 6912.0
+            },
+            "global_kv8_plus_swa_f16_MiB": {
+              "fraction": "7593/2",
+              "decimal": 3796.5
+            },
+            "saving_MiB": {
+              "fraction": "6231/2",
+              "decimal": 3115.5
+            }
+          }
+        ],
+        "equal_FP8_bytes_per_128_values": {
+          "E4M3_with_one_FP32_scale": 132,
+          "E4M3_with_two_FP16_scales": 132
+        },
+        "per_128_values_at_integral_blocks_K_or_V": {
+          "MXFP4_32_one_UE8M0_per_block": 68,
+          "NVFP4_16_one_E4M3_per_block": 72,
+          "INT4_group32_one_FP16_symmetric_scale_no_zero_point": 72,
+          "packed_FP6_group32_one_FP16_scale": 104
+        }
+      }
+    }
+  }
+}

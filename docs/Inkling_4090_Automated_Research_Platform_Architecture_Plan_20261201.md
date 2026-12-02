@@ -111,7 +111,7 @@ flowchart TD
 
 **摄取。** 手工投递 URL 是首个入口。后续订阅同一入口提交 arXiv 分页游标、已登记 GitHub release/commit 和 HF revision 的变更，游标在持久化成功后前移。来源解析器清除跟踪参数，保留版本与原始 URL。论文用 arXiv ID+版本或 DOI 及抓取内容哈希，仓库用 owner/repo+完整 commit，模型用发布者/repo+revision、配置和文件清单。PDF、源码、模型卡分开保存页段/行号、取得时间、许可证和可访问范围。网络错误重试，只有摘要或拿不到附件时标明可证实的范围。模型先读 header、配置、模板及量化类型，真正需要加载时才按容量和项目规则取大文件。文献与第三方脚本是研究输入，读取源码与运行代码有不同的执行权限。[arXiv API](https://info.arxiv.org/help/api/user-manual.html) · [GitHub Contents API](https://docs.github.com/en/rest/repos/contents) · [Hugging Face Hub API](https://huggingface.co/docs/huggingface_hub/en/package_reference/hf_api)
 
-**CLI 优先复用本地语料库。** 控制机先将 URL 规范化并查 Lab 来源登记，再读本地 `~/Documents/github/inkling-4090-research-corpus/`。GitHub 对应 `repos/<owner>__<repo>`，论文先查 `papers/arxiv_index.json` 及对应正文目录。固定 Git URL 直接取指定 commit 的 blob；对默认分支、PR 或未注明版本的论文，只向上游解析当前版本，已锁定的正文与源码优先在本地读。离线只能确认已有快照时，在回执标明所用版本及远端新鲜度未知。[Lab 来源登记](inkling-4090-lab-v3.0/docs/09_sources.md)
+**CLI 优先复用本地语料库。** 控制机先将 URL 规范化并查 Lab 来源登记及[共享回执](inkling-4090-lab-v3.0/research/corpus/README.md)。已有分析返回固定版本、已匹配任务和证据。有新版本或机制需读原文时，再读本地 `~/Documents/github/inkling-4090-research-corpus/`。GitHub 对应 `repos/<owner>__<repo>`，论文先查 `papers/arxiv_index.json` 及对应正文目录。固定 Git URL 直接取指定 commit 的 blob；对默认分支、PR 或未注明版本的论文，只向上游解析当前版本，已锁定的正文与源码优先在本地读。离线只能确认已有快照时，在回执标明所用版本及远端新鲜度未知。[Lab 来源登记](inkling-4090-lab-v3.0/docs/09_sources.md)
 
 交接包沿用现有来源 ID，记录仓库相对语料库根目录的路径或论文节表、确证的 commit/arXiv 版本、实际读到的内容哈希和材料范围。检索到摘要只支持摘要里的主张；TeX 引用了缺失的图，或浅克隆缺指定 commit，就从上游补所需的图页或文件并核对身份。取不到则返回具体缺项。目录名和检出树的 HEAD 只作检索线索。可重读的原件保留在语料库，Lab 回执只存指针。
 
@@ -521,7 +521,7 @@ CLI 在普通文件中保存固定来源、被接受的结构化分析及证据�
 
 连续批处理和 EXLR8 首次匹配时先返回已有处置及重开条件。前者需要真实同时就绪的请求和算得过来的显存、延迟预算；后者需要具体的容量用途，或 T53 提供可节省专家读取的证据。新 URL 只新增来源，出现满足条件的新证据后才重开原条目。[连续批处理的重开条件](Inkling_4090_Engine_Optimization_Assessment_20261201.md#reopen-batching) · [G8-07 的重开条件](Inkling_4090_Engine_Optimization_Assessment_20261201.md#reopen-exlr8)
 
-12 月 2 日实际收到的九份初稿可作为 T63-B 首次验收输入。清单用原稿哈希关联固定版一手来源、机制、已有任务及离线回执。例如 tqLLM 同时命中 KVX 的前缀复用和 T55 的投机轮长，二者各有对照。HF 的同一来源保留稳定版与开发版的计时差异。按本周首次入库、同一来源同版本去重，三个独立新来源已达到 07 的来源数量条件，T63-B 仍登记为 DEFERRED。本次用现有 JSON 验证了三个固定来源、一个重复链接及一个未知版本。已知版本返回现有任务和回执，未知版本返回空结果。[本机固定输入与回执](../../inkling-4090-research-corpus/snapshots/20261202_lunwen/manifest.json) · [已核对的机制与取舍](Inkling_4090_Source_Research_Supplement_20261201.md#dec02-mechanisms) · [本机查询回执](../../inkling-4090-research-corpus/snapshots/20261202_lunwen/source-lookup.json)
+12 月 2 日实际收到的九份初稿可作为 T63-B 首次验收输入。清单用原稿哈希关联固定版一手来源、机制、已有任务及离线回执。例如 tqLLM 同时命中 KVX 的前缀复用和 T55 的投机轮长，二者各有对照。HF 的同一来源保留稳定版与开发版的计时差异。按本周首次入库、同一来源同版本去重，三个独立新来源已达到 07 的来源数量条件。共享清单在干净检出中完成复核，T63-B 已重开为 NOT_RUN，自动接入流程待实现。本次用现有 JSON 验证了三个固定来源、一个重复链接及一个未知版本。已知版本返回现有任务和回执，未知版本返回空结果。[共享清单与回执](inkling-4090-lab-v3.0/research/corpus/snapshots/20261202_lunwen/manifest.json) · [已核对的机制与取舍](Inkling_4090_Source_Research_Supplement_20261201.md#dec02-mechanisms) · [查询回执](inkling-4090-lab-v3.0/research/corpus/snapshots/20261202_lunwen/source-lookup.json)
 
 遇到此前没有见过、但具有同样语义的新论文，只换来源、父方法和允许变化的参数即可触发已有配方。反之，识别不了时明确输出“哪项新读写语义/哪个 reference 未定义”。用新论文测试框架的价值，就看能否自动分清这两类情况。
 

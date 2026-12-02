@@ -1,0 +1,106 @@
+{
+  "method": "jq --arg url against manifest.json only, using the verbatim corpus README filter. Manual local index read.",
+  "query": "(.repositories[] | select(.source == $url) | .id) as $id\n  | .inputs[] | select(.repositories | index($id))\n  | {input, mechanisms, receipt, next_evidence}",
+  "jq": "jq-1.7.1-apple",
+  "results": [
+    {
+      "case": "hf",
+      "url": "https://github.com/huggingface/kernels/tree/eb898cf16fb0fc1367ce9781941117e6f395f1c2",
+      "matches": [
+        {
+          "input": "lunw4.md",
+          "mechanisms": [
+            {
+              "mechanism": "SM89 产物、真实形状与数值对照",
+              "existing_task": "T53 ⑧"
+            },
+            {
+              "mechanism": "证明、launcher 和二进制绑定",
+              "existing_task": "现有 CUDA-Oxide 探索"
+            }
+          ],
+          "receipt": "hf-vibesys.json",
+          "next_evidence": "以原生 NVFP4 热点覆盖 kbench，再测未插桩整步。"
+        }
+      ]
+    },
+    {
+      "case": "tq",
+      "url": "https://github.com/turbo-tan/tqllm/tree/a1c66137c50452d665bb222a3abdfdd7215110d2",
+      "matches": [
+        {
+          "input": "l6.md",
+          "mechanisms": [
+            {
+              "mechanism": "精确请求前缀",
+              "existing_task": "KVX-00/01"
+            },
+            {
+              "mechanism": "轮长、接受率和轮耗时",
+              "existing_task": "T55"
+            },
+            {
+              "mechanism": "专家驻留、请求并发",
+              "existing_task": "G8-07 / 连续批处理重开条件"
+            }
+          ],
+          "receipt": "tq-scheduler.json",
+          "next_evidence": "先量同前缀的成对成本与真实请求重叠。"
+        }
+      ]
+    },
+    {
+      "case": "vibesys",
+      "url": "https://github.com/uw-syfi/vibesys/tree/adce8163ea758eabf5726fe299832b6f9fc5a1d2",
+      "matches": [
+        {
+          "input": "l11.md",
+          "mechanisms": [
+            {
+              "mechanism": "真实热点与设备/主机计时分离",
+              "existing_task": "T53 ⑧"
+            },
+            {
+              "mechanism": "局部融合的整步上界",
+              "existing_task": "K23"
+            }
+          ],
+          "receipt": "hf-vibesys.json",
+          "next_evidence": "用旧 A/A 波动及独立判分器先验算可节省的整步时间。"
+        }
+      ]
+    },
+    {
+      "case": "tq-repeated",
+      "url": "https://github.com/turbo-tan/tqllm/tree/a1c66137c50452d665bb222a3abdfdd7215110d2",
+      "matches": [
+        {
+          "input": "l6.md",
+          "mechanisms": [
+            {
+              "mechanism": "精确请求前缀",
+              "existing_task": "KVX-00/01"
+            },
+            {
+              "mechanism": "轮长、接受率和轮耗时",
+              "existing_task": "T55"
+            },
+            {
+              "mechanism": "专家驻留、请求并发",
+              "existing_task": "G8-07 / 连续批处理重开条件"
+            }
+          ],
+          "receipt": "tq-scheduler.json",
+          "next_evidence": "先量同前缀的成对成本与真实请求重叠。"
+        }
+      ]
+    },
+    {
+      "case": "unknown synthetic revision",
+      "url": "https://github.com/turbo-tan/tqllm/tree/0000000000000000000000000000000000000000",
+      "matches": []
+    }
+  ],
+  "status": "PASS",
+  "scope": "仅核对固定 URL 到已有任务与回执的本地查询。自动 URL 解析、机制提取和 T63-B 状态机尚未运行。"
+}

@@ -1,0 +1,829 @@
+{
+  "snapshot": "2026-12-02 Asia/Shanghai",
+  "note_root": "/Users/luo/Documents/codexPlans/lunwen",
+  "path_convention": "repositories 和 papers 的 path 相对语料库根。回执和附件路径相对此目录。原始初稿保留在 note_root，固定版本和回执为后续复核入口。",
+  "baselines": {
+    "report": "9a1689d4b58479caddcd99f9c2619b799ba527a9",
+    "engine": "37e3d91f4401b41e8dbca979a26f804a02b1903f",
+    "local_gpu_execution": "本批只重算 29 已归档的测量。",
+    "model_asset_policy": "仅保存公开文本、脚本及评测数据。未下载模型权重、适配器权重或 tokenizer 资产。"
+  },
+  "reuse": "先按来源 URL 与 revision 查仓库、论文或模型记录，再沿原稿的 mechanisms、receipt 与 next_evidence 找实验。引用多种机制的同一来源可匹配多个任务。一次引用不等于一次已执行实验。",
+  "inputs": [
+    {
+      "input": "lunw4.md",
+      "sha256": "702b5ba210308801e40c98fee3b2bb7d60bc4aab409afb3643d2a79974ea198b",
+      "topic": "HF Kernels 单卡算子、分发与 CUDA-Oxide",
+      "original_urls": [
+        "https://github.com/huggingface/kernels",
+        "https://huggingface.co/docs/kernels/en/builder/agents-guide",
+        "https://huggingface.co/docs/kernels/en/index",
+        "https://huggingface.co/kernels",
+        "https://huggingface.co/kernels/ggml-org/ggml-gated-delta-net",
+        "https://huggingface.co/kernels/ggml-org/ggml-quantization",
+        "https://huggingface.co/kernels/kernels-community/activation",
+        "https://huggingface.co/kernels/kernels-community/deep-gemm",
+        "https://huggingface.co/kernels/kernels-community/finegrained-fp8",
+        "https://huggingface.co/kernels/kernels-community/flash-attn2",
+        "https://huggingface.co/kernels/kernels-community/nvfp4-gemm",
+        "https://huggingface.co/kernels/kernels-community/paged-attention",
+        "https://huggingface.co/kernels/kernels-community/scattermoe",
+        "https://huggingface.co/kernels/kernels-community/triton-moe"
+      ],
+      "repositories": [
+        "huggingface/kernels"
+      ],
+      "papers": [],
+      "model_publications": [],
+      "mechanisms": [
+        {
+          "mechanism": "SM89 产物、真实形状与数值对照",
+          "existing_task": "T53 ⑧"
+        },
+        {
+          "mechanism": "证明、launcher 和二进制绑定",
+          "existing_task": "现有 CUDA-Oxide 探索"
+        }
+      ],
+      "receipt": "hf-vibesys.json",
+      "next_evidence": "以原生 NVFP4 热点覆盖 kbench，再测未插桩整步。"
+    },
+    {
+      "input": "l5.md",
+      "sha256": "f24338f3ca90dc9f339d1b5ca8e23856fa823c57449059f8d0ebf07c741a66ba",
+      "topic": "GDN-2 递推状态与回滚",
+      "original_urls": [
+        "https://arxiv.org/abs/2605.22791",
+        "https://github.com/NVlabs/GatedDeltaNet-2",
+        "https://github.com/NVlabs/GatedDeltaNet-2/blob/main/lit_gpt/gdn2_ops/fused_recurrent_gdn2.py",
+        "https://github.com/lkyprogramer/ninfer-4090/blob/tensorninja/bench/ops/gated_delta_net_bench.cu",
+        "https://github.com/lkyprogramer/ninfer-4090/blob/tensorninja/docs/maintainer/replayssm-gdn.md",
+        "https://github.com/lkyprogramer/ninfer-4090/blob/tensorninja/src/ops/linear_attention/gated_delta_net/chunked/prepare_wy_wu.cu",
+        "https://github.com/lkyprogramer/ninfer-4090/blob/tensorninja/src/ops/linear_attention/gated_delta_net/recurrent.cu"
+      ],
+      "repositories": [
+        "NVlabs/GatedDeltaNet-2"
+      ],
+      "papers": [
+        "2605.22791v2"
+      ],
+      "model_publications": [],
+      "mechanisms": [
+        {
+          "mechanism": "写入/擦除、逐遍状态与已提交边界",
+          "existing_task": "KVX-01/03"
+        },
+        {
+          "mechanism": "变深度导致状态失配",
+          "existing_task": "T52"
+        }
+      ],
+      "receipt": "gdn-rlt.json",
+      "next_evidence": "用 Astral 自身的 visit、KV、短卷积和 draft 合同验证状态生命周期。"
+    },
+    {
+      "input": "l6.md",
+      "sha256": "de779724c4d2ed1880e370b6ee3f83e1858539757ebae77f01fdf4e933cabdd1",
+      "topic": "tqLLM v1.9.4 及较早 Inkling 版本的真实负载",
+      "original_urls": [
+        "https://github.com/lkyprogramer/inkling-4090-engine/blob/main/docs/benchmarks/inkling2_mini_rtx4090.md",
+        "https://github.com/turbo-tan/tqllm",
+        "https://github.com/turbo-tan/tqllm/blob/v1.9.4/src/models/inkling2/loop/inkling2_attention.cu",
+        "https://github.com/turbo-tan/tqllm/blob/v1.9.4/src/models/inkling2/loop/inkling2_experts.hpp",
+        "https://github.com/turbo-tan/tqllm/blob/v1.9.4/src/models/inkling2/loop/inkling2_gguf.cpp",
+        "https://github.com/turbo-tan/tqllm/blob/v1.9.4/src/models/inkling2/loop/inkling2_residency.hpp",
+        "https://github.com/turbo-tan/tqllm/blob/v1.9.4/src/spec/spec_depth_policy.hpp",
+        "https://github.com/turbo-tan/tqllm/releases/tag/v1.9.4",
+        "https://www.tqllm.com",
+        "https://www.tqllm.com/inkling"
+      ],
+      "repositories": [
+        "turbo-tan/tqllm"
+      ],
+      "papers": [],
+      "model_publications": [],
+      "mechanisms": [
+        {
+          "mechanism": "精确请求前缀",
+          "existing_task": "KVX-00/01"
+        },
+        {
+          "mechanism": "轮长、接受率和轮耗时",
+          "existing_task": "T55"
+        },
+        {
+          "mechanism": "专家驻留、请求并发",
+          "existing_task": "G8-07 / 连续批处理重开条件"
+        }
+      ],
+      "receipt": "tq-scheduler.json",
+      "next_evidence": "先量同前缀的成对成本与真实请求重叠。"
+    },
+    {
+      "input": "l7.md",
+      "sha256": "f7b18e3db682c6d9b3055b5e9a447a5eee54858c3d5aa75f66d401681375acc1",
+      "topic": "低精度综述、Four Over Six、FLoPS",
+      "original_urls": [
+        "https://arxiv.org/abs/2512.02010",
+        "https://arxiv.org/abs/2602.15965",
+        "https://arxiv.org/abs/2611.00301v2"
+      ],
+      "repositories": [
+        "mit-han-lab/fouroversix",
+        "rutgers-apl/FLoPS"
+      ],
+      "papers": [
+        "2611.00301v2",
+        "2512.02010v5",
+        "2602.15965v3"
+      ],
+      "model_publications": [],
+      "mechanisms": [
+        {
+          "mechanism": "同字节 scale 对照、量化对点积与路由的影响",
+          "existing_task": "T44 / KV 独立计划"
+        },
+        {
+          "mechanism": "舍入与饱和的数值规格",
+          "existing_task": "现有证明探索"
+        }
+      ],
+      "receipt": "low-precision.json",
+      "next_evidence": "同字节固定 scale、固定 M=6、4/6 三者分开。留出质量和追加回滚过门后再测设备。"
+    },
+    {
+      "input": "l8.md",
+      "sha256": "e53efcfa643bdb9ea940b17ec1e517411c0c660d3c5b81b02cdc0df97a511f2d",
+      "topic": "RightNow-Mini、DFlash2 与 Deep Mode",
+      "original_urls": [
+        "https://github.com/RightNow-AI/AutoMegaKernel",
+        "https://github.com/RightNow-AI/autokernel",
+        "https://huggingface.co/RightNowAI/RightNow-Mini/blob/main/deep/select.py",
+        "https://huggingface.co/RightNowAI/RightNow-Mini/blob/main/engine/build_drafter.py",
+        "https://huggingface.co/RightNowAI/RightNow-Mini/blob/main/engine/serve.sh",
+        "https://huggingface.co/RightNowAI/RightNow-Mini/blob/main/results/deep.md",
+        "https://huggingface.co/RightNowAI/RightNow-Mini/blob/main/results/size.md",
+        "https://huggingface.co/RightNowAI/RightNow-Mini/blob/main/results/speed.md",
+        "https://huggingface.co/incoai/Inkling-2-Mini-DFlash2"
+      ],
+      "repositories": [
+        "RightNow-AI/AutoMegaKernel",
+        "RightNow-AI/autokernel"
+      ],
+      "papers": [],
+      "model_publications": [
+        "RightNowAI/RightNow-Mini",
+        "incoai/Inkling-2-Mini-DFlash2"
+      ],
+      "mechanisms": [
+        {
+          "mechanism": "校正与目标输出合同",
+          "existing_task": "T45/T50"
+        },
+        {
+          "mechanism": "固定总预算下的候选选择",
+          "existing_task": "T60"
+        },
+        {
+          "mechanism": "优化器与评分器独立",
+          "existing_task": "T53 / K23"
+        }
+      ],
+      "receipt": "cards-loop.json",
+      "next_evidence": "R02 先留单次基线。多候选单列诊断，并对所有失败和候选计时。"
+    },
+    {
+      "input": "l9.md",
+      "sha256": "5bb52b192cbebfc1838f620702cf47f404654541b9cc6d60d9112938d654607b",
+      "topic": "scheduler 的分页、精确前缀与批处理",
+      "original_urls": [
+        "https://github.com/GuyOnWifi/scheduler",
+        "https://github.com/lkyprogramer/inkling-4090-engine",
+        "https://github.com/lkyprogramer/inkling-4090-engine/blob/main/crates/api/src/engine.rs",
+        "https://github.com/lkyprogramer/inkling-4090-engine/blob/main/crates/kvcache/src/lib.rs",
+        "https://github.com/lkyprogramer/inkling-4090-engine/blob/main/crates/runtime/src/lib.rs",
+        "https://github.com/lkyprogramer/inkling-4090-engine/blob/main/crates/sched/src/lib.rs",
+        "https://github.com/lkyprogramer/inkling-4090-engine/blob/main/docs/design/spec/04-kv-and-memory.md",
+        "https://github.com/lkyprogramer/inkling-4090-engine/blob/main/docs/design/spec/05-scheduler.md",
+        "https://github.com/vllm-project/vllm/issues/54703"
+      ],
+      "repositories": [
+        "GuyOnWifi/scheduler"
+      ],
+      "papers": [],
+      "model_publications": [],
+      "mechanisms": [
+        {
+          "mechanism": "追加、编辑、完整命中和首次 logits",
+          "existing_task": "KVX-00/01"
+        },
+        {
+          "mechanism": "并发、准入和排队",
+          "existing_task": "连续批处理重开条件"
+        }
+      ],
+      "receipt": "tq-scheduler.json",
+      "next_evidence": "测 R02 的前缀成本和到达分布，分别核算各状态的内存。"
+    },
+    {
+      "input": "l10.md",
+      "sha256": "f81cfaef0ae71730705e5eac32434a08037090f27c997a6f9a85e80f82552bda",
+      "topic": "Looped-Qwen、Strata 与 GSQ-RCO 的实际口径",
+      "original_urls": [
+        "https://github.com/Niko1221/Strata/issues/7295",
+        "https://github.com/Niko1221/Strata/issues/7609",
+        "https://github.com/Niko1221/Strata/pull/7308",
+        "https://github.com/alesha-pro/Strata.git",
+        "https://github.com/alesha-pro/Strata/tree/feat/looped-qwen4exp",
+        "https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next",
+        "https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next/blob/main/ckpt_final.json",
+        "https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF"
+      ],
+      "repositories": [
+        "alesha-pro/Strata"
+      ],
+      "papers": [],
+      "model_publications": [
+        "alesha-pro/Looped-Qwen3.8-Flash-Next",
+        "alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF"
+      ],
+      "mechanisms": [
+        {
+          "mechanism": "循环深度与质量、截断和全题墙钟",
+          "existing_task": "T52/T60"
+        },
+        {
+          "mechanism": "每遍提交和回滚",
+          "existing_task": "T45 / KVX-03"
+        }
+      ],
+      "receipt": "cards-loop.json",
+      "next_evidence": "将配对题目和整题墙钟口径用于 A4。Qwen 引擎支持继续仅留资料。"
+    },
+    {
+      "input": "l11.md",
+      "sha256": "11eeb04fdfd35e1ecbd888b9f06f8e7c14e50ff623063f1843a4d7dd423adeb1",
+      "topic": "VibeSys、Megakernels 与 Together 编译器",
+      "original_urls": [
+        "https://github.com/uw-syfi/vibesys",
+        "https://github.com/vibesys-playground/vibesys-megakernels",
+        "https://syfi.cs.washington.edu/blog/2026-11-30-megakernels",
+        "https://www.together.ai/blog/road-to-together-compiler"
+      ],
+      "repositories": [
+        "uw-syfi/vibesys",
+        "vibesys-playground/vibesys-megakernels"
+      ],
+      "papers": [],
+      "model_publications": [],
+      "mechanisms": [
+        {
+          "mechanism": "真实热点与设备/主机计时分离",
+          "existing_task": "T53 ⑧"
+        },
+        {
+          "mechanism": "局部融合的整步上界",
+          "existing_task": "K23"
+        }
+      ],
+      "receipt": "hf-vibesys.json",
+      "next_evidence": "用旧 A/A 波动及独立判分器先验算可节省的整步时间。"
+    },
+    {
+      "input": "l12.md",
+      "sha256": "2d7f2fcf23fcce5311dee0c0b8a1d7999573114c28c19dddffebb68c82573b4d",
+      "topic": "两种 recurrent transformer 的跨 token 状态",
+      "original_urls": [
+        "https://arxiv.org/abs/2604.21215",
+        "https://arxiv.org/abs/2610.07591",
+        "https://github.com/yifanzhang-pro/recurrent-looped-tranformer"
+      ],
+      "repositories": [
+        "yifanzhang-pro/recurrent-looped-tranformer",
+        "geniucos/recurrent-transformer"
+      ],
+      "papers": [
+        "2610.07591v2",
+        "2604.21215v1"
+      ],
+      "model_publications": [],
+      "mechanisms": [
+        {
+          "mechanism": "区分反馈频率、分块与已消费前缀",
+          "existing_task": "KVX-01 / T52"
+        }
+      ],
+      "receipt": "gdn-rlt.json",
+      "next_evidence": "将错并状态与编辑后错误复用作为 CPU 负控。"
+    }
+  ],
+  "repositories": [
+    {
+      "id": "alesha-pro/Strata",
+      "revision": "aebf1cfa9b408e11e967a2c99fe2da5440665908",
+      "source": "https://github.com/alesha-pro/Strata/tree/aebf1cfa9b408e11e967a2c99fe2da5440665908",
+      "path": "repos/alesha-pro__Strata"
+    },
+    {
+      "id": "geniucos/recurrent-transformer",
+      "revision": "a21b42d2bc292edb86ed1b62cee4bcab809a9d21",
+      "source": "https://github.com/geniucos/recurrent-transformer/tree/a21b42d2bc292edb86ed1b62cee4bcab809a9d21",
+      "path": "repos/geniucos__recurrent-transformer"
+    },
+    {
+      "id": "GuyOnWifi/scheduler",
+      "revision": "94621b348442bbf46ed738a544de6bb1a280d1e2",
+      "source": "https://github.com/GuyOnWifi/scheduler/tree/94621b348442bbf46ed738a544de6bb1a280d1e2",
+      "path": "repos/GuyOnWifi__scheduler"
+    },
+    {
+      "id": "huggingface/kernels",
+      "revision": "eb898cf16fb0fc1367ce9781941117e6f395f1c2",
+      "source": "https://github.com/huggingface/kernels/tree/eb898cf16fb0fc1367ce9781941117e6f395f1c2",
+      "path": "repos/huggingface__kernels"
+    },
+    {
+      "id": "mit-han-lab/fouroversix",
+      "revision": "dadfad6901d473a734fe71e0b082e70ee993e23a",
+      "source": "https://github.com/mit-han-lab/fouroversix/tree/dadfad6901d473a734fe71e0b082e70ee993e23a",
+      "path": "repos/mit-han-lab__fouroversix"
+    },
+    {
+      "id": "NVlabs/GatedDeltaNet-2",
+      "revision": "de8476de0fecae08fc16f0bf3154900244c61c73",
+      "source": "https://github.com/NVlabs/GatedDeltaNet-2/tree/de8476de0fecae08fc16f0bf3154900244c61c73",
+      "path": "repos/NVlabs__GatedDeltaNet-2"
+    },
+    {
+      "id": "RightNow-AI/autokernel",
+      "revision": "49302f8b0ec97afc6f087e082e67766f556471fd",
+      "source": "https://github.com/RightNow-AI/autokernel/tree/49302f8b0ec97afc6f087e082e67766f556471fd",
+      "path": "repos/RightNow-AI__autokernel"
+    },
+    {
+      "id": "RightNow-AI/AutoMegaKernel",
+      "revision": "884534c4d2dbed4381576f81a79ae97feca53c34",
+      "source": "https://github.com/RightNow-AI/AutoMegaKernel/tree/884534c4d2dbed4381576f81a79ae97feca53c34",
+      "path": "repos/RightNow-AI__AutoMegaKernel"
+    },
+    {
+      "id": "rutgers-apl/FLoPS",
+      "revision": "4ead906d8bceefd400620dcc52ec3245f84669e9",
+      "source": "https://github.com/rutgers-apl/FLoPS/tree/4ead906d8bceefd400620dcc52ec3245f84669e9",
+      "path": "repos/rutgers-apl__FLoPS"
+    },
+    {
+      "id": "turbo-tan/tqllm",
+      "revision": "a1c66137c50452d665bb222a3abdfdd7215110d2",
+      "source": "https://github.com/turbo-tan/tqllm/tree/a1c66137c50452d665bb222a3abdfdd7215110d2",
+      "path": "repos/turbo-tan__tqllm"
+    },
+    {
+      "id": "uw-syfi/vibesys",
+      "revision": "adce8163ea758eabf5726fe299832b6f9fc5a1d2",
+      "source": "https://github.com/uw-syfi/vibesys/tree/adce8163ea758eabf5726fe299832b6f9fc5a1d2",
+      "path": "repos/uw-syfi__vibesys"
+    },
+    {
+      "id": "vibesys-playground/vibesys-megakernels",
+      "revision": "3eb197ed0ad1ff9bc77c4b26c7bc299445cf55e5",
+      "source": "https://github.com/vibesys-playground/vibesys-megakernels/tree/3eb197ed0ad1ff9bc77c4b26c7bc299445cf55e5",
+      "path": "repos/vibesys-playground__vibesys-megakernels"
+    },
+    {
+      "id": "yifanzhang-pro/recurrent-looped-tranformer",
+      "revision": "07e76c22d804c5744755c2a81af2fcf0dbc39c99",
+      "source": "https://github.com/yifanzhang-pro/recurrent-looped-tranformer/tree/07e76c22d804c5744755c2a81af2fcf0dbc39c99",
+      "path": "repos/yifanzhang-pro__recurrent-looped-tranformer"
+    }
+  ],
+  "papers": [
+    {
+      "id": "2512.02010v5",
+      "title": "Four Over Six: More Accurate NVFP4 Quantization with Adaptive Block Scaling",
+      "source": "https://arxiv.org/abs/2512.02010v5",
+      "path": "papers/2512.02010_Four_Over_Six",
+      "metadata_sha256": "bf3eb87fdd595f7522e4133211393f65f4e48f3f28e91540d6b3add230f5365b",
+      "artifact_sha256": {
+        "abstract.html": "70d47b3d17bd1774faf0370afdbc53848c5402c6aa97fb95ea44aca74b16df3f",
+        "paper.pdf": "f6f898f0dce0049d37c6e37d0d6cab606d48cf3697e5cefdbe9604cfdfc0efa9",
+        "paper.txt": "068b4742d1530ced244e10da6369e115a7e0a457b930aca1347e6f022c3863ba",
+        "source.tar.gz": "b22228af23ba5b0209f315b96edf6b4fb95050fb4c842c51af69a25373c8cfd5"
+      }
+    },
+    {
+      "id": "2602.15965v3",
+      "title": "FLoPS: Semantics, Operations, and Properties of P3109 Floating-Point Representations in Lean",
+      "source": "https://arxiv.org/abs/2602.15965v3",
+      "path": "papers/2602.15965_FLoPS_P3109",
+      "metadata_sha256": "1dfb7d8c6f82a015cb2c16cd0e9a17be055740383ac521d5ab90ad716c8776f5",
+      "artifact_sha256": {
+        "abstract.html": "6c07e0d1c39acece88e8b77ea3796ab2d6eeb7fbcd8bfccde0103602634504bd",
+        "paper.pdf": "44d9ebca8b8eee15dcac3c8df68faf6f46bdc99056bde9bb529fc34659cbd228",
+        "paper.txt": "441f0461b911f2fe24197cac044677e08fed8006e121c309fbc42728e067b6a8",
+        "source.tar.gz": "36e4bc4e969ad6c74d36628fbb06688dce611354ef150c8535771868492da704"
+      }
+    },
+    {
+      "id": "2604.21215v1",
+      "title": "The Recurrent Transformer: Greater Effective Depth and Efficient Decoding",
+      "source": "https://arxiv.org/abs/2604.21215v1",
+      "path": "papers/2604.21215_Recurrent_Transformer",
+      "metadata_sha256": "cfe73811b8f6b1cb8190f07dbe858a04f1efad180847389e50a4b22e04bfe60f",
+      "artifact_sha256": {
+        "abstract.html": "05da0e48f2ae11d486061e3aac77e5dee9d9119f79dcedc831f5237cc229dbae",
+        "paper.pdf": "6453ae101c002c3ba050b064f009ed81694dabc9d2f237e86007249415917b91",
+        "paper.txt": "75147fdd629a27e172df4102d9e1c3240bb593e7023c16143fde20fff1aca55d",
+        "source.tar.gz": "b2ef285126ce22cbc136ef42267519d3c2d259a85a199793f77b524bd06f6dd8"
+      }
+    },
+    {
+      "id": "2605.22791v2",
+      "title": "Gated DeltaNet-2: Decoupling Erase and Write in Linear Attention",
+      "source": "https://arxiv.org/abs/2605.22791v2",
+      "path": "papers/2605.22791_Gated_DeltaNet_2",
+      "metadata_sha256": "a748453f6cb42efe25a57f612b3fbce3a58af3e7b88629a4e1eb06a665774989",
+      "artifact_sha256": {
+        "abstract.html": "a06f77e9b1f1c700e9740bcc55fcde842eb1b48b548f01de779101bad7b049ab",
+        "paper.pdf": "ab7a5947c6de4f5b8c2ae90914c91ee1d20ec0aafc65fe17d892f69f44c113b9",
+        "paper.txt": "d8569a37dc1303aae7f2df70d025f60f2bacd0c78d33d0a153eb110a25eaa385",
+        "source.tar.gz": "c9919eb65788c7acfedd422b2a0a7f1fa80896abdd7e20c7dd1ec9f6b780a838"
+      }
+    },
+    {
+      "id": "2610.07591v2",
+      "title": "Recurrent Looped Transformer",
+      "source": "https://arxiv.org/abs/2610.07591v2",
+      "path": "papers/2610.07591_Recurrent_Looped_Transformer",
+      "metadata_sha256": "862c2f5ab2237ccf860ea66a47d397183bfed7d91159643abe01ed9b6d03be86",
+      "artifact_sha256": {
+        "abstract.html": "692c489e050ddce4b2b32cdd7cad7634d05c435193b5eab1d480fd71df44ebcd",
+        "paper.pdf": "d80fb330b7aeea8f4026d484ef1337df35404bf25b070cf24d53cd93745990a1",
+        "paper.txt": "1e439638ab5eb7d552aa89ccaf2468e950913143174d253ae8ae3bef443395c7",
+        "source.tar.gz": "bd5c998c9994afb54e2a5a17c0b8683e1f9ba51fea62ff36b9654bd26c96df6e"
+      }
+    },
+    {
+      "id": "2611.00301v2",
+      "title": "The Rise of Low Precision Floating Point",
+      "source": "https://arxiv.org/abs/2611.00301v2",
+      "path": "papers/2611.00301_Rise_of_Low_Precision_Floating_Point",
+      "metadata_sha256": "8d4fda2f0e0def347884951599b031e3fc1ebb343d40c4ad645f23c2e13b6a65",
+      "artifact_sha256": {
+        "abstract.html": "14e2623b9f241481e4cbbb1898cc667b74d07a43ad9082836f8143b01081506e",
+        "paper.pdf": "dc3e1109426d59517d0ab9f6f6903a09fea438049ca4b3e2629ee4a8684d05e6",
+        "paper.txt": "647ed72a10b4f65af5af3025406fd4f56c79b4ac639577a95f8df631715ef871",
+        "source.tar.gz": "e78a31676bd99192e4d16d859482862df6d991777e4d27038b5401cc1a0731f7"
+      }
+    }
+  ],
+  "model_publications": [
+    {
+      "id": "RightNowAI/RightNow-Mini",
+      "revision": "7c3bd43e96c3a03e2d0a63182c910d842aceed62",
+      "source": "https://huggingface.co/RightNowAI/RightNow-Mini/tree/7c3bd43e96c3a03e2d0a63182c910d842aceed62",
+      "receipt": "cards-loop.json",
+      "archived_text_files": 23
+    },
+    {
+      "id": "incoai/Inkling-2-Mini-DFlash2",
+      "revision": "4f9088ea66c21f2b99ed657d1941c306b03e84d2",
+      "source": "https://huggingface.co/incoai/Inkling-2-Mini-DFlash2/tree/4f9088ea66c21f2b99ed657d1941c306b03e84d2",
+      "receipt": "cards-loop.json",
+      "archived_text_files": 3
+    },
+    {
+      "id": "alesha-pro/Looped-Qwen3.8-Flash-Next",
+      "revision": "6dd1db3e9e66ae80e29cfc816f604cc0960e0cec",
+      "source": "https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next/tree/6dd1db3e9e66ae80e29cfc816f604cc0960e0cec",
+      "receipt": "cards-loop.json",
+      "archived_text_files": 4
+    },
+    {
+      "id": "alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF",
+      "revision": "d4af3be5701549435e0770d625f79dd2def1358f",
+      "source": "https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF/tree/d4af3be5701549435e0770d625f79dd2def1358f",
+      "receipt": "cards-loop.json",
+      "archived_text_files": 2
+    }
+  ],
+  "known_source_gap": {
+    "url": "https://github.com/yifanzhang-pro/nanogptpro-dev/commit/d1a4516",
+    "note": "RLT 引用的训练实现未能取得。静态作者站和论文已有固定本地副本。",
+    "receipt": "gdn-rlt.json"
+  },
+  "receipts": [
+    {
+      "file": "hf-vibesys.json",
+      "scope": "算子与 AI 搜索",
+      "sha256": "def0688a17db762d2ad9db64daa1658165baf37ed24023c56b7cc9f56eb5d31a"
+    },
+    {
+      "file": "tq-scheduler.json",
+      "scope": "调度与前缀",
+      "sha256": "f24b025aacf34d19a46b997e0f486f3ba7fa36be6c1002dd9d909a9ed54b3f3f"
+    },
+    {
+      "file": "gdn-rlt.json",
+      "scope": "循环状态",
+      "sha256": "c1727700adae3706bb1c2545345629aceeb136a13acf3f5a18f7157f38f1f021"
+    },
+    {
+      "file": "low-precision.json",
+      "scope": "量化与数值",
+      "sha256": "1e840af870fbea3e86ac2637d94cd91f6335693c1e1815e0310808ea0ea399db"
+    },
+    {
+      "file": "cards-loop.json",
+      "scope": "模型发布与逐题复算",
+      "sha256": "6a8056e8a9f2e8491f6a3243e7f991c53ca6d44d5850765bcaa23dabc7282ff6"
+    },
+    {
+      "file": "lab-replay.json",
+      "scope": "本机既有测量复算",
+      "sha256": "82f244736e56a12d5d61803c0c35f78eb169601eb9444c7f816dfee4b078abc8"
+    }
+  ],
+  "attachments": [
+    {
+      "file": "cards-loop-recompute.json",
+      "bytes": 11667,
+      "sha256": "853200e1866027c2810d3d745a7e68ada72720278f0b0b7cbe27aaadd9ac89cc"
+    },
+    {
+      "file": "cards-loop-recompute.py",
+      "bytes": 11695,
+      "sha256": "4931179ae08cc14ba948c7313cf29df0cf35dd6cf758367c9a8d4778098559e5"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/README.md",
+      "bytes": 10195,
+      "sha256": "8efbd12c623e9bad6f2d5d060b499a6fa23805add41ffa26eaaa4c08ee4dc92d"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/config.json",
+      "bytes": 1254,
+      "sha256": "c46b6da8e4d1e503cc62aeaedfcc74e60800d696382dad4471eaee45dbcf5f6f"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/deep/make_candidates.py",
+      "bytes": 3210,
+      "sha256": "7a65fb0b2baff81c69cb02412fcd24fbe4c70448f6fc0a9dc9df6689aaf50d77"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/deep/merge_review.py",
+      "bytes": 2987,
+      "sha256": "86ebf7b496d7cd2702eb39608aa5dbb1689e782ed57ca233d64d1c47f7e8721a"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/deep/review.yaml",
+      "bytes": 5495,
+      "sha256": "209c4f728745cd8f96e6b8f4dbc2f5804071038f66ac438404cf2c4f2639b211"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/deep/select.py",
+      "bytes": 7135,
+      "sha256": "721321262cb5cc64d117f7fdacfb43ea8db11958d5fd558ffd717973eed7fb70"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/deep/server.py",
+      "bytes": 7287,
+      "sha256": "20584423e66123432eb4376c5e8e246b89a236dbaa800e163d09621d97714728"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/engine/build_drafter.py",
+      "bytes": 4779,
+      "sha256": "492dbf77f479d8e9532f0e670a505ce2f577eba942a04955dccb6fba34b664cb"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/engine/serve.sh",
+      "bytes": 2575,
+      "sha256": "c3104d96cbceabe61b0127226e6fd2d2d4f2bcc669d2693be870cd7d04ba8bfe"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/eval/make_subset.py",
+      "bytes": 1396,
+      "sha256": "bc242ea8f256e23a6d9033181875ee75adb552efac9dd9fd44860f73785373df"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/eval/run_agent.sh",
+      "bytes": 2990,
+      "sha256": "16179d79ad8ca68c926846c8ea6608162968e60a2077bce2a39664b88857cd5b"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/eval/score.sh",
+      "bytes": 2336,
+      "sha256": "613e833527a1a41c0cb77ab6cb5cc621170d89a25404792f80bbacc906a01222"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/eval/subset.json",
+      "bytes": 3564,
+      "sha256": "ba87e72a3fc92c79577609d0971dfd73dae272c6bc00043350d93e07c925d3b3"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/results/baseline.md",
+      "bytes": 8617,
+      "sha256": "c342ec1881bf573d7a5d8277688bf0b18c6861421a80338ba63b3adc83e822db"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/results/deep.md",
+      "bytes": 5964,
+      "sha256": "5f01ce66e0d9461e43742d7ff20f05c3501e0e08cb43f895ab8ee95822342d54"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/results/size.md",
+      "bytes": 2053,
+      "sha256": "b74e4172c75b175f23a0edb7bb2d72bf60b5dcd4c50353c19d004b8e24e7a440"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/results/speed.md",
+      "bytes": 3161,
+      "sha256": "1ba3cb49668c43a74097de8f7055fc4fe1c6c808d93307da6f7a1abdeaf0f9a2"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/results/train.md",
+      "bytes": 4538,
+      "sha256": "4a5d8d79023d36e5fdbaa501c71db183af734fe116ca3bbfe3cd90a5a73bb170"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/tools/bench.py",
+      "bytes": 9616,
+      "sha256": "0916ff055e4057c0533aeed7d9df2d97d39e9d87f9fb1f2e29d8d86a4ffbcf53"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/tools/deep_run.sh",
+      "bytes": 3170,
+      "sha256": "d9bbe77a004a72bcd8fce6cf3a09660da2c4ee9d69edac9e49b03b34eb8d62f1"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/tools/parity.py",
+      "bytes": 6751,
+      "sha256": "7aa836383ff51df06ab680bcb91c446bfd410053107851ae5fb4ac42757d8e75"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/tools/report_deep.py",
+      "bytes": 10569,
+      "sha256": "fd47fdc383638d09db7d66ac5afbecfa3a00d8440c29962b32daca8dbd0e92be"
+    },
+    {
+      "file": "cards-loop-sources/RightNowAI__RightNow-Mini/tools/selectors_run.sh",
+      "bytes": 1962,
+      "sha256": "43dc360ab330c37e4bc42720e463f952a0c40babfaae365965b4e738d2e709a3"
+    },
+    {
+      "file": "cards-loop-sources/alesha-pro__Looped-Qwen3.8-Flash-Next/README.md",
+      "bytes": 11504,
+      "sha256": "69658ea813e71ebd45402acb8a51b5de049a071ba48ed9476dfc57d99d860f53"
+    },
+    {
+      "file": "cards-loop-sources/alesha-pro__Looped-Qwen3.8-Flash-Next/SCOREBOARD.md",
+      "bytes": 1545,
+      "sha256": "e4f326021856edd798d7a8fc09cc54e04f44e5a03485ce20adde4d52015f7d98"
+    },
+    {
+      "file": "cards-loop-sources/alesha-pro__Looped-Qwen3.8-Flash-Next/ckpt_final.json",
+      "bytes": 839,
+      "sha256": "18abd13b055cfa771783d9141380b9f27cd800b1da2613f620a1fd86eacaf8b7"
+    },
+    {
+      "file": "cards-loop-sources/alesha-pro__Looped-Qwen3.8-Flash-Next/scoreboard.json",
+      "bytes": 3314,
+      "sha256": "881ea9d830ff764fe3999a9f653d1c37ada3f5c03602c807b59a6ce8908a634c"
+    },
+    {
+      "file": "cards-loop-sources/alesha-pro__Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF/README.md",
+      "bytes": 13223,
+      "sha256": "a65ab8c9253a867aa991d93ddafb3a134623ae0012cfea2cd7a15c0c2aa745b0"
+    },
+    {
+      "file": "cards-loop-sources/alesha-pro__Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF/SHA256SUMS",
+      "bytes": 1907,
+      "sha256": "210b8401936ae1192a714e4bfa04ada7a836949329c92ef6f4b707b612fb76b0"
+    },
+    {
+      "file": "cards-loop-sources/incoai__Inkling-2-Mini-DFlash2/README.md",
+      "bytes": 4660,
+      "sha256": "e809da60c54b754707657585ef479981925cfc9a14d3d4fe5223189b354a8a91"
+    },
+    {
+      "file": "cards-loop-sources/incoai__Inkling-2-Mini-DFlash2/config.json",
+      "bytes": 1311,
+      "sha256": "d094e435eb939e01fca6297f637c5af35e3da4b552f8e1ab0a181cd278a1cefa"
+    },
+    {
+      "file": "cards-loop-sources/incoai__Inkling-2-Mini-DFlash2/sglang_inkling_dflash2.py",
+      "bytes": 8772,
+      "sha256": "14223ae2f3aa1d661da67cf0143ec33070d952a6e28a119e6cec64fcc0bebe50"
+    },
+    {
+      "file": "hf-vibesys-data/hf/activation/benchmarks/benchmark.py",
+      "bytes": 175,
+      "sha256": "dc8eb092be654caa2ae67fcb3f9dbf6cb96408c46bfc1514d92eb44ea5a7b4cd"
+    },
+    {
+      "file": "hf-vibesys-data/hf/paged-attention/build.toml",
+      "bytes": 3024,
+      "sha256": "51362e0d5a670556cbfc6a65e95e9651a677d5f6c2b9a333d9ff4163fbfaba09"
+    },
+    {
+      "file": "hf-vibesys-data/hf/paged-attention/paged-attention/attention/attention_kernels.cuh",
+      "bytes": 28494,
+      "sha256": "51302d2f0f006d81d5d9d5865ab2f5134a400f4a128e6f2c692863529f4b6de4"
+    },
+    {
+      "file": "hf-vibesys-data/hf/paged-attention/paged-attention/attention/paged_attention_v1.cu",
+      "bytes": 8596,
+      "sha256": "2ffea033693754b8e6a201dc13d4456ecb71b3ce26c4dcf739a07c01926a2cde"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/dense-step-qwen3-06b-b1-s128/final-agent-dnc5h.jsonl",
+      "bytes": 6343,
+      "sha256": "8ef06284fd8611121d91bd3831305dab5bf29c8c6526403a4762521e17a6a323"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/dense-step-qwen3-06b-b1-s128/final-llm-bestc-cmancg-pdl1.jsonl",
+      "bytes": 12921,
+      "sha256": "a82851ae28c0ac83a084247f6ed44217bbd33abe6e5a03065780ed72f4398340"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/moe-step-qwen3-30b-a3b-b1-s128/final-agent-dnc5h.jsonl",
+      "bytes": 6312,
+      "sha256": "53232806ab7e0a802f400536a337bc8f819b7ebe6baf2ce6be72f535113d3186"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/moe-step-qwen3-30b-a3b-b1-s128/final-llm-stock-cmancg-pdl0.jsonl",
+      "bytes": 11992,
+      "sha256": "732f8d3bb1b48348baa02ef4664fb79ad662d04d6bfe990f4dc70607e7c171ac"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/quant-step-gemma3-4b-w4-b1-s128/final-agent-dnc5h.jsonl",
+      "bytes": 6490,
+      "sha256": "2288c5a90cb96dcedfa8a8970e3afc7aad414af184e70234deeaedaa9b1895d2"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/quant-step-gemma3-4b-w4-b1-s128/final-llm-bestc-cmancg-pdl1.jsonl",
+      "bytes": 14205,
+      "sha256": "bda1c4a0216ac5a0bc76f9e04367bac9c97e43a55cc8d9173a365fc8d7756ca1"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/quant-step-gemma3-4b-w8-b1-s128/final-agent-dnc5h.jsonl",
+      "bytes": 6516,
+      "sha256": "2f16c72b1116425bc22de1b850d1fe14fc378014d1e7d0112d35597ec34dbaf3"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/quant-step-gemma3-4b-w8-b1-s128/final-llm-bestc-cmancg-pdl1.jsonl",
+      "bytes": 10057,
+      "sha256": "fff7c32d69757f3beaf7fe2e80dc3eb97fba0b5d61348d2f457007f977b17bfe"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/tts-frame-step-csm-1b-b1-s128/final-agent-dnc5h.jsonl",
+      "bytes": 6534,
+      "sha256": "ca1205266536f9b15aa2de377dc6a0c89dfa6b59c17101bd15b6e4e1ebebeae8"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/tts-frame-step-csm-1b-b1-s128/final-mm-csm-comp-c-manc_graph-pdl.jsonl",
+      "bytes": 10965,
+      "sha256": "9616aeeaaf8be0302c5682430c0e61f5ec46cafa9391ee3157fd787dada75735"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/vla-action-step-pi05-b1/final-agent-dnc5h.jsonl",
+      "bytes": 5044,
+      "sha256": "c7957d28b37479ea528456942fc4aefc04f7eec646f38ae5c429b26642ebeeb3"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/vla-action-step-pi05-b1/final-mm-pi05-comp-c-manc_graph-pdl.jsonl",
+      "bytes": 11278,
+      "sha256": "6953a69596c80f3c9f48776172989e955eeb41ba53e7260677912798eddf678b"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/world-frame-step-waypoint15-1b-f128/final-agent-dnc5h.jsonl",
+      "bytes": 6346,
+      "sha256": "98d2a7838b8b83e155f385b6ad0002791caf0a36b3e2b5866f6b7afccf2ec73b"
+    },
+    {
+      "file": "hf-vibesys-data/vibesys/results/world-frame-step-waypoint15-1b-f128/final-mm-wp-comp-c-manc_graph.jsonl",
+      "bytes": 10476,
+      "sha256": "42163c6aadd435434de33e23a864f401781fc86139d8d289aac5e8c3a636ad2c"
+    },
+    {
+      "file": "low-precision.py",
+      "bytes": 6757,
+      "sha256": "acda285e3326b191e0c99bcff8fa6bd8c3ff7342f109e9411023da68b76d78d1"
+    },
+    {
+      "file": "results/cards-loop/qwen-eval-metadata.json",
+      "bytes": 224768,
+      "sha256": "7eab001242b5482dd2e97b0a84847492d40dacc64319917dfbf5b11a941cc1c2"
+    },
+    {
+      "file": "results/cards-loop/rightnow-data.zip",
+      "bytes": 1236816,
+      "sha256": "73ca869d9f90614260d2c7a66a9b6aaa6e7fc2e4cc827e570f7bebe0a61356a3"
+    },
+    {
+      "file": "source-lookup.json",
+      "bytes": 3567,
+      "sha256": "ef593b4f87f11cbe8ada29e7e5bb36cb42c5dbf59e71a4d065c8c3ab71aaf801"
+    }
+  ]
+}

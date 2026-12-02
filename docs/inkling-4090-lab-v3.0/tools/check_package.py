@@ -107,6 +107,12 @@ def main(argv=None):
         ck(s in shas, "runbook SHA256 not in asset table: " + s[:12])
     checks["asset_sha256"] = len(set(shas))
 
+    corpus = subprocess.run([sys.executable, "-IB", str(Path(__file__).with_name("corpus_evidence.py")),
+                             "--package", str(p)], capture_output=True, text=True)
+    ck(corpus.returncode == 0, "research corpus: " + corpus.stderr.strip())
+    if corpus.returncode == 0:
+        checks["research_corpus"] = corpus.stdout.strip()
+
     report = {"scope": "package_structure_only", "target_execution": "NOT_RUN",
               "status": "PASS" if not errors else "FAIL", "checks": checks, "errors": errors}
     print(json.dumps(report, ensure_ascii=False, indent=2))

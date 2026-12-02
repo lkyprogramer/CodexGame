@@ -1,0 +1,204 @@
+{
+  "recorded_at_utc": "2026-12-01T16:19:23+00:00",
+  "scope": "CPU formal checks and cross-compilation only. No GPU, PTX/cubin execution, timing, or model-quality run.",
+  "sources": {
+    "cuda_rust": {
+      "tag": "cuda-oxide/v0.5.0",
+      "tag_object": "bc17b1b84b6ed18849d05e97d266db3d09bbfab7",
+      "commit": "32b93c104dc6e6445a9884f8e16f4862f2da951f",
+      "published_utc": "2026-12-01T12:37:18Z",
+      "release": "https://github.com/NVIDIA/cuda-rust/releases/tag/cuda-oxide/v0.5.0",
+      "verification_feature": "preview"
+    },
+    "proofline": {
+      "commit": "94b15a1bd9a936edf0567275ff882b5288efcc1f",
+      "proofs": "proofs/ConcurrencyAndTrainingBounds.lean",
+      "sha256": "125e39c312b16104332e11a35df02a627f77448177852573f3554725d5f63e0a"
+    },
+    "engine": {
+      "commit": "37e3d91f4401b41e8dbca979a26f804a02b1903f",
+      "source": [
+        "crates/kernels/src/inkling.rs:182",
+        "crates/kernels-src/cu/inkling.cu:339",
+        "crates/kernels-src/cu/inkling.cu:1106",
+        "crates/kernels-src/cu/inkling.cu:1875"
+      ]
+    },
+    "lab": {
+      "commit": "73389d98283075532ddcbb11b5f315e781b29f00",
+      "version": "v3.0.67"
+    }
+  },
+  "toolchain": {
+    "lean": "Lean (version 4.33.1, arm64-apple-darwin24.6.0, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)",
+    "lean_distribution": {
+      "name": "lean-4.33.1-darwin_aarch64.tar.zst",
+      "digest": "sha256:88c45aad985b5d2a8d925fe10bd1296bd35f66f408480ab182d3facccd065a9d",
+      "browser_download_url": "https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-darwin_aarch64.tar.zst"
+    },
+    "rust": "1.99.1 (58cf8f9c3 2026-10-13), rustc-dev, llvm-tools, target x86_64-unknown-linux-gnu",
+    "build_host": "macOS arm64",
+    "kernel_target": "sm_89",
+    "host_object_target": "x86_64-unknown-linux-gnu",
+    "output": "NVVM IR"
+  },
+  "local_runs": {
+    "cost_theorems": {
+      "cwd": "repos/kongtou20070406__proofline",
+      "command": "lean proofs/ConcurrencyAndTrainingBounds.lean",
+      "exit": 0,
+      "theorems": 4,
+      "reported_axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    "k20_layout": {
+      "cwd": "this receipt directory",
+      "command": "lean K20Layout.lean",
+      "exit": 0,
+      "theorems": 4,
+      "domain": "Nat layout only: assumes legal indices, positive rows where required; no machine-overflow, source refinement or cross-launch equivalence proof",
+      "negative_controls": [
+        {
+          "copy": "wrong_head_stride.lean",
+          "replace": [
+            "3 * kvHead + subHead",
+            "2 * kvHead + subHead"
+          ],
+          "command": "lean wrong_head_stride.lean",
+          "exit": 1
+        },
+        {
+          "copy": "scale_end_overrun.lean",
+          "replace": [
+            "(r * 8 + h) * 4 + 3 <",
+            "(r * 8 + h) * 4 + 4 <"
+          ],
+          "command": "lean scale_end_overrun.lean",
+          "exit": 1
+        }
+      ]
+    },
+    "upstream_model": {
+      "cwd": "cuda-rust/cuda-oxide",
+      "command": "python3 -B oxide-proofs-preview/check.py",
+      "exit": 0,
+      "positive_summary": 1,
+      "expected_rejections": 28
+    },
+    "upstream_mir_fixtures": {
+      "cwd": "cuda-rust/cuda-oxide",
+      "build": "cargo build --locked -p lean-exporter",
+      "command": "python3 -B oxide-proofs-preview/check-exporter.py",
+      "exit": 0,
+      "positive_cases": 21,
+      "expected_rejections": 39
+    },
+    "upstream_rust_pair_as_sm89": {
+      "name": "cp-async-wait-group-leaves-consumed-tile-in-flight",
+      "replay": "python3 -B replay_sm89_pair.py /path/to/disposable/cuda-rust /path/to/fresh/scratch",
+      "settings": {
+        "CUDA_OXIDE_TARGET": "sm_89",
+        "CUDA_OXIDE_EMIT_NVVM_IR": "1",
+        "CUDA_OXIDE_REQUIRE_LEAN": "1",
+        "CUDA_OXIDE_NO_LEAN_CACHE": "1",
+        "CUDA_OXIDE_LEAN_EXPORT_ONLY": "0"
+      },
+      "normal_build_not_dump_only": true,
+      "verified_properties": [
+        "no_oob_idx(KBUF,VBUF)",
+        "no_data_race(KBUF,VBUF)",
+        "uniform_barriers"
+      ],
+      "contract": {
+        "domain": 1,
+        "block": [
+          64,
+          1,
+          1
+        ],
+        "tiles": 4,
+        "shared_copy_bytes_per_thread": 16,
+        "explicit_requires": []
+      },
+      "variants": {
+        "fixed": {
+          "source_path": "cuda-oxide/oxide-proofs-preview/sync-bugs/pairs/cp-async-wait-group-leaves-consumed-tile-in-flight/fixed.rs",
+          "source_sha256": "ff26cb67f00b6dc35f28af8fb63af2aa238c31e171c795828441e50f4b68a5ac",
+          "rustc_exit": 0,
+          "exported_bundle": "fixed.mir-lean.txt.gz",
+          "bundle_uncompressed_sha256": "cae5f9feecedef68698ee4495d81b97397ce49f41fe8d96b6f9ac4744ea28d61",
+          "mir_text_sha256": "49baa4ef9ab5167dcc158b1eb3d4bad297df0aea877be38f3eb75e333d95a114",
+          "generated_lean_text_sha256": "6a9fe58d78b35cbc610948acff8a16b5eda1e2e7f1ed5c723624630cc2f172d3",
+          "observed": "shared bounds, shared races and uniform barriers proved; five mir.assert removed",
+          "nvvm_ir_sha256": "10ad3cd00b458748f6b8d3de5f22750ca57b31cd2c21b1996771b123d25c7542",
+          "compile_options": [
+            "cuda-oxide-compile-options-v1",
+            "fma-contraction=on"
+          ],
+          "archive": "rlib containing target IR; not a PTX, cubin or device execution"
+        },
+        "bad": {
+          "source_path": "cuda-oxide/oxide-proofs-preview/sync-bugs/pairs/cp-async-wait-group-leaves-consumed-tile-in-flight/bad.rs",
+          "source_sha256": "bbbe9a9f61da6484110db12db38b0deb3c67c60d0883028cea40bd8b2af66a1d",
+          "rustc_exit": 1,
+          "exported_bundle": "bad.mir-lean.txt.gz",
+          "bundle_uncompressed_sha256": "d1737f8f164075ae500d04a96d24ffbfcf68adea235f4037bf7971c32f6dbe12",
+          "mir_text_sha256": "4850fce1dbd91536490437ab20d8840daba6c906a78ac427e21b381d92e7e0d9",
+          "generated_lean_text_sha256": "e5cc538ff8a3fd5c65a7ae9e69d0f02ae2eed627d3156d7a9784c3b1f56fedf2",
+          "observed": "cfgBarriers_valid / checkUniformBarriersWith rejected before NVVM IR"
+        }
+      },
+      "replay_exit": 0,
+      "initial_native_host_attempt": "Fixed verified; native Mach-O embedding unsupported (rustc exit 1). Linux-target rustc results above."
+    },
+    "archived_lean_only": {
+      "cwd": "cuda-rust/cuda-oxide/oxide-proofs-preview from the pinned source copy",
+      "preparation": "lake build (using pinned leanprover/lean4:v4.33.1)",
+      "extraction": "gzip-decompress fixed.mir-lean.txt.gz and bad.mir-lean.txt.gz; take the bytes after the exact line === Generated Lean === followed by newline. Save the two suffixes to fixed_archived.lean and bad_archived.lean.",
+      "checked_commands": {
+        "lake env lean /path/to/fixed_archived.lean": 0,
+        "lake env lean /path/to/bad_archived.lean": 1
+      },
+      "observed": "fixed: reported proof axioms contain no sorryAx; bad: rejected at checkUniformBarriersWith",
+      "scope": "Rechecks stored proof modules. Rebuild the Rust pair to re-establish the binding from modified source to emitted MIR."
+    }
+  },
+  "upstream_only": {
+    "ci": {
+      "name": "unit-tests / Lean 4 formal verification & exporter checks (preview)",
+      "conclusion": "success",
+      "url": "https://github.com/NVIDIA/cuda-rust/actions/runs/46638726533/job/142612346024",
+      "steps": [
+        {
+          "name": "Install LLVM 21 for GPU-less device MIR/NVVM verification",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install Elan and pinned Lean 4 toolchain",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Lean 4 model, negative counterexamples, and exporter proof checks",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "default_target": "sm_100a",
+    "pairs": 45,
+    "expected_fixed_only": 41,
+    "expected_neither": 4,
+    "separate_probes": 10,
+    "source": "cuda-oxide/oxide-proofs-preview/check-sync-bugs.py",
+    "full_sync_suite_run_locally": false
+  },
+  "log": "verification.log (ephemeral Lean filename normalized)",
+  "files_sha256": {
+    "K20Layout.lean": "f9bf65e898f92fb317c4315844678982ba9ddb3b862404af62b48f7609ea527d",
+    "bad.mir-lean.txt.gz": "e263ef784931b951c0fd1a493947e5e96284b724b029f1a1a4e39a5d2cf00f9c",
+    "fixed.mir-lean.txt.gz": "330e4abae4fbf7b45f13b78fb905e18fe2e3c40f367d4ffc8ebcb670dcbaa13e",
+    "replay_sm89_pair.py": "2d9dad8da2964ba2392d64c0eaf840f566337055ab019ad1a4b6a2408e012771",
+    "verification.log": "37f7073a706fb9e722b766cd4b54e28685c57aa90df43bba393cc052612406d0"
+  }
+}

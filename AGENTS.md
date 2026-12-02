@@ -90,6 +90,10 @@ When changing API shape:
 - God messages are injected as highest-priority context for the next gameplay turn.
 - Builder prompt must remain content-only and include current content snapshot.
 
+## Inkling 4090 research evidence
+
+- When updating an Inkling source revision, reported result, or task reopening decision, publish its manifest and receipts in the same commit and run the [corpus checks](docs/inkling-4090-lab-v3.0/research/corpus/README.md#后续更新规则).
+
 ## Testing
 
 Run these before finalizing:
