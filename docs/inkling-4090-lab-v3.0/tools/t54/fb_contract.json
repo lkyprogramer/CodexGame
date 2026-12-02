@@ -1,0 +1,97 @@
+{
+ "task": "T54-FB (v3.0.93): acceptance of the merged fork main binary on both request paths, after GPT's 12-02 review",
+ "frozen": "2026-12-02, before any run; the binary is the one installed in the 4090 main tree",
+ "executable": {
+  "path": "runs/merge/astral-1a143d1",
+  "sha256": "dec03496af53fbe3891915bcdb11fe2377ace2889974dbffbebd38dd801fb888",
+  "note": "fork main 1a143d1 = 43de30f + fd43051 C1K + KVX-03a selftest; G2 PASS in v3.0.91"
+ },
+ "why": "T54k measured C1K on the branch binary fd43051; G2 on the merged binary checks greedy numerics only. This checks that the production binary takes C1K on sampled DFlash2 requests and leaves greedy requests as they were, with the output unchanged",
+ "inputs": "runs/t54/20261202T084843Z-agnCBF/inputs (the T54 prompt files)",
+ "arms": {
+  "c1k0": {
+   "ASTRAL_DF2_C1K": "0"
+  },
+  "default": {}
+ },
+ "arm_note": "default sets no ASTRAL_DF2_C1K, so the production default rho 0.75 applies; ASTRAL_DF2_C1K=0 is the pre-C1K draft (selftest: rho 0 and greedy agree bit for bit)",
+ "seed": 20261203,
+ "settings": {
+  "s1": [
+   1,
+   1
+  ],
+  "s2": [
+   0.7,
+   1
+  ],
+  "s3": [
+   1,
+   0.9
+  ]
+ },
+ "cases": [
+  {
+   "name": "p00_s1",
+   "input": "p00",
+   "setting": "s1",
+   "expect": "engaged"
+  },
+  {
+   "name": "p06_s1",
+   "input": "p06",
+   "setting": "s1",
+   "expect": "engaged",
+   "note": "slowest chat case in T54k (0.972)"
+  },
+  {
+   "name": "p10_s2",
+   "input": "p10",
+   "setting": "s2",
+   "expect": "engaged"
+  },
+  {
+   "name": "p15_s2",
+   "input": "p15",
+   "setting": "s2",
+   "expect": "engaged",
+   "note": "second slower chat case in T54k (0.980)"
+  },
+  {
+   "name": "BF002_s3",
+   "input": "BF002",
+   "setting": "s3",
+   "expect": "engaged",
+   "note": "tool prompt"
+  },
+  {
+   "name": "p00_g",
+   "input": "p00",
+   "setting": null,
+   "expect": "same"
+  },
+  {
+   "name": "lf32k_g",
+   "input": "lf32k",
+   "setting": null,
+   "expect": "same"
+  }
+ ],
+ "generate_tokens": 512,
+ "draft": "DFlash2, k 7, adaptive (production default), ASTRAL_SPEC_REPS=1, plain-decoding check on (ASTRAL_SPEC_NO_CHECK unset), round log ASTRAL_SPEC_LOG",
+ "gates": {
+  "executable": "sha256 equals the one above",
+  "output": "every run: the spec output equals the plain decode for all 512 tokens ('first 512 / 512')",
+  "identity": "every case: both arms emit the same 512 tokens",
+  "engaged": "every sampled case: the (pos, k, acc) round sequence differs between the arms (C1K changed the drafts)",
+  "same": "every greedy case: the round sequences are identical (C1K is off at T = 0)"
+ },
+ "timing": "decode tok/s reported only (one run per arm; not a benefit measurement)",
+ "verdict": {
+  "PASS": "every gate",
+  "FAIL": "a gate fails: no further merges onto fork main until it is explained; rollback is a revert commit of fd43051 on fork main (no force push) and the backup binary astral.pre-main-1a143d1-9a4a1ca4",
+  "INVALID": "a missing run, rc != 0, or a malformed output"
+ },
+ "later": "if T55d passes, the chance default gets the same check on its final binary (a second contract: greedy cases from 32,768 must engage the chance window, cases below it and sampled cases must not)",
+ "budget_gpu_h": 0.15
+}

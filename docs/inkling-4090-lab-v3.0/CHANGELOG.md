@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.93 · 2026-12-02
+
+- **GPT 12-02 反馈核对**（07 执行记录）。T54 已在 v3.0.91 合入 main，反馈说“还没进主线”是过时信息；两例变慢和工具例 512 token 的限制补进了 T54 行。T55c 已实测为 NO_BENEFIT，T55 没有计入收益。LPW03 的 HF 修复重跑在 v3.0.84 已完成，E 分支有两条互不依赖的理由，照常执行。
+- 采纳“用最终二进制分别验证两条路径”，新增 **T54-FB**（[合同](tools/t54/fb_contract.json)、[fb_run.sh](tools/t54/fb_run.sh)、[fb_sum.py](tools/t54/fb_sum.py)，运行前提交）。它在 main 二进制 `dec03496…` 上比较 ASTRAL_DF2_C1K=0 与默认两臂：采样请求的轮序列必须变化，贪心请求的轮序列必须相同，输出与 plain 解码和对臂逐 token 相同。若 T55d 通过，chance 默认也用同样方式验收。CPU 测试 5 项通过。
+
 ## v3.0.92 · 2026-12-02
 
 - **K22-A 第 1 步候选与验证合同（运行前）**：fork `k22a-kv8-prefetch` `5be31e2` 在 KV8 预填注意力中把下一块 key 预取到寄存器，反量化算术不变，预期逐位一致。KV8 kernel 254 寄存器，无溢出，每个 SM 仍 2 个块。[k22a_s1.sh](tools/k22/k22a_s1.sh) 与 [合同](tools/k22/k22a_s1_contract.json) 规定：预填 logits 逐字节一致，selftest、t45_sha 通过，130,944 预填中位 −5% 以上且 200,704 不变慢。KEEP 后过 G2 再合入。CPU 测试 3 项通过。
