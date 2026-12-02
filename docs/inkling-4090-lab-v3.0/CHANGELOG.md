@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.79 · 2026-12-02
+
+- **T54 离线门 PASS**：DFlash2 草稿与目标共用 Philox-Gumbel 噪声（C1K，Td = 0.75·T）后，首位匹配从 0.7042 升到 0.7548（1.072×，门 1.05×），18 / 18 组为正。首次全量运行因 lf128k 在 f16 K/V 下显存不足判 INVALID，按先提交的修订改用 KV8 补跑这 3 例。工具通道 C1K 略低于 C1（样本小，不进门）。下一步写 kernel；T = 0 请求不受影响。
+- T55 W 合同修订：128K 桶改用 KV8，W 已开跑。
+- LPW03 T0 标定脚本先于运行提交，排在 T55 W 之后。fork 新分支 `t52-token-ids-main`（`cb1b8e4`，return_token_ids 移到 main 上）通过 21 项 API 测试，供 T0 使用。
+
 ## v3.0.78 · 2026-12-02
 
 - **K25 PASS**：decode 的 NVFP4 专家改用一行 kernel，逐位相等，fork main 为 `43de30f`。复现中 1K decode 147.0 → 151.3 tok/s，64K 110.0 → 112.4 tok/s，G2 PASS，共享检出已更新。kernel 层 gate_up 只快 4.87%，没过冻结的 5% 门，记录保留。

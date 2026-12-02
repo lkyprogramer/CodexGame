@@ -1,0 +1,30 @@
+<|message_system|>tool_declare<|content_xml|>[{"description":"Read a file","name":"read","parameters":{"properties":{"limit":{"type":"integer"},"offset":{"type":"integer"},"path":{"type":"string"}},"required":["path"],"type":"object"},"type":"function"},{"description":"Search file contents with a regular expression","name":"grep","parameters":{"properties":{"glob":{"type":"string"},"path":{"type":"string"},"pattern":{"type":"string"}},"required":["pattern"],"type":"object"},"type":"function"},{"description":"Find files by glob pattern","name":"find","parameters":{"properties":{"path":{"type":"string"},"pattern":{"type":"string"}},"required":["pattern"],"type":"object"},"type":"function"},{"description":"List a directory","name":"ls","parameters":{"properties":{"path":{"type":"string"}},"type":"object"},"type":"function"},{"description":"Replace exact text in a file","name":"edit","parameters":{"properties":{"newText":{"type":"string"},"oldText":{"type":"string"},"path":{"type":"string"}},"required":["path","oldText","newText"],"type":"object"},"type":"function"},{"description":"Run a shell command","name":"bash","parameters":{"properties":{"command":{"type":"string"},"timeout":{"type":"integer"}},"required":["command"],"type":"object"},"type":"function"}]<|end_message|><|message_system|><|content_text|>You are a coding agent working inside a repository. Use the tools to inspect files and to make changes. Keep edits minimal and correct.<|end_message|><|message_system|><|content_text|>Thinking effort level: 0<|end_message|><|message_user|><|content_text|># 区间合并与接触策略
+
+你正在维护一个只依赖 Python 3.11+ 标准库的工程。请在仓库内完成修复或实现。
+
+## 任务
+
+实现 `merge_intervals(intervals, *, merge_touching=False)`。
+
+输入是 `(start, end)` 二元组迭代器，输出按起点升序排列的新列表。重叠区间必须合并；仅在 `merge_touching=True` 时合并首尾刚好相接的区间。允许整数和有限浮点数，拒绝布尔值、NaN、无穷、非二元组和 `start > end`，统一抛出 `ValueError`。不得修改调用者传入的列表。
+
+## 约束
+
+- 不引入第三方依赖。
+- 保持现有公开 API，除非题面明确允许调整。
+- 考虑输入校验、边界条件和确定性行为。
+- 只修改必要文件；不要读取或猜测隐藏测试。
+- 可用工具时先检查 仓库中的 Python 源码，完成后运行公开测试（若存在）。
+- 最终修改必须留在工作区；非工具模式下输出统一 diff。
+<|end_message|><|message_model|>read<|content_invoke_tool_json|>{"name":"read","args":{"path":"intervals.py"}}<|end_message|><|content_model_end_sampling|><|message_tool|>read<|content_text|>def merge_intervals(intervals, *, merge_touching=False):
+    items = sorted(intervals)
+    if not items:
+        return []
+    result = [list(items[0])]
+    for start, end in items[1:]:
+        if start <= result[-1][1]:
+            result[-1][1] = max(result[-1][1], end)
+        else:
+            result.append([start, end])
+    return [tuple(x) for x in result]
+<|end_message|>

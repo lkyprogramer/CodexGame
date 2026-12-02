@@ -1,0 +1,28 @@
+<|message_system|>tool_declare<|content_xml|>[{"description":"Read a file","name":"read","parameters":{"properties":{"limit":{"type":"integer"},"offset":{"type":"integer"},"path":{"type":"string"}},"required":["path"],"type":"object"},"type":"function"},{"description":"Search file contents with a regular expression","name":"grep","parameters":{"properties":{"glob":{"type":"string"},"path":{"type":"string"},"pattern":{"type":"string"}},"required":["pattern"],"type":"object"},"type":"function"},{"description":"Find files by glob pattern","name":"find","parameters":{"properties":{"path":{"type":"string"},"pattern":{"type":"string"}},"required":["pattern"],"type":"object"},"type":"function"},{"description":"List a directory","name":"ls","parameters":{"properties":{"path":{"type":"string"}},"type":"object"},"type":"function"},{"description":"Replace exact text in a file","name":"edit","parameters":{"properties":{"newText":{"type":"string"},"oldText":{"type":"string"},"path":{"type":"string"}},"required":["path","oldText","newText"],"type":"object"},"type":"function"},{"description":"Run a shell command","name":"bash","parameters":{"properties":{"command":{"type":"string"},"timeout":{"type":"integer"}},"required":["command"],"type":"object"},"type":"function"}]<|end_message|><|message_system|><|content_text|>You are a coding agent working inside a repository. Use the tools to inspect files and to make changes. Keep edits minimal and correct.<|end_message|><|message_system|><|content_text|>Thinking effort level: 0<|end_message|><|message_user|><|content_text|># 严格时长表达式解析器
+
+你正在维护一个只依赖 Python 3.11+ 标准库的工程。请在仓库内完成修复或实现。
+
+## 任务
+
+实现 `parse_duration(text: str) -> int`，返回毫秒数。
+
+合法单位按从大到小排列：`d`、`h`、`m`、`s`、`ms`。每个单位最多出现一次，允许省略单位，例如 `1h30m`、`2m5s250ms`、`500ms`。组件必须是非负整数，最终总时长必须大于 0。
+
+拒绝空白、浮点数、未知单位、重复单位、顺序倒置、残留字符和纯零表达式，统一抛出 `ValueError`。非字符串也抛出 `ValueError`。
+
+## 约束
+
+- 不引入第三方依赖。
+- 保持现有公开 API，除非题面明确允许调整。
+- 考虑输入校验、边界条件和确定性行为。
+- 只修改必要文件；不要读取或猜测隐藏测试。
+- 可用工具时先检查 仓库中的 Python 源码，完成后运行公开测试（若存在）。
+- 最终修改必须留在工作区；非工具模式下输出统一 diff。
+<|end_message|><|message_model|>read<|content_invoke_tool_json|>{"name":"read","args":{"path":"duration.py"}}<|end_message|><|content_model_end_sampling|><|message_tool|>read<|content_text|>import re
+
+def parse_duration(text: str) -> int:
+    total = 0
+    for number, unit in re.findall(r"(\d+)([a-z]+)", text):
+        total += int(number) * {"d": 86400000, "h": 3600000, "m": 60000, "s": 1000, "ms": 1}[unit]
+    return total
+<|end_message|>
