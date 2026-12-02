@@ -65,6 +65,38 @@ class Classes(unittest.TestCase):
         self.assertEqual(G.failure_class(p, "no code", False, 0), "no_answer")
 
 
+class Controls(unittest.TestCase):
+    def test_tools_dir_on_path(self):
+        import sys
+        self.assertIn(str(HERE), sys.path)
+
+    def test_controls_report_failures(self):
+        class FakeD2:
+            JAVA_HELPER = ""
+            ok = True
+
+            def score(self, p, text):
+                if p["family"] == "code":
+                    return int(self.ok and "987654" not in text)
+                return int(self.ok)
+
+            def gold_text(self, p):
+                return "ref"
+
+            def java_src(self, ops, agg):
+                return "class Solution {}"
+
+            def run_java(self, src, tests):
+                return self.ok
+
+        code = lambda i, lang: {"id": i, "family": "code", "split": "train", "answer": {"lang": lang, "ops": [["x", [1]]], "agg": "sum", "tests": []}}
+        probs = [prob("m"), prob("s", "struct"), prob("r", "retr"), code("c1", "python"), code("c2", "python"), code("c3", "java")]
+        d = FakeD2()
+        self.assertEqual(G.controls(d, probs), [])
+        d.ok = False
+        self.assertEqual(len(G.controls(d, probs)), 6)
+
+
 class Identity(unittest.TestCase):
     def test_lock_entries_and_size_check(self):
         with tempfile.TemporaryDirectory() as d:

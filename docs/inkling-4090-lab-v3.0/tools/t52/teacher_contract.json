@@ -48,6 +48,7 @@
   "base_identity": "model id, hf_revision and shard SHA-256 from models.lock.json (verified by ms_fetch at download); shard sizes are rechecked, the shards are not rehashed",
   "content": "the API's final-channel content is stored with the ids and is what the scorer reads; channel_spans lists every thinking and final span inside output_token_ids",
   "budget_guard": "no new problem starts once the main-request wall clock over both depths reaches 7,200 s; the run then stays INCOMPLETE and LPW03 is recorded as BLOCKED on budget. Expected about 5,900 s (T0 c mean wall per family x quota, inference)",
-  "done_when": "check prints COMPLETE: 1,152 trajectories per depth, one identity, none over 1,024 tokens, prompt ids equal to the engine's, data build equal, every record classed; pairing.json lists the S11 / W31 train ids (both depths stopped) and the dev ids"
+  "done_when": "check prints COMPLETE: 1,152 trajectories per depth, one identity, none over 1,024 tokens, prompt ids equal to the engine's, data build equal, every record classed; pairing.json lists the S11 / W31 train ids (both depths stopped) and the dev ids",
+  "scorer_controls": "added v3.0.88, before any run: score puts tools/t52 on sys.path (python -I on 3.11 leaves the script directory off, and the scorer would turn the failed sandbox import into 0 scores) and runs controls first: the reference answers of the first train math / struct / retrieval problem and of the first two Python problems must score 1, a wrong Python solution 0, and the first Java reference must pass in the sandbox; any failure stops scoring with nothing written"
  }
 }

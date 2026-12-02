@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.88 · 2026-12-02
+
+- **LPW03 打分修正（运行前）**：4090 的 venv 是 Python 3.11.2，`python -I` 不把脚本目录放进 `sys.path`。这样 `lpw_data2` 的代码打分会因为 `import sandbox` 失败而被吞成 0 分。`lpw03_gen.py` 现在显式加入 tools/t52，并在打分前跑对照：参考答案必须得 1 分，错误的 Python 解必须得 0 分，Java 参考解必须在沙箱里通过。对照不过就什么都不写。合同 `runner_v3_0_85.scorer_controls` 记录了这一条。CPU 测试 13 项通过。
+
 ## v3.0.87 · 2026-12-02
 
 - **合入规则在 T55c 出结果前写定**：PASS 时让 chance 默认开启（fork `5c5b2e6`，DSpark 排除，`ASTRAL_SPEC_POLICY=burst` 可回退）；NO_BENEFIT 时只合入、保持手动开关；其余情况本轮不合入 chance。合入分支要先过单测、selftest（KVX-03a）、t45_sha 和 G2。G2 用新的通用包装 [g2_candidate.sh](tools/t16/g2_candidate.sh)。

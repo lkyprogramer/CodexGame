@@ -31,6 +31,9 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# lpw_data2's code scorers import sandbox.py from this directory; python -I (3.11+) leaves it off sys.path, and the
+# scorer would then turn the ImportError into a 0 score
+sys.path.insert(0, str(HERE))
 CAP, BUDGET_S = 1024, 7200.0
 SPLITS = ("train", "dev")
 MSG_MODEL, CH_THINK, CH_FINAL = 200001, 200008, 200004
@@ -229,9 +232,38 @@ def gen(astral, model, out, passes, port=18341):
         log.close()
 
 
+def controls(D2, probs):
+    """Scorer controls run before any trajectory is scored: the reference answer of the first train problem of each
+    non-code family and of the first two Python problems must score 1, a wrong Python solution 0, and the first Java
+    reference must pass in the sandbox. Returns the failures."""
+    bad = []
+    train = sorted((p for p in probs if p["split"] == "train"), key=lambda p: p["id"])
+    for fam in ("math", "struct", "retr"):
+        p = next(p for p in train if p["family"] == fam)
+        if D2.score(p, D2.gold_text(p)) != 1:
+            bad.append(p["id"] + " reference")
+    py = [p for p in train if p["family"] == "code" and p["answer"]["lang"] == "python"][:2]
+    for p in py:
+        if D2.score(p, D2.gold_text(p)) != 1:
+            bad.append(p["id"] + " reference")
+    if py and D2.score(py[0], "\x60\x60\x60python\ndef solve(a):\n    return 987654\n\x60\x60\x60") != 0:
+        bad.append(py[0]["id"] + " wrong solution accepted")
+    jv = next((p for p in train if p["family"] == "code" and p["answer"]["lang"] == "java"), None)
+    if jv is not None:
+        ops = [(o, tuple(q)) for o, q in jv["answer"]["ops"]]
+        if not D2.run_java(D2.JAVA_HELPER + D2.java_src(ops, jv["answer"]["agg"]), jv["answer"]["tests"]):
+            bad.append(jv["id"] + " java reference")
+    return bad
+
+
 def score(out):
     D2 = mod("lpw_data2")
-    probs = {p["id"]: p for p in problems()[0]}
+    plist = problems()[0]
+    bad = controls(D2, plist)
+    if bad:
+        sys.exit(f"scorer controls failed, nothing scored: {bad}")
+    print("scorer controls ok", flush=True)
+    probs = {p["id"]: p for p in plist}
     version = hashlib.sha256((HERE / "lpw_data2.py").read_bytes()).hexdigest()
     for f in sorted(Path(out).glob("teacher_r*.jsonl")):
         recs = [json.loads(x) for x in f.read_text().splitlines() if x.strip()]
@@ -242,6 +274,7 @@ def score(out):
         dst = f.with_name(f.name.replace("teacher_", "scored_"))
         dst.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs))
         print(dst.name, len(recs), "scored", flush=True)
+    return 0
 
 
 def check(out):
