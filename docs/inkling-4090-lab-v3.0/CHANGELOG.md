@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.82 · 2026-12-02
+
+- **T54 第 2 步（C1K 端到端）PASS**：fork `fd43051`，对话 48 例 tok/s 几何均值 1.0714（门 1.03；三档 1.094 / 1.056 / 1.065），lf32k 1.017，工具 1.032；两臂 63 例输出逐 token 相同，selftest 的 C1K 用例逐位一致。原始结果入库 [tools/t54/results/k_20261202T112056Z-9UBYdP](tools/t54/results/k_20261202T112056Z-9UBYdP/summary.txt)，控制机复算逐字节相同。合入 main 前与 T55 的 chance 一起过一次 `t16_g2.sh`。
+
 ## v3.0.81 · 2026-12-02
 
 - **核实 GPT 的 12-02 后续方案（状态提交、KV4、块扩散）并调整后续排期**，[核实报告](research/20261202/review.md)，CPU 复算 [recompute.py](research/20261202/recompute.py) / [receipt.json](research/20261202/receipt.json)。两份论文（DiCALM v1、KV4 v2）与七个固定版本的仓库已通读。GPT 文档的数字基本属实；更正：社区 checkpoint 的上游 revision 在 NOTICE 中有记录，49.195 GiB 是索引 `total_size`（分片实和 49.191 GiB），CUDA-Oxide 的版本与 SM89 证据在固定版本里查不到（待核）。
