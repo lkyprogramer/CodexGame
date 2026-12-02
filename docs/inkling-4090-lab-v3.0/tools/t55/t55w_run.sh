@@ -19,6 +19,7 @@ cp "$C" "$TOOLS"/t55w_*.py "$TOOLS/t55w_run.sh" "$O/scripts/" || exit 1
 sha256sum "$AST" "$C" "$TOOLS"/t55w_*.py "$TOOLS/t55w_run.sh" > "$O/identity.txt" || exit 1
 W2=$(cat "$LAB/runs/w2/LATEST")/t13
 "$PY" -I "$TOOLS/t55w_plan.py" "$C" "$O" "$W2" "$LAB/runs/t17/inputs/ids.json" || exit 1
+kv8=$("$PY" -I -c 'import json, sys; print(" ".join(b["id"] for b in json.load(open(sys.argv[1]))["buckets"] if b.get("kv8")))' "$C") || exit 1
 clean() { while IFS= read -r v; do case "$v" in ASTRAL_*) unset "$v";; esac; done < <(compgen -A export); }
 while IFS=$'\t' read -r name phase b i d k pol n chk ch; do
   dir="$MODELS/dflash2"; [ "$d" = dsp ] && dir="$MODELS/inkling-native"
@@ -26,6 +27,7 @@ while IFS=$'\t' read -r name phase b i d k pol n chk ch; do
     [ "$pol" = fixed ] && export ASTRAL_SPEC_FIXED=1
     [ "$chk" = 1 ] || export ASTRAL_SPEC_NO_CHECK=1
     [ "$ch" = 1 ] && export ASTRAL_SPEC_LOG_CHANCE=1
+    [[ " $kv8 " == *" $b "* ]] && export ASTRAL_KV8=1
     "$AST" spec-generate "$A1" "$dir" "$k" "$n" "@$O/inputs/${b}_$i.ids" ) > "$O/out/$name.txt" 2>&1
   r=$?; echo "$r" > "$O/out/$name.rc"
   echo "$name rc=$r $(grep -m1 '^run 0' "$O/out/$name.txt" | grep -oE 'decode [0-9]+ tok in [0-9.]+ s = [0-9.]+ tok/s; [0-9]+ rounds')" >> "$O/STATUS"
