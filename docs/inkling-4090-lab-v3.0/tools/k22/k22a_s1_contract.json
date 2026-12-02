@@ -1,0 +1,22 @@
+{
+ "stage": "K22-A step 1 (v3.0.92): KV8 prefill attention with a register prefetch of the next key tile",
+ "frozen": "2026-12-02, before any run of the candidate; the gates below decide KEEP",
+ "candidate": "fork branch k22a-kv8-prefetch 5be31e2 (on main 1a143d1), runs/k22/astral-5be31e2; ptxas: astral_ink_attn_prefill_kv8 254 registers (was 212), no spills, 34,816 B shared, 2 blocks per SM as before; astral_ink_attn_prefill (f16) unchanged",
+ "base": "fork main 1a143d1, runs/merge/astral-1a143d1 (the G2-checked binary)",
+ "inputs": "the first L tokens of runs/t17/inputs/ids.json, as K24",
+ "gates": {
+  "ident": "dump-final-logits with ASTRAL_DUMP_KINDS=prefill, one process per arm and manifest: f16 lengths 2048 4097 32768 65536 (control, kernel unchanged) and KV8 lengths 65537 130944 200704; every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 110 / 110",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "in every timed run the generated tokens equal the base arm's",
+  "time": "generate n 2, 3 rounds, arm order swapped in even rounds, 'prompt N tok in X s' at KV8 130944, KV8 200704 and f16 32768 (control). KEEP needs median(base) - median(candidate) >= 5% of median(base) at 130944 (the K22 gate) and, at 200704, median(candidate) <= median(base) + the larger max-min spread of the two arms"
+ },
+ "verdict": {
+  "KEEP": "every gate: G2 (g2_candidate.sh) on the candidate, then fork main fast-forwards",
+  "NO_BENEFIT": "ident, selftest, t45 and tokens pass, a time gate fails: the branch stays unmerged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "expected": "inference only: a 1.2-1.4x faster KV8 global attention would cut 130,944 prefill by about 6-9%",
+ "budget_gpu_h": 0.5
+}

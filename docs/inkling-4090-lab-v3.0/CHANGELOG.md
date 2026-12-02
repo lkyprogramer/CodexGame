@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.92 · 2026-12-02
+
+- **K22-A 第 1 步候选与验证合同（运行前）**：fork `k22a-kv8-prefetch` `5be31e2` 在 KV8 预填注意力中把下一块 key 预取到寄存器，反量化算术不变，预期逐位一致。KV8 kernel 254 寄存器，无溢出，每个 SM 仍 2 个块。[k22a_s1.sh](tools/k22/k22a_s1.sh) 与 [合同](tools/k22/k22a_s1_contract.json) 规定：预填 logits 逐字节一致，selftest、t45_sha 通过，130,944 预填中位 −5% 以上且 200,704 不变慢。KEEP 后过 G2 再合入。CPU 测试 3 项通过。
+- k22a_s0.sh 可以用 `K22A_LENGTHS` 指定长度，分析失败时保留 nsys 报告和 stderr，供 32,768 补测使用。
+
 ## v3.0.91 · 2026-12-02
 
 - **C1K + KVX-03a 合入 fork main `1a143d1`**：selftest 110 / 110（含 `astral_dsp_conv_commit`），t45_sha rc 0，G2 PASS。T54 记 PASS。4090 主树已快进，并装上 G2 验证过的二进制。记录在 [tools/t54/results/merge_1a143d1](tools/t54/results/merge_1a143d1/STATUS)。
