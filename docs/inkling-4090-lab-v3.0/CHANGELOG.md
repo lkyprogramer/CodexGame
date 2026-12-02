@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.87 · 2026-12-02
+
+- **合入规则在 T55c 出结果前写定**：PASS 时让 chance 默认开启（fork `5c5b2e6`，DSpark 排除，`ASTRAL_SPEC_POLICY=burst` 可回退）；NO_BENEFIT 时只合入、保持手动开关；其余情况本轮不合入 chance。合入分支要先过单测、selftest（KVX-03a）、t45_sha 和 G2。G2 用新的通用包装 [g2_candidate.sh](tools/t16/g2_candidate.sh)。
+- 4090 队列 g 接在 T55c 之后：合入构建与门 → K22-A 第 0 步 → LPW03 E 分支教师生成。
+
 ## v3.0.86 · 2026-12-02
 
 - **K22-A 第 0 步脚本与规则（运行前提交）**：[k22a_s0.sh](tools/k22/k22a_s0.sh) 用 eager 模式加 nsys 节点追踪，测 32,768 和 130,944（KV8）的冷预填。[k22a_s0.py](tools/k22/k22a_s0.py) 按 `local_layer_ids` 把预填注意力分成 4 个全局层和 20 个滑窗层，算出耗时占比和 TFLOP/s。冻结规则：130,944 上全局注意力占 kernel 时间 ≥ 15%，且不超过峰值的 60%，才做第 1 步。CPU 测试 3 项通过。
