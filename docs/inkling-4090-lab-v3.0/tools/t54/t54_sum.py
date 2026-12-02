@@ -186,10 +186,10 @@ def main():
         out.append(f"  {g:7s} {family[g]:5s} C1 {gv[g]['c1']:.4f}  C1K(oof rho {grid[pick[fold[g]]]}) {oof[g]:.4f}  C2(best) {max(gv[g]['c2']):.4f}")
     # Reported strata at the in-sample best rho.
     best = max(range(len(grid)), key=lambda i: (insample[i], -i))
-    out.append(f"strata at in-sample rho {grid[best]} (setting, family, channel: rounds, C1, C1K, C2, realized C1 / C1K, greedy hit, mass outside top 16, survival 1..{k}, tokens per verify expected / realized, round ms)")
+    out.append(f"strata at in-sample rho {grid[best]}, every case with rounds (short cases are reported here but not gated) (setting, family, channel: rounds, C1, C1K, C2, realized C1 / C1K, greedy hit, mass outside top 16, survival 1..{k}, tokens per verify expected / realized, round ms)")
     strata = {}
     for c in by.values():
-        if not c.get("valid"):
+        if not c["rounds"]:
             continue
         ch = lib.channels(c["gen"], raw=c["family"] == "long")
         ms = {}

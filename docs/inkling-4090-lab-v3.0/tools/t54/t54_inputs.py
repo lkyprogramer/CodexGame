@@ -89,8 +89,9 @@ def manifest(contract, run):
         lines = []
         for st in contract["settings"]:
             name = f"{g}_{st['id']}"
-            rc = (run / "gen" / f"{name}.rc").read_text().strip()
-            gen = spec_tokens(run / "gen" / f"{name}.txt")
+            rcf, txt = run / "gen" / f"{name}.rc", run / "gen" / f"{name}.txt"
+            rc = rcf.read_text().strip() if rcf.exists() else "missing"
+            gen = spec_tokens(txt) if txt.exists() else None
             if rc != "0" or gen is None or len(gen) != n:
                 bad.append(f"{name}: rc {rc}, {None if gen is None else len(gen)} tokens")
                 continue
@@ -109,7 +110,7 @@ def manifest(contract, run):
     for c in cases:
         print(c["name"], "stop", c["stop"], "lend", c["lend"], c.get("skipped", ""))
     if bad:
-        sys.exit("generation incomplete: " + "; ".join(bad))
+        sys.exit(f"generation incomplete ({len(bad)} cases): " + "; ".join(bad[:8]))
 
 
 def main():
