@@ -1,0 +1,16 @@
+{
+ "stage": "K25 step 1, kernel level (v3.0.78)",
+ "frozen": "2026-12-02, committed with k25_kbench.sh before any run",
+ "candidate": "fork branch k25-items1: astral_gemm_nvfp4_items1, the decode form of astral_gemm_nvfp4_items (one row per work item, one accumulator, 6 warps per block, __launch_bounds__(192, 6)); decode uses it only with ASTRAL_NVFP4_ITEMS1=1 (default off) and only when both expert matrices of the layer are NVFP4",
+ "why_bit_exact": "per output row the lanes (8 per row), the unit order of each lane (sub + 8 j), the fmaf sequence of slot 0 and the shuffle reduction are those of gemm_items<3>; only the warps per block and the unused slots 1..7 change",
+ "shapes": {
+  "gate_up": "n 2304, k 2304, x_rows 1",
+  "down": "n 2304, k 1152, x_rows 8"
+ },
+ "bench": "astral kbench nvfp4-items: 128 experts of real layout (GGUF NVFP4 blocks through repack_nvfp4), 16 disjoint routes of 8 experts cycled (no L2 reuse across calls), 300 ms warm-up, 5 rounds of 200 calls per arm, arm order alternating every round",
+ "gate_checks": "exit 0 for both shapes: candidate equals baseline bit for bit on all 16 routes; baseline normalised error against the f64 reference (dequant_nvfp4 x device-quantised activations x matrix scale, every row of 2 routes) <= 1e-5; the wrong-layout control (value nibbles swapped) > 1e-2",
+ "gate_resources": "astral_gemm_nvfp4_items1: <= 56 registers and LOCAL 0 (cuobjdump --dump-resource-usage); astral_gemm_nvfp4_items and astral_gemm_q8_0_items SASS identical to the c07c59e2 build except the identifier line",
+ "gate_time": "for both shapes: every candidate round faster than every baseline round, and the candidate median >= 5% faster; otherwise K25 records NO_BENEFIT for this candidate",
+ "next_if_pass": "end-to-end decode A/B (ASTRAL_NVFP4_ITEMS1 0 vs 1, 3 alternating rounds, 1K and 64K) with equal token hashes, t45-diff, then t16_g2.sh before any default change",
+ "not_covered": "verify passes (items of up to 8 rows keep the baseline kernel); the Q8_0 experts of layers 20-23; wo"
+}
