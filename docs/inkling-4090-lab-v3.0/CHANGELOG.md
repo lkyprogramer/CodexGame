@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.81 · 2026-12-02
+
+- **核实 GPT 的 12-02 后续方案（状态提交、KV4、块扩散）并调整后续排期**，[核实报告](research/20261202/review.md)，CPU 复算 [recompute.py](research/20261202/recompute.py) / [receipt.json](research/20261202/receipt.json)。两份论文（DiCALM v1、KV4 v2）与七个固定版本的仓库已通读。GPT 文档的数字基本属实；更正：社区 checkpoint 的上游 revision 在 NOTICE 中有记录，49.195 GiB 是索引 `total_size`（分片实和 49.191 GiB），CUDA-Oxide 的版本与 SM89 证据在固定版本里查不到（待核）。
+- 排期：当前队列（T54k、T55c、T0 HF 重跑、合入）不变。新增 KVX-03a（chance 合入构建里的 `dsp_conv_commit` 设备用例）；K22 的预填注意力流水提前为 K22-A（130,944 预填中随上下文增长的部分约 33%，推断），第 0 步插在 LPW03 之前；K23 第 0 步改以同模型 kern-inkling 的单遍 norm / controller 改动为参照。K18 张量核版、KV4、块扩散保持 DEFERRED，理由与重开条件见报告。
+
 ## v3.0.80 · 2026-12-02
 
 - **T55 W 结果 VALID**：DFlash2 按 chance 乘积截断验证窗口，离线估计在五个上下文桶都比实测 burst 快（+4.5% ~ +16.4%），按冻结规则判 IMPLEMENT。按深度的 EMA 策略 NO_BENEFIT。8 格的 oracle 上界都高于 1.5%，不裁剪动态 k。离线值是模拟值，实现后要用实测 A/B 确认。
