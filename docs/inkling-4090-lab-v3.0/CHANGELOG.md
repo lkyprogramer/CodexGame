@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.96 · 2026-12-02
+
+- **T55 合入候选与 T55-FB 合同（T55d 出结果前冻结）**：fork `t55-chance-gate` `c1835e0` 实现“解码起点 ≥ 32,768 的贪心 DFlash2 请求默认走 chance”（`ASTRAL_SPEC_CHANCE_FROM`）。两种模式各保留一组轮图，按请求切换；采样请求与 main 完全一致。[t55fb_contract.json](tools/t55/t55fb_contract.json) / [t55fb_sum.py](tools/t55/t55fb_sum.py) / [t55fb_run.sh](tools/t55/t55fb_run.sh) 检查门上门下、采样和短提示的轮次，以及同进程 serve 会话里模式来回切换时输出不变。CPU 测试 5 项通过，只在 T55d 判 PASS 时运行。
+
 ## v3.0.95 · 2026-12-02
 
 - **LPW03 引擎 sidecar 与评测工具（运行前提交）**：fork `lpw-sidecar` `1568a9c`（main `1a143d1` + token-ids + `ASTRAL_LORA`）在每一遍的 Q / O 投影后加 f32 的 rank-8 增量；不设变量时前向不变。[lpw03_eval.py](tools/t52/lpw03_eval.py) / [lpw03_eval.sh](tools/t52/lpw03_eval.sh) 依次执行：零 B 逐字节门与 t45_sha，HF 对拍与可见性，然后跑 screen 与 dev，最后按冻结判定出结论。`lpw03_gen.py` 增加 split、子集和 LoRA 三个开关。训练导出补 `scale`。CPU 测试 eval 4 项、train 2 项、gen 13 项通过。

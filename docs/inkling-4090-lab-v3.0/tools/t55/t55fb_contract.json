@@ -1,0 +1,145 @@
+{
+ "task": "T55-FB (v3.0.96): acceptance of the T55 merge binary (chance window for greedy DFlash2 requests decoding from position 32,768) on greedy and sampled requests, at the threshold, and across mode changes inside one server",
+ "frozen": "2026-12-02, before the T55d verdict and before any T55-FB run; it runs only if T55d passes",
+ "executable": {
+  "path": "runs/t55/astral-chgate-c1835e0",
+  "sha256": "0247d9d9e7b9f132e5e4ca7dcc320b1c4c47dd8275e9e38aa1f069eeff2d08c1",
+  "note": "fork branch t55-chance-gate c1835e0 = main 1a143d1 + the T55 chance commits (3dc18b2, ca8149b, 9c473e2) + the position gate (c1835e0: ASTRAL_SPEC_CHANCE_FROM, default 32,768); astral-model unit tests and fmt passed. Before this check the same binary goes through selftest, t45_sha and G2"
+ },
+ "corpus": "runs/t17/inputs/ids.json",
+ "inputs": {
+  "g32k": {
+   "offset": 60000,
+   "len": 32768
+  },
+  "g32767": {
+   "offset": 60000,
+   "len": 32767,
+   "note": "g32k without its last token: decoding starts one position below the threshold"
+  },
+  "g128k": {
+   "offset": 150000,
+   "len": 130944
+  },
+  "p00": {
+   "t54": "p00",
+   "note": "runs/t54/20261202T084843Z-agnCBF/inputs/p00.ids (short chat prompt)"
+  }
+ },
+ "arms": {
+  "burst": {
+   "ASTRAL_SPEC_POLICY": "burst"
+  },
+  "default": {}
+ },
+ "arm_note": "default sets no ASTRAL_SPEC_* variable, so the merged defaults apply; ASTRAL_SPEC_POLICY=burst is the documented way back and equals main 1a143d1's policy",
+ "seed": 20261203,
+ "settings": {
+  "s1": [
+   1,
+   1
+  ]
+ },
+ "cases": [
+  {
+   "name": "g32k_g",
+   "input": "g32k",
+   "setting": null,
+   "kv8": false,
+   "expect": "engaged"
+  },
+  {
+   "name": "g128k_g",
+   "input": "g128k",
+   "setting": null,
+   "kv8": true,
+   "expect": "engaged"
+  },
+  {
+   "name": "g32767_g",
+   "input": "g32767",
+   "setting": null,
+   "kv8": false,
+   "expect": "same",
+   "note": "one position below the threshold"
+  },
+  {
+   "name": "g32k_s1",
+   "input": "g32k",
+   "setting": "s1",
+   "kv8": false,
+   "expect": "same",
+   "note": "sampled requests keep the burst rule"
+  },
+  {
+   "name": "p00_g",
+   "input": "p00",
+   "setting": null,
+   "kv8": false,
+   "expect": "same"
+  }
+ ],
+ "generate_tokens": 512,
+ "draft": "DFlash2, k 7, adaptive (production default), ASTRAL_SPEC_REPS=1, plain-decoding check on (ASTRAL_SPEC_NO_CHECK unset), round log ASTRAL_SPEC_LOG",
+ "session": {
+  "serve": "astral serve A1 --checkpoint inkling-native --draft dflash2 --k 7 --ctx 40960, one server per arm, ASTRAL_SPEC_LOG on",
+  "max_tokens": 256,
+  "sequence": [
+   [
+    "A",
+    "short",
+    null
+   ],
+   [
+    "B",
+    "g32k",
+    null
+   ],
+   [
+    "C",
+    "g32k",
+    "s1"
+   ],
+   [
+    "D",
+    "g32k",
+    null
+   ],
+   [
+    "E",
+    "short",
+    null
+   ],
+   [
+    "F",
+    "g32767",
+    null
+   ],
+   [
+    "G",
+    "g32k",
+    null
+   ]
+  ],
+  "short": {
+   "offset": 131000,
+   "len": 1000
+  },
+  "note": "/v1/completions with token-id prompts, ignore_eos, one request at a time: the session changes mode six times (burst -> chance -> burst (sampled) -> chance -> burst -> burst -> chance)"
+ },
+ "gates": {
+  "executable": "sha256 equals the one above",
+  "output": "every spec-generate run: the spec output equals the plain decode for all 512 tokens ('first 512 / 512')",
+  "identity": "every case: both arms emit the same 512 tokens",
+  "engaged": "every greedy case from 32,768: the (pos, k, acc) round sequence differs between the arms",
+  "same": "the greedy case one position below the threshold, the sampled case and the short case: identical round sequences",
+  "session": "both servers answer every request with 256 tokens; every request's text is equal across the arms; within each arm D and G equal B and E equals A; the default arm's round log differs from the burst arm's and neither is empty"
+ },
+ "timing": "decode tok/s reported only (one run per arm; not a benefit measurement)",
+ "verdict": {
+  "PASS": "every gate (after selftest, t45_sha and G2 passed on the same binary): fork main fast-forwards to c1835e0 (no force push) and the binary is installed in the 4090 main tree with the previous one kept as a backup",
+  "FAIL": "a gate fails: fork main stays at 1a143d1 and the difference is investigated",
+  "INVALID": "a missing run, rc != 0, or a malformed output"
+ },
+ "budget_gpu_h": 0.3
+}
