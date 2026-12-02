@@ -22,6 +22,7 @@ import statistics
 import subprocess
 import sys
 import time
+import traceback
 import urllib.request
 from pathlib import Path
 
@@ -152,7 +153,7 @@ def hf(model, out, passes):
 
     @torch.inference_mode()
     def greedy(ids, max_new):
-        cache = DynamicCache()
+        cache = DynamicCache(config=m.config)  # as the model builds its own: one layer per loop slot
         o = m(input_ids=torch.tensor([ids], device=dev), past_key_values=cache, use_cache=True)
         toks = []
         while len(toks) < max_new:
@@ -160,7 +161,7 @@ def hf(model, out, passes):
             toks.append(t)
             if t in stops:
                 break
-            o = m(input_ids=torch.tensor([[t]], device=dev), past_key_values=o.past_key_values, use_cache=True)
+            o = m(input_ids=torch.tensor([[t]], device=dev), past_key_values=cache, use_cache=True)  # updated in place
         return toks
 
     @torch.inference_mode()
@@ -173,7 +174,9 @@ def hf(model, out, passes):
         cache_check(res, probs, tok, greedy, uncached, torch)
     except Exception as e:  # noqa: BLE001 - recorded, branch N is then ruled out
         res["a_error"] = repr(e)[:500]
+        res["a_traceback"] = traceback.format_exc()[-4000:]
         print("a error", res["a_error"], flush=True)
+        print(res["a_traceback"], flush=True)
     # b: speed with the cache, 9-minute guard per depth
     spent = 0.0
     for p in ([] if "a_error" in res else probs):
