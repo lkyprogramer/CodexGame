@@ -71,11 +71,12 @@ def ce_rows(model, hh, yy, head32):
     return F.cross_entropy(model.logit_softcap(logits), yy, reduction="sum")
 
 
-def arm_loss(arm, model, hidden, seq, n, drop_last=False):
-    """Mean CE of the rows that predict seq[n:] (n = 1: every next token)."""
+def arm_loss(arm, model, hidden, seq, n, drop=None):
+    """Mean CE of the rows that predict seq[n:] (n = 1: every next token); drop: one answer row left out (control)."""
     h, y = hidden[0, n - 1:-1], seq[0, n:]
-    if drop_last:
-        h, y = h[:-1], y[:-1]
+    if drop is not None:
+        keep = [i for i in range(y.shape[0]) if i != drop % y.shape[0]]
+        h, y = h[keep], y[keep]
     head32 = arm in ("C", "D")
     if arm in ("A", "D"):
         total = ce_rows(model, h, y, head32)
@@ -261,9 +262,21 @@ def main():
     assert model.lm_head.bias is None and model.config.loop_num_passes == 1
     rows, upd, det, loss_c, loss_d = main_samples(model, params, recs)
     seq, n = to_seq(recs[0])
-    l_drop, _ = grads(model, params, seq, n, "C", drop_last=True)
+    # Control amended 2026-12-02 before run 2 (gap3x_contract.json "amendment_run2"): run 1 dropped the last
+    # answer row, whose target is the stop token after the end marker (CE near zero), so it could not fail.
+    with torch.no_grad():
+        hid = L.forward_hidden(model, seq)
+        y0 = seq[0, n:]
+        ce0 = F.cross_entropy(model.logit_softcap(Head32.apply(hid[0, n - 1:-1], model.lm_head.weight)), y0, reduction="none")
+    order = sorted(range(y0.shape[0]), key=lambda i: float(ce0[i]))
+    mid = order[len(order) // 2]
+    del hid
+    l_drop, _ = grads(model, params, seq, n, "C", drop=mid)
+    l_last, _ = grads(model, params, seq, n, "C", drop=-1)
     l_ref, _ = grads(model, params, seq, n, "D")
-    check("control: C with the last answer row dropped is rejected by the loss gate", abs(l_drop - l_ref) / l_ref > 1e-5, "rel %.2e" % (abs(l_drop - l_ref) / l_ref))
+    print("REPORT run-1 control (last answer row, target %d, D CE %.3e): rel %.2e" % (int(y0[-1]), float(ce0[-1]), abs(l_last - l_ref) / l_ref))
+    check("control: C with the median-CE answer row dropped is rejected by the loss gate", abs(l_drop - l_ref) / l_ref > 1e-5,
+          "row %d of %d, target %d, D CE %.3e, rel %.2e" % (mid, y0.shape[0], int(y0[mid]), float(ce0[mid]), abs(l_drop - l_ref) / l_ref))
     check("precondition: B repeated on window 0 is deterministic (rel <= 1e-6)", max(det) <= 1e-6, "max rel %.2e" % max(det))
     pre_ok = not FAILS
     power = max(r["B"] for r in rows)
