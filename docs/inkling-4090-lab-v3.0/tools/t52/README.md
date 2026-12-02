@@ -5,7 +5,7 @@ LPW 的目标与门见 [07 T52 行](../../docs/07_tasks.md)。本目录只有研
 ## 状态（v3.0.61）
 
 - **LPW00（部分冻结）**：`contract.json` 固定底座、参数名单（core 6–17 的 Q/O LoRA，1,032,192 参数）、依赖版本、门与容差（v3.0.60 发布后不改）。LPW03 的题池、切分与评分器已在 v3.0.68 冻结（`data_contract.json`），**未定**：教师合同与教师采集（T35 的数据合同是 LPW00 的前置且 NOT_RUN）；LPW01 的题集与评分器已冻结（v3.0.63，键有缺陷，见文末）。
-- **LPW02（RUNNING；v3.0.62 与 v3.0.65 两次写的 PASS 都已撤回，v3.0.66 的理由见“LPW02 缺口补测结果”）**：`lpw_model.py` 是在 transformers 5.24.1 的 `inkling2_loop` 上自写的冻结 packed 专家层。**冻结门的正式回执全部通过**（29 单卡，A4 全模型，guard 前后均过，脚本与 `contract.json` 哈希见 `results/20261201/identity.txt`）。结案还差的在文末；缺口补测见“LPW02 缺口补测结果”。
+- **LPW02（v3.0.76：PASS（带偏差），偏差清单见 [07](../../docs/07_tasks.md) 的 LPW02 结案行与文末 gap3x 一节；此前 v3.0.62 与 v3.0.65 两次写的 PASS 都已撤回，v3.0.66 的理由见“LPW02 缺口补测结果”）**：`lpw_model.py` 是在 transformers 5.24.1 的 `inkling2_loop` 上自写的冻结 packed 专家层。**冻结门的正式回执全部通过**（29 单卡，A4 全模型，guard 前后均过，脚本与 `contract.json` 哈希见 `results/20261201/identity.txt`）。结案还差的在文末；缺口补测见“LPW02 缺口补测结果”。
 - **LPW01 已跑（v3.0.64）**：按冻结门 PASS，但题集有已知缺陷（4 道键错、4 道题面歧义），结果见文末；总预算 ≤ 10 GPU·h。
 
 **偏离合同**：LPW §5.2 要求先试 Unsloth packed 路径。没有做：其依赖（peft、accelerate、bitsandbytes、trl、datasets、unsloth）在 `venv-train` 里均未安装（find_spec 核对），且 AGPL 源码不能抄进本仓库。写自己的算子前，完整读了 `inkling2_packed.py`，部分读了 `packed_experts.py` 与 `mxfp4_stacked_experts.py`（有 packed 专家的反向；没有运行过）。**LPW00 写在脚本之后**：容差在看过草稿 bf16 结果后定（`contract.json` 的 frozen 说明），从 v3.0.60 起不再改动，正式回执在此之后。
@@ -114,7 +114,7 @@ v3.0.62 判 PASS 不成立：README 当时写“§8.3 / §8.4 的条件都有回
 - **v3.0.70 更正（未重跑，门与题池不变）**：① “与 LPW01 题池不同的模板”说过头，只核对了 prompt 不重复；递推、数位和、进制转换、排序、会议、连接类检索仍是同类模板。② `M_clock`、`M_det`、`M_recur` 的“第二公式”与原式几乎相同，不算独立校验。③ Java **没有变异测试**（变异只做 184 道 Python），且负对照是同一个固定错误答案。④ `mutants_check` 静默跳过 0 变异的题：184 道里有 1 道（`code-dev-0009`）没有任何变异体，“没有零杀题”只对有变异体的 183 道成立。⑤ 沙箱的 Java 路径没有 `RLIMIT_AS`（只有 `-Xmx256m`），不在 12 项自检内；没有 seccomp。
 - **LPW01 的两类缺陷在这里的处理**：键由第二份实现或从题面文本的独立解析器复核（`rle` 类错键）；检索题面写明要列出每一条事实（引用歧义）。首版生成器有两题的步骤不起作用（变异检查 rc=1 发现），改为“删掉任一步都必须改变至少 2 条测试的答案”后重跑，检查门没有放宽。
 - **限制**：dev / screen 的模板少（数学 2 / 3、结构化 2 / 2、检索 1 / 1）；代码按流水线签名分组，单个操作在三个切分间共用，不独立；两份代码实现与英文题面出自同一作者，题面与两份实现同时不一致的错误查不出来；提示长度未按 token 统计。
-- **教师未采集**：`data_contract.json` 的 `teacher_plan` 为 NOT_RUN，§5.3 的 HF 教师与引擎教师分支尚未选定；LPW03 以 LPW02、LPW01 都通过为前置，LPW02 仍 RUNNING。
+- **教师未采集**：`data_contract.json` 的 `teacher_plan` 为 NOT_RUN，§5.3 的 HF 教师与引擎教师分支尚未选定；LPW03 以 LPW02、LPW01 都通过为前置；v3.0.76 起两者都已通过（LPW02 带偏差），剩下的前置是教师合同。
 
 ## LPW02 缺口补测 v2（v3.0.67，`results/20261201/gaps2/`）
 

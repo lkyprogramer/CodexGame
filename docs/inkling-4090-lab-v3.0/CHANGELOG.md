@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.76 · 2026-12-02
+
+- **共享检出** `$LAB/src/astral` 更新到 fork main `8e8c033`，二进制为 G2 验证过的 `c07c59e2`。本地重建得到 `076b2311`，与之相比只差嵌入的源路径（SASS 只差 identifier 一行）。
+- **K25 第 0 步过门**：A1 的层 0–19 专家为 NVFP4、层 20–23 为 Q8_0。1K decode 时 NVFP4 专家 761 GB/s，wo 719 GB/s，同尺寸 multi 857 GB/s，LM head 945 GB/s。可省约 0.32 ms/步（busy 的 4.7%；按 945 GB/s 算为 9.8%），属推断，进入第 1 步。
+- **LPW02 结案为 PASS（带偏差）**：偏差清单见 07。LPW03 首轮要监测留出集 loss；剩下的前置是 LPW00 的教师合同。
+
 ## v3.0.75 · 2026-12-02
 
 - **K24 PASS**：`t16_g2.sh` 在默认开的二进制 `c07c59e2`（fork `8e8c033`）上 PASS，fork main 快进到 `8e8c033`。共享检出 `$LAB/src/astral` 待重建。
