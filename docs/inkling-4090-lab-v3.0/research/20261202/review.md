@@ -1,6 +1,6 @@
 # 12 月 2 日后续方案核实：状态提交、KV4、块扩散与同模型 kern（v3.0.81）
 
-对象是 GPT 的 [后续方案](../../../Inkling_4090_State_Kernel_and_Diffusion_Followup_20261202.md)（报告提交 `316b683`）及其批次 [20261202_new1](../corpus/snapshots/20261202_new1/manifest.json)。两个只读子代理分别通读了下表的固定版本。我抽查了关键条目：社区 runner 的 `use_cache=False`、kern-inkling 的 18 项优化表、模型的头数配置，以及 Astral 预填注意力的 cp.async 用法。本轮没有下载权重，没有占用 GPU。复算脚本 [recompute.py](recompute.py) 只读本包文件，输出见 [receipt.json](receipt.json)。
+对象是 GPT 的后续方案（仓库 `docs/Inkling_4090_State_Kernel_and_Diffusion_Followup_20261202.md`，报告提交 `316b683`）及其批次 [20261202_new1](../corpus/snapshots/20261202_new1/manifest.json)。两个只读子代理分别通读了下表的固定版本。我抽查了关键条目：社区 runner 的 `use_cache=False`、kern-inkling 的 18 项优化表、模型的头数配置，以及 Astral 预填注意力的 cp.async 用法。本轮没有下载权重，没有占用 GPU。复算脚本 [recompute.py](recompute.py) 只读本包文件，输出见 [receipt.json](receipt.json)。
 
 ## 1. 阅读范围
 
