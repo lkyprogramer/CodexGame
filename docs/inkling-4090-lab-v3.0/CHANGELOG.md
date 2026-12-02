@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.104 · 2026-12-02
+
+- **K22-B 候选（运行前提交）**：预填的 NVFP4 专家 GEMM 从 `mma3`（64 × 64 块）改走引擎已有的 `gemm_nvfp4_mma4`（128 × 128 块，项 ≤ 128 token）。两者每个输出的算术与 K 顺序相同，应逐位一致。fork 分支 `k22b-moe-mma4` `cbf2b7a`，[合同](tools/k22/k22b_contract.json)：2048 快 ≥ 3%、32,768 快 ≥ 1.5%、130,944 不变慢。k22a_s1.sh 新增 `K22_LENGTHS`、`K22_ROUNDS`、`K22_SUM` 三个参数；新增 `k22b_sum.py` 和测试。排在 queue q。
+
 ## v3.0.103 · 2026-12-02
 
 - **K22-A 第 1b 步 KEEP**（冻结合同）：预填 logits 逐字节一致，selftest、t45 和 token 门都通过。预填 130,944 −9.72%，200,704 −13.30%，32,768 −1.31%。queue o 跑候选 G2；queue p 验证把它合入 main 的组合版 `k22a-merge` `ae00dfb`（含 T55），两项都通过后 fork main 才快进。

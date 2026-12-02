@@ -1,0 +1,25 @@
+{
+ "stage": "K22-B (v3.0.104): NVFP4 expert GEMMs of prefill on the existing 128 x 128 tile kernel gemm_nvfp4_mma4 instead of gemm_mma3, with MoE work items of up to 128 tokens",
+ "frozen": "2026-12-02, before the candidate is built or run. Thresholds below are fixed before any result",
+ "evidence_before": "K22-A step 0 (130,944 KV8): astral_gemm_nvfp4_mma3 7,757.8 ms = 26.8% of prefill kernel time, astral_gemm_q8_0_mma3 13.2%; T53 (old 2K prefill): nvfp4_mma3 45.5%, q8_0_mma3 17.3% (research/20261130/kernels.md). Inference: about 40-57% of the 165.2 TFLOP/s FP16-with-FP32-accumulate peak. gemm_mma4 was written upstream for dense NVFP4 layers (qwen35) and is not used by Inkling",
+ "candidate": "fork branch k22b-moe-mma4 cbf2b7a (on k22a-merge ae00dfb = main c1835e0 + K22-A), built by queue q into runs/k22/astral-k22b-cbf2b7a; sha256 recorded in the run's identity.txt",
+ "base": "runs/k22/astral-merge-ae00dfb, built by queue p from k22a-merge ae00dfb; sha256 recorded in identity.txt",
+ "bit_identity_argument": "mma4 and mma3 build the same f16 A values (same nib2_to_h2 / hmul2 sequence), read the same f16 activations, run the same m16n8k16 f32.f16.f16.f32 MMAs in the same K order from a zero accumulator and apply the same matrix scale; MoE launches never split K (blocks >= 36 x 128 > 256); each pair row is computed independently of the item that holds it (the existing grouping already orders rows by atomics). So prefill logits should be byte-identical",
+ "scope": "only the GPU-grouped prefill MoE path, only when both expert matrices are NVFP4 and launch_mma would take its f16 path (f16 activation copies, ASTRAL_MMA_INT8 unset); Q8_0 experts, verify / small-batch and decode paths unchanged. ASTRAL_MOE_MMA4=0 restores mma3",
+ "harness": "K22_LENGTHS='2048 32768 130944' K22_ROUNDS=5 K22_SUM=k22b_sum.py K22A_CONTRACT=k22b_contract.json k22a_s1.sh BASE CANDIDATE",
+ "gates": {
+  "ident": "dump-final-logits, ASTRAL_DUMP_KINDS=prefill: f16 lengths 2048 4097 32768 65536 and KV8 lengths 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 110 / 110",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm at that length",
+  "time": "generate n 2, 5 rounds, arm order swapped in even rounds, 'prompt N tok in X s'; 2048 and 32768 f16, 130944 KV8. KEEP needs median gain >= 3% at 2048, >= 1.5% at 32768, and at 130944 median(candidate) <= median(base) + the larger max-min spread of the two arms"
+ },
+ "verdict": {
+  "KEEP": "all gates: G2 (g2_candidate.sh) on the candidate; fork main moves only after G2 passes and after K22-A is on main",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ: the bit-identity argument is wrong; record and stop",
+  "INVALID": "a missing or failed run"
+ },
+ "expected": "inference only: if mma4 runs the expert GEMMs 1.2-1.4x faster, 2K prefill -8% to -13% and 130,944 -4% to -8%; the 2-stage pipeline and partly filled 128-token items could also make it slower",
+ "budget_gpu_h": 0.6
+}
