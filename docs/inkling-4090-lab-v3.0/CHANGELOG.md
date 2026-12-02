@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.97 · 2026-12-02
+
+- **SealKV 核对（零 GPU）**：通读论文全文（LaTeX `ce48fdbb…`），GPT 引用的数字与原文一致，replay.py 输出与回执逐字相同。采纳 GPT 的结论：KV4 保持 DEFERRED。BMS 削弱了“4-bit 检索掉分”这条理由，但“200K 以内 KV8 够用”和投机路径两条不变。推断 200K 下 decode 上限约 8%，冷请求整请求约省 0.4%。第 1 阶段的真实向量采集与 T61 的探针合并为一个工具，并写明重开条件（≤200K 因显存失败，或 ≥128K 的 decode 占整请求 ≥ 30%）。
+
 ## v3.0.96 · 2026-12-02
 
 - **T55 合入候选与 T55-FB 合同（T55d 出结果前冻结）**：fork `t55-chance-gate` `c1835e0` 实现“解码起点 ≥ 32,768 的贪心 DFlash2 请求默认走 chance”（`ASTRAL_SPEC_CHANCE_FROM`）。两种模式各保留一组轮图，按请求切换；采样请求与 main 完全一致。[t55fb_contract.json](tools/t55/t55fb_contract.json) / [t55fb_sum.py](tools/t55/t55fb_sum.py) / [t55fb_run.sh](tools/t55/t55fb_run.sh) 检查门上门下、采样和短提示的轮次，以及同进程 serve 会话里模式来回切换时输出不变。CPU 测试 5 项通过，只在 T55d 判 PASS 时运行。
