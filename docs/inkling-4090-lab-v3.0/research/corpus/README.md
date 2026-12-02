@@ -4,6 +4,7 @@
 
 | 核对内容 | 固定来源与证据 | 本仓库能复核什么 |
 | --- | --- | --- |
+| 12 月 2 日 new1、状态提交与 K25 原件 | [批次清单](snapshots/20261202_new1/manifest.json) · [KV4 数据](snapshots/20261202_new1/kv4.json) · [DiCALM 与社区模型](snapshots/20261202_new1/diffusion.json) · [kern 与 Lean](snapshots/20261202_new1/kern_lean.json) · [29 身份与原件 SHA](snapshots/20261202_new1/lab.json) | 用 [CPU 脚本](snapshots/20261202_new1/replay_commit.py)复算 35 个 accept/conv 组合。在 Lab 根目录执行 `python3 -IB tools/k25/test_k25_e2e_sum.py -q`，从 29 取回的 24 份原始生成日志已分别放入两次运行的目录。 |
 | 12 月 1 日的论文、MiaAI、Kintsugi、Proofline 和 KV4 | [原始清单](snapshots/20261201_sources/manifest.json) · [CPU 数值](snapshots/20261201_sources/cpu-result.json) · [硬件记录](snapshots/20261201_sources/29-hardware.txt) | 逐项检查 13 个回执及附件的哈希，查看报告引用的计数、成本反例、测试输出。重跑上游代码时使用清单中的版本。 |
 | CUDA-Oxide / Lean | [版本、命令与结论](snapshots/20261202_cuda_rust/receipt.json) · [输出日志](snapshots/20261202_cuda_rust/verification.log) · [K20 布局性质](snapshots/20261202_cuda_rust/K20Layout.lean) | 核对证明的对象、工具链、正反例及 5 份附件。编译器与 Lean 工具链按回执中的版本获取。 |
 | 九份初稿和 T63-B 来源条件 | [来源、版本与已有任务](snapshots/20261202_lunwen/manifest.json) · [原始查询回执](snapshots/20261202_lunwen/source-lookup.json) | 同一批次三个独立来源分别来自 HF、tqLLM、UW。离线读取固定 URL，比较三个命中、一次重复命中与一个未知版本。 |

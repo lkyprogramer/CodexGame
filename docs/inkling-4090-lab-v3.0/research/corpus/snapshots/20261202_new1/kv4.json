@@ -1,0 +1,319 @@
+{
+  "input": "new1/lunwen13.md",
+  "decision": "现有补充件 §四已评估。KV4 扩容与按 visit 混合精度保持关闭，沿用 200K 目标和现有排期。位布局和写时排布留作机制证据。",
+  "paper": {
+    "id": "2611.30027v2",
+    "latest_seen": "v2 on 2026-12-02",
+    "submitted": {
+      "v1": "2026-11-23T04:29:01Z",
+      "v2": "2026-11-29T22:56:52Z"
+    },
+    "urls": {
+      "abstract": "https://arxiv.org/abs/2611.30027v2",
+      "paper": "https://arxiv.org/pdf/2611.30027v2",
+      "source": "https://arxiv.org/src/2611.30027v2",
+      "html": "https://arxiv.org/html/2611.30027v2"
+    },
+    "archive": [
+      {
+        "path": "papers/2611.30027_Hopper_4bit_KV/abstract.html",
+        "sha256": "f1be60790abdd2889741a05519197b73f4af71d46335a684b3dc3f9345eff6fb"
+      },
+      {
+        "path": "papers/2611.30027_Hopper_4bit_KV/paper.pdf",
+        "sha256": "2e6fcde4b8c97de06bff9011527f94ca03a57bd8bc4d5d4d74a79f88748d874c"
+      },
+      {
+        "path": "papers/2611.30027_Hopper_4bit_KV/source.tar.gz",
+        "sha256": "571873b9aa38e9d3d2556a129a4af9cacdaf2f0aa704cff5badf6076bff011e2"
+      },
+      {
+        "path": "papers/2611.30027_Hopper_4bit_KV/paper.txt",
+        "sha256": "e49cc8ee4f744e886fc8ef5e345471c1603b8727315e92e11ba776c485030434"
+      }
+    ],
+    "locators": {
+      "issue_budget_crossgpu": "source/main.tex:105-155",
+      "C1_C2": "source/main.tex:276-304",
+      "quality_ladder": "source/tab_ladder.tex:3-20",
+      "long_context": "source/main.tex:878"
+    }
+  },
+  "upstream": {
+    "revision": "37d71742fea18b15be9c8c247fb1a2f1369ed904",
+    "tree": "https://github.com/thomaszhang2661/kv4-hopper/tree/37d71742fea18b15be9c8c247fb1a2f1369ed904",
+    "local_archive": "repos/thomaszhang2661__kv4-hopper__37d71742",
+    "predecessor": "2ea92850eb15ff7d1a5c31d1e1d2acbb5d093575",
+    "compare": "https://github.com/thomaszhang2661/kv4-hopper/compare/2ea92850eb15ff7d1a5c31d1e1d2acbb5d093575...37d71742fea18b15be9c8c247fb1a2f1369ed904",
+    "increment": "2 commits: README, figure script and author raw-result files. git diff --no-index --quiet of both kv4/ directories exited 0.",
+    "hf_author_data_mirror": "https://huggingface.co/datasets/ThomasZhangNEU/kv4-hopper-results/tree/1d38135ec61212c946c095da15f903466078923d",
+    "locators": {
+      "layout_and_page_bytes": "kv4/cuda/decode_fp4_k8.cu:5-58",
+      "unpack_and_wgmma": "kv4/cuda/decode_fp4_k8.cu:104-135",
+      "c2_scale_and_old_reencode": "kv4/cuda/store_fp4.cu:27-39,149-220",
+      "sm90a_build": "kv4/cuda/store_fp4.py:31",
+      "plugin_shape_and_modes": "integrations/vllm_plugin/kv4_vllm/backend.py:135-153"
+    },
+    "implementation": "C1 places E2M1 bits into E4M3, yielding original value × 2^-6 exactly. Writer packs four pairs per word for five bitwise instructions per eight codes, before load/scale/query quantization. C1 K uses an E4M3 scale per 32 dims and FP8 QK, V uses FP16 PV after unpack. C2 V scale is per channel across 32 page-local tokens, P is rounded to FP8, and an appended outlier can re-encode earlier V. Baseline/C1/C2 live K+V bytes 144/140/136 per token per head, but all paged allocations are 9216 B per head per 64 tokens (144 B/token)."
+  },
+  "author_evidence": {
+    "flashinfer_0_7_3": {
+      "scope": "Fastest resolved FA2 configuration per format and shape, including explicit and auto CSV rows, 16-token pages, Llama-3.1-8B head shape. FP8 could use CUDA or Tensor Cores. Different kernel from the authors' Hopper implementation.",
+      "L40S": {
+        "path": "repos/thomaszhang2661__kv4-hopper__37d71742/results/kv4-ampere/bench_flashinfer_L40S_b0_l40s.csv",
+        "sha256": "fa649abc9ed81644c4ccd1661a35587cac4e5b09b823b2d650031e25cc9cf0e0",
+        "data_columns": [
+          "B",
+          "S",
+          "FP8 ms",
+          "FP8 CSV line",
+          "FP8 tensor_cores",
+          "NVFP4 ms",
+          "NVFP4 CSV line",
+          "NVFP4 tensor_cores",
+          "FP8/NVFP4"
+        ],
+        "rows": [
+          [8, 8192, 0.2611, 38, 0, 0.1596, 41, 1, 1.63596],
+          [8, 32768, 0.8297, 49, 1, 0.5313, 50, 1, 1.56164],
+          [8, 131072, 2.9576, 59, 1, 1.7541, 60, 1, 1.68611],
+          [32, 8192, 0.8264, 67, 1, 0.5284, 70, 1, 1.56397],
+          [32, 32768, 2.9542, 77, 1, 1.7479, 81, 1, 1.69014]
+        ]
+      },
+      "RTX_A5000": {
+        "path": "repos/thomaszhang2661__kv4-hopper__37d71742/results/kv4-ampere/bench_flashinfer_RTX A5000_b0_a5000.csv",
+        "sha256": "b6fbbaa970072cac4de9813d0797cc052ab1320571a5891aa8df544f18581e90",
+        "data_columns": [
+          "B",
+          "S",
+          "FP8 ms",
+          "FP8 CSV line",
+          "FP8 tensor_cores",
+          "NVFP4 ms",
+          "NVFP4 CSV line",
+          "NVFP4 tensor_cores",
+          "FP8/NVFP4"
+        ],
+        "rows": [
+          [8, 8192, 0.214, 37, 1, 0.1894, 40, 1, 1.12988],
+          [8, 32768, 0.7823, 47, 1, 0.6881, 50, 1, 1.1369],
+          [8, 131072, 3.0484, 57, 1, 2.8877, 61, 1, 1.05565],
+          [32, 8192, 0.8008, 67, 1, 0.6953, 70, 1, 1.15173],
+          [32, 32768, 3.0915, 79, 1, 2.9102, 81, 1, 1.0623]
+        ]
+      },
+      "H200_stock_NVFP4_over_FP8": "0.59–0.78x per v2 §3",
+      "L40S_13pct_shorter": "Author §3 vLLM 0.33 Llama-3.1-8B, B8 x 16K, stock NVFP4 vs FP8 decode step."
+    },
+    "H200_plugin": {
+      "kernel_shapes": 11,
+      "base_vs_faster_XQA_FA4_FP8": "1.10–1.48x",
+      "C2_vs_faster_XQA_FA4_FP8": "1.22–1.76x",
+      "vllm_base_step_B1": "1.01–1.05x",
+      "vllm_base_step_Bge8": "1.12–1.64x",
+      "capacity": "1.63x within author vLLM setup",
+      "serving": "1.23–2.20x for 600s empty-cache bursts. v2 withdraws the sustained claim."
+    },
+    "120Ki_vllm": {
+      "llama": {
+        "files": {
+          "auto": {
+            "path": "repos/thomaszhang2661__kv4-hopper__37d71742/results/vllm_ruler_llama31_120k_auto.csv",
+            "sha256": "0cbc5ba50368cebdc844615a89a4c9861bdc01b19f05ea423dc3d6afd75ef409"
+          },
+          "fp8": {
+            "path": "repos/thomaszhang2661__kv4-hopper__37d71742/results/vllm_ruler_llama31_120k_fp8.csv",
+            "sha256": "3f1b18aefd825dbffdd13288fcc5f469171a58897001be86da944bedfd5f266b"
+          },
+          "recipe": {
+            "path": "repos/thomaszhang2661__kv4-hopper__37d71742/results/vllm_ruler_llama31_120k_recipe.csv",
+            "sha256": "ff956b31983be31c43ac9030160deb46d76a016535e2111b5cba761de5e55db7"
+          }
+        },
+        "paired_n_per_task": {
+          "multikey": 100
+        },
+        "mean_by_task": {
+          "auto": {
+            "multikey": 0.44
+          },
+          "fp8": {
+            "multikey": 0.31
+          },
+          "recipe": {
+            "multikey": 0.29
+          }
+        },
+        "pairs_all_tasks": {
+          "fp8_vs_auto": {
+            "better": 1,
+            "worse": 14,
+            "tie": 85
+          },
+          "recipe_vs_auto": {
+            "better": 1,
+            "worse": 16,
+            "tie": 83
+          },
+          "recipe_vs_fp8": {
+            "better": 7,
+            "worse": 9,
+            "tie": 84
+          }
+        }
+      },
+      "prolong": {
+        "files": {
+          "auto": {
+            "path": "repos/thomaszhang2661__kv4-hopper__37d71742/results/vllm_ruler_prolong_auto.csv",
+            "sha256": "5a0ee1181bedaf2327b94647508e4561db74e26c7b04797c49231ad3a425460a"
+          },
+          "fp8": {
+            "path": "repos/thomaszhang2661__kv4-hopper__37d71742/results/vllm_ruler_prolong_fp8.csv",
+            "sha256": "752945752ed53a03c49f208153bfae154687157a3480042edd19629bcf22d0bb"
+          },
+          "recipe": {
+            "path": "repos/thomaszhang2661__kv4-hopper__37d71742/results/vllm_ruler_prolong_recipe.csv",
+            "sha256": "26090ca71e5e0dd0bb38b81412776826a7ce6fb11b9565aa74f1794f37304b9e"
+          }
+        },
+        "paired_n_per_task": {
+          "multikey": 50,
+          "multivalue": 50,
+          "vt": 50
+        },
+        "mean_by_task": {
+          "auto": {
+            "multikey": 0.84,
+            "multivalue": 0.87,
+            "vt": 0.98
+          },
+          "fp8": {
+            "multikey": 0.9,
+            "multivalue": 0.89,
+            "vt": 0.944
+          },
+          "recipe": {
+            "multikey": 0.82,
+            "multivalue": 0.865,
+            "vt": 0.96
+          }
+        },
+        "pairs_all_tasks": {
+          "fp8_vs_auto": {
+            "better": 10,
+            "worse": 11,
+            "tie": 129
+          },
+          "recipe_vs_auto": {
+            "better": 5,
+            "worse": 11,
+            "tie": 134
+          },
+          "recipe_vs_fp8": {
+            "better": 13,
+            "worse": 16,
+            "tie": 121
+          }
+        },
+        "macro_mean": {
+          "auto": 0.897,
+          "fp8": 0.911,
+          "recipe": 0.882
+        }
+      },
+      "scope": "Recomputed score and pairing keys on local CPU. Author Llama results from H200 NVL with BF16 auto, default FA3 using FP8 query and KV, and 4-bit recipe.",
+      "paper_offline_llama": {
+        "BF16": 0.42,
+        "FP8_storage_BF16_query": 0.39,
+        "recipe": 0.32
+      }
+    },
+    "short_KL_scope": "Offline wikitext-2 8 × 2048 after RoPE with mean over a whole window. Qwen2.5-7B-Instruct NVFP4/rotation/sinks/mean/layer-0-BF16: 5.90/6.95/7.05/0.0167/0.0147. Qwen3-8B-Base: 0.0291/0.281/0.249/0.0125/0.0097. FP8 reference uses one scale per tensor, unlike Astral KV8."
+  },
+  "local_cpu": {
+    "historical_format_test": {
+      "path": "snapshots/20261201_sources/kv4-format-test.log",
+      "sha256": "56b1a1185d644472c595c98903725dd3367fc154ee03a33210b5821be861403e",
+      "repo_revision": "2ea92850eb15ff7d1a5c31d1e1d2acbb5d093575",
+      "result": "67 passed, 2 warnings. Not rerun this turn."
+    },
+    "bit_placement": {
+      "all_nibble_pairs_at_four_word_offsets": 1024,
+      "mismatches": 0,
+      "scope": "Numeric and lane-bit mapping only. No SASS cost reproduced."
+    },
+    "sink": {
+      "both_logits_zero": 0.5,
+      "real_logit_minus_1_sink_fixed": 0.2689414213699951,
+      "both_logits_minus_1": 0.5
+    },
+    "C2_scale_growth_witness": {
+      "old_row": 1.5,
+      "old_amax": 6,
+      "old_scale": 1,
+      "old_code": 3,
+      "append_abs_value": 24,
+      "new_scale": 4,
+      "earlier_row_code_after_append": 1,
+      "earlier_row_value": 2,
+      "scope": "Synthetic arithmetic derived from source, no CUDA or actual engine rollback."
+    },
+    "arithmetic": {
+      "spec_issue_budget_inst_per_byte": 40.96,
+      "issue_budget_scope": "Stock Boost/peak DRAM estimate; effective ALU pipe issue, instruction mix, occupancy, spills, DRAM and overlap unmeasured.",
+      "hypothetical_6_GiB_ideal_FP8_5pct_BF16_rest_4p5_bits_to_GiB": 3.8062499999999995,
+      "ideal_capacity_ratio": 1.576354679802956,
+      "128Ki_ideal_capacity_to_Ki": 201.77339901477836,
+      "Amdahl_for_hypothetical_1p6x_kernel": {
+        "0.4": 1.1764705882352942,
+        "0.256": 1.1061946902654867,
+        "0.157": 1.0625581086465665
+      },
+      "Amdahl_scope": "f=.256 and .157 come from distinct T53 64K F16 plain and 32K DFlash2 verify paths. Illustration only. Formula excludes added costs."
+    },
+    "A1_R3_cache_payload": {
+      "scope": "Persistent K/V allocations only. Assumes group16 E2M1 1-byte scale, max-prefill default ring 3072 rows, no protected slots, extra metadata, weights, draft or workspaces.",
+      "K_or_V_bytes_per_head_row_f16_KV8_candidate_group16": [256, 132, 72],
+      "full_slots": 8,
+      "SWA_slots": 40,
+      "SWA_f16_GiB": 0.46875,
+      "at_204800_global_KV8_GiB": 3.22265625,
+      "at_204800_candidate_global_GiB": 1.7578125,
+      "at_204800_save_GiB": 1.46484375,
+      "at_204800_K_only_save_GiB": 0.732421875,
+      "at_205824_save_GiB": 1.47216796875
+    }
+  },
+  "4090_prior": {
+    "engine_tree": "https://github.com/lkyprogramer/inkling-4090-engine/tree/43de30f615b46b6fe907f3486d03e4ff56b758d1",
+    "report_revision": "4f23d86087c49bfb597881409ea86cfe149d1b9a",
+    "engine_locators": [
+      "crates/model/src/inkling.rs:134-180,408,522-526,694-710,2149-2207",
+      "crates/kernels/src/inkling.rs:180-188",
+      "crates/kernels-src/cu/inkling.cu:388-413,1493-1512"
+    ],
+    "report_locators": [
+      "docs/01_model.md:9,54",
+      "docs/04_astral_fork.md:76-78",
+      "docs/07_tasks.md:195,276-284,305,316",
+      "research/corpus/snapshots/20261202_lunwen/lab-replay.json"
+    ],
+    "shape": "A1/R3: 24 Q / 8 KV, d=128, 48 visits, global physical layers 5/11/17/23 cover eight slots after unroll; 40 window-1024 SWA F16 rings. E4M3 + separate per-token per-head K or V FP32 scale is used on global slots when configured and above 132096 automatically. 205824 includes 1024 headroom for the 204800 input target. Model weight quantization is independent.",
+    "K18": "128K global visit 530→404 µs with GK4→GK8; disabling KV8 dequantization gave 510 µs with intentionally wrong output.",
+    "K20": "128K/200K global visit -16.8%/-18.3%; decode +6.21%/+8.33%; 200704 n256 cold request gain 0.181 s versus 0.229 s scatter. Outcome NO_BENEFIT; v3.0.74 clarifies that length/scatter details were specified after earlier decode measurements.",
+    "T44": "At 204800 historical peak 22496 MiB plain, 23564 MiB DFlash2, 24048 MiB DSpark, all run at the existing target.",
+    "new_SM89_or_Inkling_KV4_GPU_measurements": "NOT_RUN"
+  },
+  "migration_and_gates": {
+    "hardware_refs": [
+      "https://docs.nvidia.com/cutlass/latest/media/docs/pythonDSL/cute_dsl_api/cute_nvgpu_warp.html",
+      "https://docs.nvidia.com/cutlass/4.8.1/media/docs/pythonDSL/mma_docs/wgmma_programming.html",
+      "https://images.nvidia.com/aem-dam/Solutions/Data-Center/l4/nvidia-ada-gpu-architecture-whitepaper-V2.02.pdf"
+    ],
+    "boundary": "SM89 supports warp-level FP8 MMA and cp.async. Hopper TMA/WGMMA and fragment mapping require replacement. Inkling head dim 128 matches, but GQA 3:1, learned relative bias, global q scaling, L2 clip, virtual sink and output gate differ. Preserve the virtual sink or compensate by restoring the score offset. No Qwen layer-0/RoPE mechanism established for Inkling. A1 layer 0 is already an F16 SWA slot under KV8.",
+    "reopen": "Concrete workload at ≤200K needs extra measured headroom, or current same-identity profiling supports request-level gain over frozen noise/threshold. Use T44/T46/T53/K18/T60. Start with independently encoded group16 rows or K-only. Separate layout, storage and FP8 QK effects.",
+    "stop": "Reject CPU sink or committed-prefix replay failures before GPU. At GPU require useful peak memory or no-profiler complete request gain above scatter and quality at 120K/200K. Include task pass, retrieval, termination/repetition, T45/T50 with same candidate and bytewise rollback. C2 needs separate append cost and exact state restoration proof; defer until simpler arms pass."
+  }
+}
