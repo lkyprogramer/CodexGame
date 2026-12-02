@@ -1,0 +1,91 @@
+{
+  "task": "T55 step 2: the chance-window policy in the engine, measured A/B against burst",
+  "frozen": "2026-12-02, before the chance-policy executable is built or run",
+  "executable": "fork branch t55-chance-policy (b9894b4 = 572d9de plus a compile fix that moves CHANCE_TAU_DEFAULT out from between the Policy derive and the struct, no logic change; on main 43de30f); ASTRAL_SPEC_POLICY=chance selects the arm; tau 0.65 is the code default (in-sample best worst-bucket tau on the W data with at least one draft per round, tools/t55/results/t55c_tau.txt)",
+  "arms": {
+    "burst": "ASTRAL_SPEC_POLICY unset (the production default)",
+    "chance": "ASTRAL_SPEC_POLICY=chance"
+  },
+  "requests": "greedy (no ASTRAL_SAMPLE), DFlash2 draft, k 7, adaptive",
+  "buckets": [
+    {
+      "id": "short",
+      "prompts": [
+        "p01",
+        "p02",
+        "p04",
+        "p05",
+        "p06",
+        "p08",
+        "p09",
+        "p10",
+        "p11",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "source": "W2 t13 chat prompts that T55 W did not use"
+    },
+    {
+      "id": "32k",
+      "len": 32768,
+      "offsets": [
+        50000,
+        150000,
+        270000
+      ]
+    },
+    {
+      "id": "64k",
+      "len": 65536,
+      "offsets": [
+        30000,
+        200000
+      ]
+    },
+    {
+      "id": "128k",
+      "len": 130944,
+      "offsets": [
+        90000,
+        150000
+      ],
+      "kv8": true
+    },
+    {
+      "id": "200k",
+      "len": 204800,
+      "offsets": [
+        50000,
+        80000
+      ],
+      "kv8": true
+    }
+  ],
+  "corpus": "runs/t17/inputs/ids.json (310,761 tokens): the long prompts end at positions T55 W's did not (its windows overlap W's text)",
+  "generate_tokens": 512,
+  "reps": 3,
+  "order": "per case: burst then chance for an even case index, chance then burst for an odd one",
+  "metric": "decode tok/s of each 'run i:' line, median of the 3 runs per arm",
+  "gates": {
+    "unit": "cargo test -p astral-model chance_window passes on the built tree",
+    "greedy": "t45_sha.sh with the chance-policy executable as candidate exits 0 (default policy unchanged)",
+    "identity": "every case: the chance arm's spec tokens equal the burst arm's (greedy output does not depend on the window)",
+    "engaged": "the chance arm's round logs over the short bucket hold at least one k = 1 round (burst never goes below 2)",
+    "benefit": "geometric mean of chance / burst median tok/s: short >= 1.03; 32k, 64k, 128k and 200k each >= 1.00; the geometric mean of the five bucket means >= 1.03"
+  },
+  "numbers": {
+    "short_min": 1.03,
+    "bucket_min": 1,
+    "overall_min": 1.03,
+    "reps": 3
+  },
+  "verdict": {
+    "PASS": "every gate: merge t55-chance-policy into fork main with the chance window as the DFlash2 greedy default, then t16_g2.sh on the shared checkout before the package records it",
+    "NO_BENEFIT": "unit, greedy, identity and engaged pass, a benefit gate fails: the branch stays unmerged",
+    "FAIL": "unit or greedy fails, or the policy never engaged",
+    "INVESTIGATE": "an identity difference: no verdict until the first differing token is explained",
+    "INVALID": "a missing or malformed run, rc != 0, or fewer than 3 runs in an arm"
+  },
+  "budget_gpu_h": 0.75
+}

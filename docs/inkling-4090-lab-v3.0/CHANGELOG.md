@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.89 · 2026-12-02
+
+- **T55c 判 NO_BENEFIT**（冻结规则）：21 例逐 token 相同。长上下文各桶都赚：32k 1.058、64k 1.027、128k 1.082、200k 1.170，总体 1.069。短桶 1.0155，低于 1.03 的门。原始记录入库 [tools/t55/results/20261202T124852Z-SfEDAG](tools/t55/results/20261202T124852Z-SfEDAG/summary.txt)。
+- **更正 v3.0.87 的合入规则**：T55c 合同写明 NO_BENEFIT 时不合入，v3.0.87 与之冲突，以合同为准。queue g 在构建阶段手动停下，queue h 只合入 C1K + KVX-03a（fork `1a143d1`），再过单测、selftest、t45_sha 和 G2。
+- **T55d 提议**（NOT_RUN）：只在位置 ≥ 32,768 时用 chance。阈值是看了 T55c 结果后定的，所以必须用新提示验证，合同在运行前冻结。
+- **K23 第 0 步上界更正**：同表中单 CTA 的 `rms_q8` 每次 3.26 µs，288 个 CTA 的 `ctrl_combine` 2.61 µs。小 kernel 卡在约 2.6 µs 的固定下限，多 CTA 只能拿到约 +1.6%，不是 +6%。K23-A 改为融合、减少 kernel 个数的方案，先数清每步可合并的 kernel 对。
+
 ## v3.0.88 · 2026-12-02
 
 - **LPW03 打分修正（运行前）**：4090 的 venv 是 Python 3.11.2，`python -I` 不把脚本目录放进 `sys.path`。这样 `lpw_data2` 的代码打分会因为 `import sandbox` 失败而被吞成 0 分。`lpw03_gen.py` 现在显式加入 tools/t52，并在打分前跑对照：参考答案必须得 1 分，错误的 Python 解必须得 0 分，Java 参考解必须在沙箱里通过。对照不过就什么都不写。合同 `runner_v3_0_85.scorer_controls` 记录了这一条。CPU 测试 13 项通过。
