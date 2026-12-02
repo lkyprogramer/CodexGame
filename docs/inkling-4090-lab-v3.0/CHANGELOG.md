@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.75 · 2026-12-02
+
+- **K24 PASS**：`t16_g2.sh` 在默认开的二进制 `c07c59e2`（fork `8e8c033`）上 PASS，fork main 快进到 `8e8c033`。共享检出 `$LAB/src/astral` 待重建。
+- **LPW02 gap3x：G2_PASS**（第 2 次运行）。第 1 次因负控失效（去掉的是 stop token 行，CE 约 0）判 INCONCLUSIVE，修正在第 2 次运行前提交（`f7b64c1`）。G1 FAIL：FP32 head 分块对整段的 LoRA rel 为 1.16e-2，说明约 1% 的差来自 bf16 主体，不是分块。按冻结规则，bf16 分块 CE 保留并记为偏差，gap3 结案。gap4 的 eps 1e-4 重门被接受（v1 FAIL 保留）。LPW02 仍 RUNNING，余项为 R2 / R3 在 256 / 512 档的累积 8、层 6 首遍的 0.063；LPW03 另需采集教师。
+
 ## v3.0.74 · 2026-12-02
 
 - **K24 收尾**：生命周期（11 个请求 × 2 臂，含草稿切换与流式取消）与 T45 长 t45-diff（f16 30,000、KV8 130,936）PASS，fork `k24-reuse` `8e8c033` 改为默认开；`t16_g2.sh` 运行中，K24 仍为 RUNNING。`k24_sum.py` 改为 fail-closed。
