@@ -66,5 +66,6 @@
 | S65 | 论文 arXiv 2611.30027v2（Hopper 4-bit KV，全文）；`thomaszhang2661/kv4-hopper` `37d7174`（README、作者 CSV、`store_fp4.cu`、`decode_fp4*.cu`） | 全文与源码已读 | KV4 保持 DEFERRED；FP8 MMA 与写时重排并入 K18 张量核版与 K22-A 第 2 步（[核实](../research/20261202/review.md) §3.1、§3.3、§3.4） |
 | S66 | `pegainfer-project/kern` `c037bb1`、`kern-rsi-demo` `1700a53`、`kern-inkling-2mini` `959c4ca`（README、优化历史 18 项、precision / workload / score）；CUDA-Oxide proofs preview `32b93c1`；Proofline `d464f10` | 列出的文件已读 | K22-A、K23、K18、KVX-03a、T63-B 的参照（[核实](../research/20261202/review.md) §3） |
 | S67 | [SealKV](https://arxiv.org/abs/2612.02036v1)，arXiv 2612.02036v1 | 正文、附录、LaTeX 表格和 [CPU 回执](../research/corpus/snapshots/20261202_sealkv/manifest.json) | [独立探索方案](../research/20261202/sealkv.md)。T44/T46 的等预算 K-only 对照，KVX-03/T45 的逐行精度边界。KV4 保持 DEFERRED。 |
+| S68 | TALA `78c96fc`、FPSA 2026 论文及 2025 前身实现 `31101d2`、OasisKV v2 与 BasinKV `19685d0`、Yasakani v0.5.0 `2de82f8`、Looped Qwen `3a33fb4` | [版本、原件 SHA 和复算回执](../research/corpus/snapshots/20261203_new2/manifest.json) | [单卡后续探索方案](../research/20261203/kv-and-loop-followup.md)。RotG4 并入 T44/T46 等字节对照，稀疏选择、跨遍历史和影子读出分别归 T61、R4 和 T58。 |
 
 v2.x 中的其他来源（Atomic、Ghost、Magnitude、CUDA Rust 等）只作方法参考（[03](03_engine_landscape.md)），不再锁定，仍保存在 `docs/atomic-inkling-4090-plan-v2.0/docs/02_evidence_register.md`。

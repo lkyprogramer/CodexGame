@@ -1,0 +1,198 @@
+{
+  "input": {
+    "name": "l3.md",
+    "sha256": "269ab815567ff7413f060404c6dbb3900ceb28e7efb0f956c6c1243df411a9fe"
+  },
+  "repository": {
+    "path": "repos/zellige-ai__basinkv",
+    "source": "https://github.com/zellige-ai/basinkv/tree/19685d0d325e763ecefed91cab84d45749743015",
+    "commit": "19685d0d325e763ecefed91cab84d45749743015",
+    "initial_public_release": "8b731695a233c055fa03f0e9447ee4be89798042",
+    "inkling_and_shared_mask_commit": "ed9cf92fcc80cb0c804d0d15fc8cda7f62eaadfc",
+    "upstream_llama_cpp": "ca123ba76311290ec6ab041dd2058fed8d9f03d2",
+    "upstream_sglang": "a3f0bff5",
+    "license": "Apache-2.0 per LICENSE, README and pyproject",
+    "created_utc": "2026-12-01T00:32:11Z"
+  },
+  "official_pages": [
+    "https://zellige.ai/research/basinkv",
+    "https://zellige.ai/research/basinkv-launch"
+  ],
+  "paper": {
+    "id": "2608.08097v2",
+    "title": "OasisKV: Scaling In-Decode KV Cache Beyond HBM with Lookahead Sparse Prefetching",
+    "revised_utc": "2026-10-25T10:57:32Z",
+    "source": "https://arxiv.org/abs/2608.08097v2",
+    "metadata": "papers/2608.08097_OasisKV/source-info.json",
+    "provenance": "Original academic vLLM V1 v0.12.0 prototype, draft-token-derived lookahead. Zellige supplies separate BasinKV code and measurements. The August Microsoft Research page uses older figures."
+  },
+  "source_locations": {
+    "benchmark": "docs/summaries/benchmark-track-a-oasiskv.md §8.21B-D and §8.22",
+    "report": "docs/paper/oasiskv_v2_paper.md Tables 2, 9-12, 15/15b, 16 and §6.5",
+    "patch": "integrations/llamacpp/llamacpp_wiring.patch L1266-L1319, L1629-L1667, L1752-L1784, L1838-L2230, L2314-L2358",
+    "cuda": "integrations/llamacpp/oasiskv_ggml_cuda.cu L4077-L4124, L5435-L5495, L8175-L8248, L8839-L8973",
+    "sglang_inkling": "tests/test_broad_model_support.py L925ff, fixed CPU tensors",
+    "historical_mask": "initial commit integrates an H_q-head FP16 mask in estimate_memory_footprint; current main defaults to one shared mask",
+    "raw_artifacts": "Published Markdown tables and figures, no tracked per-run CSV, text logs, timeline, model/binary hash or exact author test binary."
+  },
+  "metrics": {
+    "l4_qwen36": {
+      "hardware": "L4 SM89, 23,034 MiB nominal, 22,614.19 MiB ECC-usable; one sequence; no non-UVA fallback reported",
+      "weights": "Qwen3.6-35B-A3B-UD-Q4_K_M, author reports 20.60 GiB",
+      "mode": "W=2048, C=8, Sphere INT4 and WHT-INT4, CUDA 12.6, -ngl 99 -fa 1 -b 1024 -ub 1024",
+      "bench_denominator": "tg128, -p 0 -n 128 -r 2, synthetic depth filled before timed decode",
+      "depth_tokens": [
+        0,
+        65536,
+        131072,
+        262144
+      ],
+      "stock_f16_decode_tps": [
+        71.22,
+        null,
+        null,
+        null
+      ],
+      "stock_nonzero_depth_status": "CUDA OOM",
+      "sparse_decode_tps": [
+        69.86,
+        69.49,
+        68.93,
+        67.12
+      ],
+      "sparse_256K_vs_own_zero_pct": 96.07787,
+      "graph_reused_reported": [
+        255,
+        256
+      ],
+      "sparse_gpu_pool_estimate_MiB": [
+        41.17,
+        51.84,
+        62.81,
+        84.75
+      ],
+      "sparse_pinned_host_estimate_MiB": [
+        10.31,
+        331.29,
+        661.29,
+        1321.29
+      ],
+      "current_shared_mask_pool_estimate_256K_MiB": 84.16315,
+      "live": {
+        "configured_context": 262144,
+        "idle_device_MiB": 21163,
+        "prompt_tokens": [
+          63834,
+          203032
+        ],
+        "prefill_s": [
+          27.18,
+          142.79
+        ],
+        "decode_tps": [
+          59.5,
+          60.41
+        ],
+        "peak_device_MiB": [
+          21327,
+          21885
+        ],
+        "exact_passkeys": [
+          2,
+          2
+        ]
+      },
+      "baseline_limit": "Q8_0 and Q4_0 full-KV capacities calculated only. No equivalent quantized L4 baseline, hardware trace, 4090 reproduction or full 256K live quality."
+    },
+    "inkling_a100": {
+      "mode": "Author's real-weight patched CUDA llama.cpp on Modal A100-SXM4-80GB, Inkling-2-Mini-UD-Q4_K_M, W=3072, C=8; 24 physical layers, 48 visits: 40 SWA + 8 global",
+      "bench_denominator": "tg64, -p 0 -n 64 -r 1, 128K separate same-container paired run",
+      "depth_tokens": [
+        0,
+        32768,
+        65536,
+        131072
+      ],
+      "stock_decode_tps": [
+        65.95,
+        62.81,
+        59.39,
+        23.68
+      ],
+      "quest_int8_decode_tps": [
+        65.24,
+        64.34,
+        64.06,
+        25.34
+      ],
+      "sphere_wht_int4_decode_tps": [
+        51.25,
+        64.81,
+        64.36,
+        24.04
+      ],
+      "int4_zero_depth": "Author flags warmup",
+      "passkey_prompt_tokens": 35084,
+      "passkey_exact": "1/1 per arm, same 25%-depth prompt",
+      "passkey_decode_tps": [
+        27.85,
+        25.69,
+        24.53
+      ],
+      "passkey_prefill_tps": [
+        1541.0,
+        1619.2,
+        1630.9
+      ],
+      "short_greedy": "100% reported for both arms with -n 40, no long quality distribution",
+      "limit": "One seed/passkey and single benchmark repeat; no device memory accounting for Inkling; conflicting heads in support matrix versus Unsloth/Astral, no test GGUF SHA or loader log; SGLang relative-position fixture is synthetic CPU, no real Inkling class in pinned SGLang, no Inkling vLLM live result."
+    },
+    "failures": {
+      "cwe_128K_and_240K": {
+        "full_graded_pct": [
+          85,
+          50
+        ],
+        "sparse_graded_pct": [
+          56,
+          0
+        ],
+        "scope": "Qwen3.6-35B-A3B, W=2048; Table 12, not Inkling"
+      },
+      "successor": {
+        "scope": "Qwen3.8-27B FP8, SGLang/NextN, H100, OpenCode",
+        "controlled_pre_fix_inversions": [
+          3,
+          8
+        ],
+        "controlled_pre_fix_aligned": [
+          0,
+          8
+        ],
+        "post_fix_boundary_inversions": [
+          0,
+          30
+        ],
+        "post_fix_aligned_inversions": [
+          0,
+          9
+        ],
+        "missing_post_fix_call": 1,
+        "c_post_fix": 16,
+        "limit": "Fix bundled with C=16; top-k and budget do not guarantee pair admission."
+      }
+    }
+  },
+  "decision": "Use T60 cross-block tool-call fixture. Capacity-only global-tier experiment is conditional on a demonstrated KV8 capacity limit and actual allocation replacement. T28 stays closed, T61 retains 3% whole-turn / useful held-out signal gates; exact durability and speculative commit contracts remain KVX-01/02/03.",
+  "verification": {
+    "level": "static-source-and-CPU-arithmetic",
+    "commands": [
+      "python3 snapshots/20261203_new2/basin-recompute.py",
+      "shasum -a 256 -c using digests from papers/2608.08097_OasisKV/source-info.json"
+    ],
+    "limitations": "No weights downloaded, no connection to 29, no llama.cpp/CUDA build or inference and no upstream pytest run.",
+    "attachment": "snapshots/20261203_new2/basin-recompute.py",
+    "note": "snapshots/20261203_new2/working/basinkv.md"
+  },
+  "decision_scope": "T61 initially ranks only already-generated reasoning tokens of the current answer outside the near window. All input including tool results, sink, the most recent 1024 positions and current row are protected; apply only to eight global visits. A fixture deliberately splitting input tests protection, while a split in eligible generated history tests selection."
+}

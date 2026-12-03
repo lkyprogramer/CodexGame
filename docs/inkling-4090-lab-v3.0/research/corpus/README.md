@@ -4,6 +4,7 @@
 
 | 核对内容 | 固定来源与证据 | 本仓库能复核什么 |
 | --- | --- | --- |
+| 12 月 3 日 new2 的 KV 与循环深度 | [后续探索方案](../20261203/kv-and-loop-followup.md) · [版本、原件和复算命令](snapshots/20261203_new2/manifest.json) · [调研时的 29 身份](snapshots/20261203_new2/host29.json) · [发布时的引擎基线和 KV4 重开条件](snapshots/20261203_new2/publication.json) | 从 Lab 根目录运行 `python3 -IB research/corpus/snapshots/20261203_new2/lab-replay.py` 或同目录的 `fpsa-kv-oracle.py`，可核对三遍存储、T53 墙钟上界、T28/T32 数字与因果缓存反例。另有 [RotG4 和逐题复算输出](snapshots/20261203_new2/yasa-replay.txt)。 |
 | SealKV 与单卡 KV4 | [独立探索方案](../20261202/sealkv.md) · [批次清单](snapshots/20261202_sealkv/manifest.json) · [论文表格回执](snapshots/20261202_sealkv/paper.json) | 在 Lab 根目录运行 `python3 -IB research/corpus/snapshots/20261202_sealkv/replay.py`，复算全局 KV 字节、T53 冷请求的 decode 占比、块均值补偿和投机读区反例。[CPU 输出](snapshots/20261202_sealkv/cpu-output.txt) |
 | 12 月 2 日 new1、状态提交与 K25 原件 | [批次清单](snapshots/20261202_new1/manifest.json) · [KV4 数据](snapshots/20261202_new1/kv4.json) · [DiCALM 与社区模型](snapshots/20261202_new1/diffusion.json) · [kern 与 Lean](snapshots/20261202_new1/kern_lean.json) · [29 身份与原件 SHA](snapshots/20261202_new1/lab.json) | 用 [CPU 脚本](snapshots/20261202_new1/replay_commit.py)复算 35 个 accept/conv 组合。在 Lab 根目录执行 `python3 -IB tools/k25/test_k25_e2e_sum.py -q`，从 29 取回的 24 份原始生成日志已分别放入两次运行的目录。 |
 | 12 月 1 日的论文、MiaAI、Kintsugi、Proofline 和 KV4 | [原始清单](snapshots/20261201_sources/manifest.json) · [CPU 数值](snapshots/20261201_sources/cpu-result.json) · [硬件记录](snapshots/20261201_sources/29-hardware.txt) | 逐项检查 13 个回执及附件的哈希，查看报告引用的计数、成本反例、测试输出。重跑上游代码时使用清单中的版本。 |
