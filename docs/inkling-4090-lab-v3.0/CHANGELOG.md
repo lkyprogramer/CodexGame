@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.122 · 2026-12-03
+
+- **K22-N1 第 1 步候选（运行前提交）**：fork 分支 `k22n1-mma4i` 的 `565e2e8` 和 `f80d80f` 新增 128 × 128 的 int8 激活 GEMM（mma4i），与 mma2 逐位一致，只在 `ASTRAL_MMA_INT8` 下启用。SASS 中 mma2 每条 IMMA 带 4 条 I2F；mma4i 在累加器里预置 `0x4B400000`，再用 FADD 精确换出整数，I2F 降为 0。新增 `tools/k22/k22n_s1.sh`、`k22n_s1_sum.py`、测试、合同，以及 `tools/t25/t25e_candidate.sh`（对候选跑 num-4L E 集）。排 queue n（y 之后、w 之前）；顺序记入 07。
+
 ## v3.0.121 · 2026-12-03
 
 - **K22-C + K22-D 合入 main**（queue u）：组合分支 `08f0ab4` 的构建 `161f3575…` 通过 selftest、t45_sha 和完整 G2，fork `main` 从 `cbf2b7a` 快进到 `08f0ab4`，29 的主树与主二进制同步更新，旧二进制留作备份。回执在 `tools/k22/results/merge_08f0ab4/`。

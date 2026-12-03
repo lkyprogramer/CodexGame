@@ -1,0 +1,36 @@
+{
+ "stage": "K22-N1 step 1 (v3.0.122): 128 x 128 int8-activation GEMM kernels (mma4i) for the ASTRAL_MMA_INT8 prefill path, bit-identical to mma2",
+ "frozen": "2026-12-03, before any run of the candidate. Gates and thresholds fixed before results; step 0's G2 result (queue y) was not known when this was written",
+ "evidence_before": [
+  "step 0 contract (k22n_s0_contract.json): GO = G2 exits 0 in the int8 arm of main cbf2b7a; step 1 writes 128 x 128 int8 kernels meant to reproduce mma2 bit for bit, then byte-identical logits, selftest, t45_sha, timing gates, then num-4L on set E and G2 before any default change",
+  "fork branch k22n1-mma4i on main 08f0ab4: 565e2e8 adds astral_gemm_q8_0_mma4i / astral_gemm_nvfp4_mma4i (8 warps of 16 weight rows x up to 128 tokens, 2 stages of 64-wide K), Gemv::launch_mma4i, the routing (only with ASTRAL_MMA_INT8: NVFP4 experts in 128-token items always; dense Q8_0 GEMMs from work4 when (n / 128) * items >= ASTRAL_MMA4I_MIN, default 256; ASTRAL_MMA4I=0 keeps mma2) and two selftest cases (Q8_0 n2048 k256 t600, NVFP4 n2304 k256 t305, permuted rows) against launch_mma's int8 branch bit for bit; f80d80f starts each IMMA accumulator at 0x4B400000 and converts with one FADD instead of I2F",
+  "SASS of gemv.cu (sm_89, CUDA 12.8): mma2 has 4 I2F per IMMA (Q8_0 64 / 16, NVFP4 128 / 32); mma4i after f80d80f has 0 I2F (Q8_0 IMMA 32, FADD 128; NVFP4 IMMA 64, FADD 256); ptxas 94 / 93 registers, 44,544 / 36,352 B shared memory, no spills",
+  "exactness of the conversion: block products are exact int32 with |c| < 2^22 (Q8_0 32 * 128 * 128 = 524,288; NVFP4 16 * 12 * 128 = 24,576), so 0x4B400000 + c stays in the binade [2^23, 2^24) and reads as the float 12582912 + c; subtracting 12582912 is exact and equals (float)c, so every fmaf input and output equals mma2's",
+  "default path: big (K22-B / K22-C MoE route) and launch_mma are unchanged without ASTRAL_MMA_INT8; work4 is built for every prefill but read only with ASTRAL_MMA_INT8"
+ ],
+ "executables": {
+  "BASE": "main 08f0ab4, runs/k22/astral-k22cd-08f0ab4 (sha256 161f3575b613bc4c580149ea6c72f8c819b1c411b4f8152959a46c1595a0fcdd)",
+  "CAND": "fork k22n1-mma4i f80d80f built by queue n into runs/k22/astral-k22n1-f80d80f (hash logged by the queue)",
+  "REF": "main cbf2b7a, runs/k22/astral-k22b-cbf2b7a (sha256 b0f6f0de3628b637b0b495c77ee82e5c1debe7c931307e7e55a0c1782fac743b), the executable of step 0's int8 arm"
+ },
+ "precondition": "queue y logged 'g2 rc=0' (step 0 GO); otherwise step 1 is not run",
+ "steps": [
+  "ptxas -v of gemv.cu: both mma4i kernels without spills, else INVALID",
+  "k22n_s1.sh BASE CAND REF: prefill logits of five arms on the k22a_s1 manifests (f16: 2048, 4097, 32768, 65536; kv8: 65537, 130944, 200704) compared in pairs default (BASE vs CAND), int8_mma2 (CAND int8 with ASTRAL_MMA4I=0 vs CAND int8), int8_ref (REF int8 vs CAND int8); selftest and t45_sha of CAND in the default environment; prefill timing of base / i8 / i8m2 at 2048, 32768, 130944 (KV8 above 65,536), 5 rounds in rotating order; k22n_s1_sum.py",
+  "only if KEEP: ASTRAL_MMA_INT8=1 g2_candidate.sh CAND (full G2 on the candidate's int8 numerics)",
+  "only if that G2 exits 0: ASTRAL_MMA_INT8=1 t25e_candidate.sh CAND (num-4L on set E, rule_num4l.json, with its negative controls)"
+ ],
+ "gates": {
+  "INVALID": "a dump or timed run with rc != 0 or the wrong prompt length, a missing pair, length or round, or ptxas spills",
+  "FAIL": "default or int8_mma2 logits differ in any file; selftest not 112 / 112 or fewer than 2 passing gemm_mma4i cases; t45_sha fails; the greedy tokens of an arm differ between rounds, or i8 and i8m2 tokens differ",
+  "KEEP": "none of the above and, on medians of 5 rounds: 32,768 i8 at least 8% faster than base, 130,944 at least 5% faster, 2048 not slower than base plus the larger of the two arms' spreads",
+  "NO_BENEFIT": "otherwise"
+ },
+ "informative": "int8_ref equal means step 0's G2 covers the candidate's int8 numerics; different means only the candidate's own G2 counts. mma4i vs mma2 (i8 vs i8m2) and int8 mma2 vs base per length are reported, not gated",
+ "thresholds_why": "the int8 path changes numerics against the default (lossy, judged by G2 and num-4L), so it must buy clearly more than the 1-3% gates of the bit-identical K22 candidates; GEMM families are about 52% of prefill kernel time at 32,768 and less at 130,944, where attention grows",
+ "after": "KEEP + G2 exit 0 + num-4L PASS: a separate commit makes the int8 path the default (ASTRAL_MMA_INT8 becomes an opt-out), checked by byte-identical logits against this candidate's int8 arm, selftest and t45_sha, then merged to main under its own record. KEEP with G2 or num-4L failing: recorded FAIL, the default stays f16. NO_BENEFIT: recorded with the per-family profile; the remaining options (FP16 accumulation control, larger tiles) need their own contract",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "risks": "inference, unmeasured: I2F at 16 per clock per SM on sm_89 comes from the CUDA C++ Programming Guide throughput table ('all other type conversions'), not from a measurement here; the NVFP4 kernel decodes E2M1 through table16 and pays one FMUL + FADD + FFMA per output per 16-element sub-block, so it may still be bound by the FP32 pipe; the int8 path gives up K22-B's f16 MoE tile and K22-C's fused SiTU epilogue (SiTU runs as a separate situ_q8); the f16 activation plane is still written on the int8 path (bandwidth unused); ASTRAL_MMA4I_MIN = 256 is not tuned",
+ "budget": "about 3.5-4 GPU h: build about 10 min, k22n_s1.sh about 45 min (10 dumps, 45 timed runs), G2 about 75 min, num-4L set E about 1-1.5 h (inference)",
+ "expected": "inference, unmeasured: 32,768 -10% to -25% against the default if the int8 kernels reach 1.5-2.5x the f16 kernels on the GEMM families"
+}
