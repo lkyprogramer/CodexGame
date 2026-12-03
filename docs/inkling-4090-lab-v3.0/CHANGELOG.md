@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.145 · 2026-12-03
+
+- **低精度注意力文献核实**（`research/20261203/attn-lowprec.md`，S69）：SageAttention 1/2/2++、INT-FlashAttention、FA3 FP8 与 `thu-ml/SageAttention` `cd00653` 的 sm89 kernel。结论：QKᵀ 选 INT8（精度与速率都优于 e4m3），PV 可改 FP8 加 f16 累加。K22-A 第 2 步拆为 2a / 2b，排在 K22-N4 之后。
+
 ## v3.0.144 · 2026-12-03
 
 - **K22-N4 合同（运行前冻结）**：在 N3L 之上把 FP8 全局注意力的 QKᵀ 也改为 f16 累加（`ASTRAL_ATTN_F16ACC=kv8qk`，fork `k22n4-qk` `a16b8d4`）。qk_clip 把 |q·k| 限制在 676 以内（200K），f16 求和的舍入远小于 KV8 本身的误差。其他 4 个注意力 kernel 的 SASS 不变；新 kernel 有 40 字节溢出。脚本、判定与测试沿用 N3L，queue b 排在 queue a 之后。
