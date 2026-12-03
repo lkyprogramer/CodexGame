@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.133 · 2026-12-03
+
+- **K22-N2 FAIL**：`ASTRAL_F16ACC=1` 的 G2 中 W2、V3–V8 都通过（V4 KL 均值 0.00198），但 T20 num-3 不过：D 组 prefill kl.mean 比值 3.24、kl.max 比值 8.3，另有 2 处 margin 超限的 argmax 翻转；B 组 prefill kl.max 比值 2.04。默认保持 f32 累加，不跑 num-4L，默认切换检查跳过。回执在 `tools/k22/results/n2_20261203T152814Z/g2/`。N2b（按 GEMM 族拆开的 T20 诊断）排在 queue m 之后。
+
 ## v3.0.132 · 2026-12-03
 
 - **K22-N3 合同（运行前提交）**：fork `k22n3-attn-f16acc` `88284c8`（基于 K22-H），预填注意力的 PV 按 tile 用 f16 累加（`ASTRAL_ATTN_F16ACC=1`），QKᵀ 仍为 f32。依据是 N2 第 0 步测得 f16 累加为 2.00 倍速率，以及 llama.cpp `fattn-mma-f16.cuh` 的 VKQ 累加器为 half2（源码核实）。脚本 `n3_s1.sh`、判定 `n3_s1_sum.py` 与测试；queue m 排在 queue l 之后。
