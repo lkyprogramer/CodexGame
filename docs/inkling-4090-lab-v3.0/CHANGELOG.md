@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.130 · 2026-12-03
+
+- **K22-N2 默认切换（运行前提交）**：fork `k22n2-default` `d6b66db`，Inkling 模型默认使用 f16 累加（`ASTRAL_F16ACC=0` 可关闭），`Gemv::new` 仍默认 f32。检查脚本 `n2_flip.sh` 与 `n2_flip_sum.py`（含测试）；合同追加 `default_switch_v3_0_130`；queue k 排在 queue j 之后，前提是 G2 与 num-4L 都通过。
+
 ## v3.0.129 · 2026-12-03
 
 - **K22-N2 第 1 步 KEEP**：`ASTRAL_F16ACC=1` 时预填 −9.49% / −8.25% / −6.45%（2048 / 32,768 / 130,944），默认路径逐字节一致，selftest 114 / 114，t45_sha 通过。回执在 `tools/k22/results/n2_20261203T152814Z/`。G2 和 num-4L 在 queue i 里跑。

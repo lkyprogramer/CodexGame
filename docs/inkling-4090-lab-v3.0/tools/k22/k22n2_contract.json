@@ -51,5 +51,12 @@
   "unchanged": "BASE (main 7bdc123's executable f641cf30..., now also fork main), steps after the build, every gate and threshold of step 1 and the numerics rule",
   "numerics_note": "the Q8_0 f16 sums now hold 32 products instead of 64 (a smaller rounding error than the estimate for 64)",
   "queue": "queue i (no wait: the GPU is idle): ptxas gate, build into runs/k22/astral-k22n2-b4df56e, n2_s1.sh, KEEP -> G2 with ASTRAL_F16ACC=1 -> num-4L with ASTRAL_F16ACC=1"
+ },
+ "default_switch_v3_0_130": {
+  "frozen": "2026-12-03 16:10Z, while the f16acc arm's G2 runs and before num-4L; before any run of the switch build",
+  "commit": "fork k22n2-default d6b66db (b4df56e + one commit): Gemv::new starts with f32 accumulation (the self-test's bit-for-bit GEMM cases and kbench keep the f32 forms; the f16acc cases switch both), the Inkling model calls set_f16acc(true) unless ASTRAL_F16ACC=0; built into runs/k22/astral-k22n2d-d6b66db (1582afc7...); cargo fmt clean, clippy 34 warnings as on b4df56e and 7bdc123",
+  "check": "n2_flip.sh BASE CAND FLIP (queue k, after queue j, only if queue i logged g2 rc=0 and num-4L rc=0): pair default (CAND with ASTRAL_F16ACC=1, the G2 / num-4L arm, vs FLIP default) and pair optout (BASE vs FLIP with ASTRAL_F16ACC=0) byte-identical in all 7 prefill logits files; FLIP selftest 114 / 114 with 2 f16acc cases; t45_sha of FLIP exits 0 (n2_flip_sum.py, test_n2_flip.py)",
+  "why_no_second_g2": "the default path of FLIP runs the same kernels as the arm G2 and num-4L passed (byte-identical prefill logits checked here); decode and 2-8 row verify use the GEMV path, which f16acc does not touch",
+  "after": "PASS: fork main fast-forwards 7bdc123 -> d6b66db (non-force), the 4090 main tree and binary follow (old binary kept), recorded in 07; FAIL or INVALID: the default stays f32, investigate"
  }
 }
