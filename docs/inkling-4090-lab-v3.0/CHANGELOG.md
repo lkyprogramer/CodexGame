@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.126 · 2026-12-03
+
+- **K22-N2 合同（FP16 累加，N1 登记的对照）**：控制机误差估算 `tools/k22/n2_err_sim.py`（每 64 个 k 回写 f32 的误差约为 int8 激活的 1/30）；第 0 步微基准 `n2_mma_bench.cu` / `n2_s0.sh` / `n2_s0_sum.py`；第 1 步 `n2_s1.sh` / `n2_s1_sum.py`；测试 `test_n2_s0.py`、`test_n2_s1.py`；合同 `k22n2_contract.json`。fork 分支 `k22n2-f16acc` `5944e0c`（`ASTRAL_F16ACC=1`，默认关闭）。排 queue h，在 queue g 之后运行。
+
 ## v3.0.125 · 2026-12-03
 
 - **K22 一批结果**：N1 第 0 步 FAIL（int8 臂的 num-3 在 set B 上 KL 比值 2.36 / 2.81 / 2.04，门 ≤ 2；T20 decode / verify 失败），第 1 步未运行。K22-G KEEP（−2.27% / −3.09% / −1.80%）且 G2 通过；K22-E KEEP（−1.94% / −1.93% / −1.47%）且 G2 通过；K22-F NO_BENEFIT（2048 −0.35%，门 0.5%）。回执在 `tools/k22/results/` 的 `n1s0_*`、`k22g_*`、`k22e_*`、`k22f_*`。

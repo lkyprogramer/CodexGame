@@ -1,0 +1,44 @@
+{
+ "stage": "K22-N2 (v3.0.126): f16 accumulation in the 128 x 128 prefill GEMMs (the control registered by K22-N1), step 0 = mma.sync rates of this GPU, step 1 = astral_gemm_nvfp4_mma4h / astral_gemm_nvfp4_mma4h_situ / astral_gemm_q8_0_mma4h behind ASTRAL_F16ACC=1",
+ "frozen": "2026-12-03, before any build or run of either step. Gates and thresholds fixed before results",
+ "evidence_before": [
+  "K22-N1 contract (k22n_s0_contract.json): 'FP16 accumulation, the registered control, gets its own contract only if a later profile still puts the GEMM families at >= 40% of prefill kernel time'; N1 INT8 FAILED G2 (v3.0.125: num-3 set B KL ratios 2.36 / 2.81 / 2.04, limit 2)",
+  "queue x profile of the K22-E binary (tools/k22/results/k22e_20261203T112017Z/e0/summary_min256.json): kernel time 4,971.9 ms at 32,768, gemm_nvfp4_mma4 1,677.5 ms, gemm_q8_0_mma4 525.7 ms, gemm_q8_0_mma3 359.9 ms, i.e. the GEMM families about 51.5%",
+  "4090 dense tensor rates (Ada whitepaper appendix A, research/20261130/kernels.md): FP16 with FP16 accumulate 330.3 TFLOP/s, with FP32 accumulate 165.2 TFLOP/s; mma4 runs at about 120 TFLOP/s, 73% of the latter (N1 contract, inference from FLOP counts). Whether mma.sync reaches the f16-accumulate rate on this card is not documented per instruction: step 0 measures it",
+  "error estimate on the control machine (tools/k22/n2_err_sim.py, pure Python, synthetic heavy-tailed activations with outlier channels; tensor-core f16 accumulation modelled as one round-to-nearest per m16n8k16): relative RMS error of one GEMM output at k = 768 / 2304 / 6144: int8 activations per 32 values (the N1 path that failed G2) 1.08e-2 / 9.80e-3 / 1.01e-2; f16 accumulation restarted every 64 k and added to f32 3.38e-4 / 2.63e-4 / 3.35e-4 (30-37x smaller); f16 accumulation over all of K 1.05e-3 / 1.93e-3 / 2.92e-3 (3-10x smaller, rejected); f32 accumulation 1e-7. Inference: the per-stage form's error is small against the int8 error that failed, unmeasured at model level",
+  "candidate fork branch k22n2-f16acc 5944e0c on k22ge-merge 7bdc123: per 64-wide K stage each n-tile's four m16n8k16 accumulate in f16 from zero and are added to the f32 accumulator once; NVFP4 weights enter as w * 2^-10 (|w| <= 2,688 -> <= 2.625; exact unless w * 2^-10 < 2^-14) and 2^10 goes into the f32 matrix scale; Q8_0 weights as they are; Gemv picks the forms with ASTRAL_F16ACC=1 at construction (set_f16acc for the self-test); two self-test cases (Q8_0 n2048 k2304 t600, NVFP4 n2304 k2304 t305) gate RMS(difference) / RMS(f32) <= 2e-3 and max / RMS <= 2e-2 against the f32 forms; cargo fmt clean; not yet compiled (no build while queue g times)"
+ ],
+ "executables": {
+  "BASE": "runs/k22/astral-k22ge-7bdc123 (sha256 f641cf304c95c205946465d3d3d98400aa02a97d3846816de324d7b9e06f9c5b), the G + E merge that queue g validates",
+  "CAND": "fork k22n2-f16acc 5944e0c built by queue h into runs/k22/astral-k22n2-5944e0c (hash logged by the queue)"
+ },
+ "steps": [
+  "step 0: n2_s0.sh (n2_mma_bench.cu built for sm_89; f32acc, f16acc, f16flush every 4 MMAs, int8; 16 accumulator tiles per warp, 8 warps per block, 4 blocks per SM; 3 runs of 5 repetitions; SASS MMA forms recorded) and n2_s0_sum.py",
+  "step 1 precondition: step 0 GO and queue g logged 'g2 rc=0'; otherwise step 1 is not run",
+  "ptxas -v of gemv.cu: the three f16acc kernels without spills, else INVALID",
+  "n2_s1.sh BASE CAND: prefill logits of base / cand / cand_h on the k22a_s1 manifests (f16: 2048, 4097, 32768, 65536; kv8: 65537, 130944, 200704), pairs default (base vs cand) and h (informative, with the largest logit difference and argmax agreement per file); selftest and t45_sha of CAND in the default environment; prefill timing of base / cand / h at 2048, 32768, 130944 (KV8 above 65,536), 5 rounds in rotating order; n2_s1_sum.py",
+  "only if KEEP: ASTRAL_F16ACC=1 g2_candidate.sh CAND (full G2 on the f16acc numerics)",
+  "only if that G2 exits 0: ASTRAL_F16ACC=1 t25e_candidate.sh CAND (num-4L on set E with its negative controls)"
+ ],
+ "gates": {
+  "step0": {
+   "INVALID": "a run missing or failed, a kernel without 5 repetitions, or int8 below 3.0x f32acc (the method does not reach the tensor pipe)",
+   "GO": "medians over the 3 runs of each kernel's best repetition: f16acc >= 1.8x f32acc and f16flush >= 1.6x f32acc",
+   "NO_BENEFIT": "otherwise: N2 stops (the card gives no accumulate headroom to mma.sync)"
+  },
+  "step1": {
+   "INVALID": "a dump or timed run with rc != 0 or the wrong prompt length, a missing pair, length or round, or ptxas spills in an f16acc kernel",
+   "FAIL": "default logits differ in any file; selftest not 114 / 114 or fewer than 2 passing f16acc cases; t45_sha fails; the greedy tokens of an arm differ between rounds",
+   "KEEP": "none of the above and, on medians of 5 rounds: 32,768 h at least 8% faster than base, 130,944 at least 5% faster, 2048 h not slower than base plus the largest spread, and cand (default path) not slower than base plus the largest spread at any length",
+   "NO_BENEFIT": "otherwise"
+  },
+  "numerics": "KEEP only buys the G2 run; the f16acc path can become a default only after G2 (exit 0) and num-4L PASS in that arm"
+ },
+ "informative": "h vs default logits (largest difference, argmax agreement), f16acc tokens vs base tokens, the SASS HMMA / IMMA forms, cand vs base timing per length",
+ "thresholds_why": "lossy like N1, so the same 8% / 5% bar as N1 step 1; the h kernels cover about 2.2 s of the 5.0 s kernel time at 32,768 (gemm_q8_0_mma3, about 0.36 s, stays f32)",
+ "after": "KEEP + G2 exit 0 + num-4L PASS: a separate commit makes f16 accumulation the default (ASTRAL_F16ACC=0 opts out), checked by byte-identical logits against this candidate's h arm, selftest and t45_sha, then merged to fork main under its own record. KEEP with G2 or num-4L failing: FAIL, the default stays f32. NO_BENEFIT: recorded; a mma3 / larger-tile follow-up needs its own contract",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "risks": "inference, unmeasured: (1) an f16 stage sum above 65,504 becomes inf (then NaN): NVFP4 is shifted by 2^-10; Q8_0 weights are bounded by their block maximum and the activations come out of RMSNorm, attention or SiTU (|SiTU| <= beta * lb), so overflow needs |x| in the thousands; G2 and num-4L would show it as failures. (2) num-3 set B is where N1 failed; the estimated error is 1/30 of N1's, i.e. about 1/1000 of its KL contribution if KL scales with the square. (3) the fragments of 4 k-steps add about 16 registers per thread (ptxas recorded); occupancy could eat part of the gain",
+ "budget": "step 0 about 3 min; step 1 about 1 h (dumps, selftest, t45, 45 timed runs), G2 about 75 min, num-4L about 40 min: about 3 GPU h, queue h after queue g",
+ "expected": "inference: if the f16acc kernels run 1.3-1.5x the f32 ones, prefill at 32,768 drops by roughly 9-14%"
+}
