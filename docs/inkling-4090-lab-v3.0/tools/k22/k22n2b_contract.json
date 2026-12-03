@@ -1,0 +1,20 @@
+{
+ "stage": "K22-N2b (v3.0.136): which GEMM family's f16 accumulation (K22-N2) moves the T20 set-B prefill gate, and whether one family alone passes it with a useful gain",
+ "frozen": "2026-12-03 18:00Z, before any run of the candidate (built only). Thresholds fixed before results",
+ "evidence_before": "K22-N2 (ASTRAL_F16ACC=1, both families) step 1 KEEP at -9.49% / -8.25% / -6.45% (2048 / 32768 / 130944), G2 FAIL on one gate only: T20 num-3 b_prefill kl.max ratio 2.04 against 2 (main 7bdc123: 0.99), from one position (b00 at 94, KL 0.0471; main's largest is b04 at 94, 0.0229); kl.mean 0.98, kl.p90 0.56, no argmax flips (tools/k22/results/n2_20261203T152814Z/g2/, v3.0.135). Profile of main at 32768: NVFP4 mma4_situ 1172.4 + mma4 567.7 ms, Q8_0 mma4 536.8 ms (tools/k22/results/k22ge_20261203T134516Z/profile)",
+ "candidate": "fork branch k22n2b-split 6fdc393 (k22n2-f16acc b4df56e + one commit: ASTRAL_F16ACC=fp4 turns on the f16-accumulating NVFP4 mma4 / mma4_situ only, =q8 the Q8_0 mma4 only, =1 both as K22-N2; default unchanged), built in scratch/n2b into runs/k22/astral-k22n2b-6fdc393 (b300d6a0...)",
+ "inputs": "REF = runs/t20/20261203T164639Z (K22-N2's G2: manifest_b.tsv, llama.cpp single / batch logits, Astral as/ with ASTRAL_F16ACC=1); MAIN = runs/t20/20261203T145656Z (main 7bdc123's passing G2, Astral as/)",
+ "steps": [
+  "n2b_t20.sh CAND REF MAIN: arms off / 1 / fp4 / q8 dump set-B step and prefill logits (dump-final-logits on REF's manifest_b.tsv) and are judged by num-3 b_prefill (logit_compare judge-paired, tools/t19/rule_num3.json) against REF's llama.cpp single / batch pair, as t20_judge.sh does; controls by byte comparison; prefill timing of the four arms at 32768 and 130944, 3 rounds in rotating order; n2b_sum.py"
+ ],
+ "gates": {
+  "INVALID": "a dump or ref compare with rc != 0, a num-3 judgement incomplete, a missing identity line or timing run; any control differing: arm off against MAIN's set-B step and prefill files, arm 1 against REF's, the step files of arms 1 / fp4 / q8 against arm off's; arm off not passing num-3 or arm 1 passing it (the harness would not reproduce the G2 conditions)",
+  "GO": "per family (fp4, q8): num-3 b_prefill passes (every check of rule_num3, kl.max ratio <= 2 included), the greedy tokens of every arm equal across rounds, and the 32768 median at least 3% below arm off's. When both pass, the faster at 32768 goes next",
+  "NO_GO": "neither family passes: the GEMM f16-accumulation line closes",
+  "numerics": "GO only buys a full G2 and num-4L with that ASTRAL_F16ACC value (a contract amendment before it runs); a default switch needs both, checked like n2_flip.sh"
+ },
+ "thresholds_why": "3% at 32768 is a little over a third of K22-N2's -8.25%; NVFP4 holds about two thirds of the f16acc GEMM time and Q8_0 one third, so fp4 alone should clear it if it passes and q8 alone is marginal (inference)",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "budget": "about 25 min GPU (four set-B dumps of 336 positions, 24 timed runs), queue n after queue m",
+ "expected": "inference only: which family moves b00 at 94 is not predictable from the data in hand; fp4 -5% to -6% at 32768, q8 -2% to -3%"
+}

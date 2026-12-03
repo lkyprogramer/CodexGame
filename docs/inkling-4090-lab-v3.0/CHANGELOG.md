@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.136 · 2026-12-03
+
+- **K22-I 第 1 步 KEEP**：预填逐元素 kernel 逐位一致地精简后，三个长度分别快 2.55%、1.65%、1.17%，selftest 115 / 115；剖析的 kernel 总时间少 73.9 ms。G2 进行中。回执在 `tools/k22/results/k22i_20261203T173330Z/`。
+- **K22-N2b 合同（运行前提交）**：fork `k22n2b-split` `6fdc393`，`ASTRAL_F16ACC=fp4|q8` 只开一族 GEMM 的 f16 累加。脚本 `n2b_t20.sh` 只重跑 T20 B 组的 num-3，以 main 和 N2 的 G2 结果作逐字节对照，再做计时。判定 `n2b_sum.py` 及其测试已写好，queue n 排在 queue m 之后。
+
 ## v3.0.135 · 2026-12-03
 
 - **更正 v3.0.133 的 N2 失败原因**：G2 判定里 T20 的 D 组是已知 FAIL，只检查完整性。main `7bdc123` 的 G2 中 D 组 prefill 同样是 kl.mean 比值 3.26、kl.max 比值 7.89；N2 为 3.24 / 8.28。N2 唯一不过的是 B 组 prefill 的 kl.max 比值 2.04（上限 2，main 0.99），由 b00 第 94 位一个位置（KL 0.0471）造成。FAIL 的结论和门槛都不变。N2b（分族开 f16 累加，只跑 T20 B 组诊断）提前到 queue m 之后。
