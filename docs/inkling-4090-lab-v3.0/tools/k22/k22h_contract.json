@@ -1,0 +1,28 @@
+{
+ "stage": "K22-H (v3.0.129): f16 prefill attention loads K (with its rel_bias rows) and V as separate cp.async groups, V of a tile during its S = Q K^T and logits, K of the next tile during its softmax and P V (FlashAttention-2 order) instead of one group waited at once",
+ "frozen": "2026-12-03 16:02Z, before any run of the candidate (built only). Thresholds fixed before results",
+ "evidence_before": "queue g profile of main 7bdc123 (tools/k22/results/k22ge_20261203T134516Z/profile/summary_f16.json): astral_ink_attn_prefill 656.2 ms of 4,489.7 ms kernel time at 32,768 (14.6%; all 48 attention visits use the f16 kernel at this length: 40 sliding-window slots, 8 global). Source fact (main 7bdc123 inkling.cu): the f16 kernel commits each tile's K, V and rel_bias rows as one cp.async group and calls cp_async_wait<0> right after, so no load overlaps the tile's MMAs; occupancy is two 4-warp blocks per SM (214 registers, 45,056 B shared). The 2026-12-02 review (research/20261202/review.md 3.1) planned this multi-stage pipeline as the lossless part of K22's attention work; K22-A did it for the KV8 kernel (register prefetch) only",
+ "candidate": "fork branch k22h-attn-pipe 7d2f923 (main 7bdc123 + one commit, inkling.cu only), built in scratch/k22h into runs/k22/astral-k22h-7d2f923 (81c9282e...); ptxas sm_89: f16 kernel 215 registers (main 214), no spills, 45,056 B shared, so two blocks per SM still fit; KV8 kernel unchanged (255 registers, 34,816 B, no spills)",
+ "base": "main 7bdc123, runs/k22/astral-k22ge-7bdc123 (f641cf30..., the binary installed in the 4090 main tree)",
+ "bit_identity_argument": "the same bytes land in Ks, Vs and Bs for every tile (same addresses, same clamps); the loads only move earlier, guarded by cp_async_wait<0> plus __syncthreads before each read (K and Bs at the top of the tile, V before the softmax) and by the barrier before each overwrite (V after every warp finished the previous P V, K after every warp finished the tile's logits); every MMA, logit, exp and sum is unchanged in order",
+ "scope": "astral_ink_attn_prefill (f16 caches: sliding-window layers at every length, global layers below the KV8 switch); astral_ink_attn_prefill_kv8, decode and verify kernels unchanged; no runtime switch (the base binary is the fallback)",
+ "harness": "K22_LENGTHS='2048 32768 130944' K22_ROUNDS=5 K22_SUM=k22h_sum.py K22A_CONTRACT=k22h_contract.json k22a_s1.sh BASE CANDIDATE, then (exploration, any verdict) K22N_ARMS=f16 k22n_s0.sh CANDIDATE for the attention kernel time",
+ "gates": {
+  "ident": "dump-final-logits prefill, f16 2048 4097 32768 65536 and KV8 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 112 / 112",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm",
+  "time": "5 rounds, alternating arm order: KEEP needs median(candidate) <= median(base) at 2048, a median gain >= 1.5% at 32768, and at 130944 median(candidate) <= median(base) + the larger spread"
+ },
+ "thresholds_why": "1.5% at 32768 is about 67 ms, a tenth of the f16 attention time there: less would not be worth a second attention kernel layout to maintain; 2048 and 130944 (global layers on the unchanged KV8 kernel, sliding-window about 5% of kernel time) only must not get slower",
+ "verdict": {
+  "KEEP": "all gates: G2 (g2_candidate.sh) on the candidate; merging needs the combined build with whatever else is merged by then validated first",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "expected": "inference only: if exposed load latency is 10-25% of the f16 kernel, 32,768 -1.5% to -3.5%, 2048 -0.3% to -1%, 130,944 -0.3% to -1%",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "queue": "queue 2026-12-03j on the 4090, after queue i (N2 G2 and num-4L) finishes",
+ "budget_gpu_h": 0.6
+}
