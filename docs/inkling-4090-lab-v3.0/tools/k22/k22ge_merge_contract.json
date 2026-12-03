@@ -1,0 +1,26 @@
+{
+ "stage": "K22-G + K22-E merge validation (v3.0.125): fork branch k22ge-merge 7bdc123 = main 08f0ab4 (K22-B, C, D) + K22-G 9321998 (cherry-pick of c0cc967) + K22-E db3520a / 7bdc123 (cherry-picks of 2cc24e4 / e545340), before fork main moves",
+ "frozen": "2026-12-03, before any run of the merged executable. Gates fixed before results",
+ "evidence_before": [
+  "K22-G on main cbf2b7a (queue w, tools/k22/results/k22g_20261203T094316Z): 7 prefill logits files byte-identical, selftest 110 / 110, t45_sha, medians 2048 -2.27%, 32768 -3.09%, 130944 -1.80%, KEEP; G2 PASS",
+  "K22-E on main cbf2b7a (queue x, tools/k22/results/k22e_20261203T112017Z): byte-identical, selftest 112 / 112, t45_sha, medians -1.94%, -1.93%, -1.47%, KEEP; G2 PASS",
+  "the cherry-picks applied without conflicts (G touches inkling.cu's prefill attention; E adds gemv.cu / ops.rs kernels, Exec::mm's work4 route and two selftest cases); release build, cargo fmt --check and clippy (no new warnings) on the merged tree; executable sha256 f641cf304c95c205946465d3d3d98400aa02a97d3846816de324d7b9e06f9c5b built 13:41Z"
+ ],
+ "base": "main 08f0ab4, runs/k22/astral-k22cd-08f0ab4 (sha256 161f3575b613bc4c580149ea6c72f8c819b1c411b4f8152959a46c1595a0fcdd)",
+ "candidate": "runs/k22/astral-k22ge-7bdc123, copied by queue g from scratch/k22ge (HEAD 7bdc123, clean tree) after cargo build --release; its hash is logged",
+ "steps": [
+  "k22a_s1.sh BASE CAND with K22_LENGTHS='2048 32768 130944', K22_ROUNDS=5, K22_SUM=k22ge_sum.py",
+  "only if KEEP: g2_candidate.sh CAND k22ge-7bdc123 (full G2)",
+  "exploration after the s1, any verdict: k22n_s0.sh CAND with K22N_ARMS=f16 (eager nsys at 32,768, per kernel and per GEMM family; the next candidate is chosen from it)"
+ ],
+ "gates": {
+  "INVALID": "missing dumps, runs or rounds, or a run with rc != 0 / wrong prompt length",
+  "FAIL": "any prefill logits file differs, selftest not 112 / 112, t45_sha fails, or the greedy tokens differ between timed runs",
+  "KEEP": "otherwise, if the candidate's median is not slower than main's at 2048 and 32768 and not slower than main's plus the larger spread at 130944",
+  "NO_BENEFIT": "otherwise"
+ },
+ "after": "KEEP and G2 exit 0: fork main fast-forwards to 7bdc123, the 29 main tree and its executable follow (the old executable kept as a backup), recorded with receipts. Anything else: main stays at 08f0ab4 and the conflict between the two changes is investigated before either is merged alone",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "budget": "about 1.7 GPU h (s1 about 25 min, G2 about 75 min, profile about 4 min)",
+ "expected": "inference: 32,768 about -4% to -5% against main (G and E were measured on cbf2b7a; G works on attention, E on dense Q8_0 GEMMs)"
+}

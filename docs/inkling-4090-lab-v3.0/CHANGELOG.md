@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.125 · 2026-12-03
+
+- **K22 一批结果**：N1 第 0 步 FAIL（int8 臂的 num-3 在 set B 上 KL 比值 2.36 / 2.81 / 2.04，门 ≤ 2；T20 decode / verify 失败），第 1 步未运行。K22-G KEEP（−2.27% / −3.09% / −1.80%）且 G2 通过；K22-E KEEP（−1.94% / −1.93% / −1.47%）且 G2 通过；K22-F NO_BENEFIT（2048 −0.35%，门 0.5%）。回执在 `tools/k22/results/` 的 `n1s0_*`、`k22g_*`、`k22e_*`、`k22f_*`。
+- **G + E 合入验证合同**：组合分支 `k22ge-merge` `7bdc123`（在 `08f0ab4` 上做三个 cherry-pick），新增 `k22ge_sum.py`、测试和合同；queue g 立即运行。
+
 ## v3.0.124 · 2026-12-03
 
 - **N1 第 0 步剖析的 harness 缺陷**：`k22n_s0.sh` 漏了 `--cuda-graph-trace=node`，queue y 的 trace 里没有 kernel 表，两份汇总失败。eager 预填 f16 5.083 s、int8 6.038 s 已记录；G2 不受影响。已修 `k22n_s0.sh`（另加 `K22N_ARMS`）、`k22n_s0.py`（mma4i 家族）和尚未运行的 `k22e_s0.sh`。queue n 在 s1 之后对候选做三臂剖析。另在 07 的顺序行记下 LPW 后续规划。
