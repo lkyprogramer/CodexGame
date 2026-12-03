@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.134 · 2026-12-03
+
+- **K22-H NO_BENEFIT**：f16 预填注意力把 K、V 分开加载后，logits 逐字节一致，但 32,768 为 +0.09%，130,944 为 +0.06%，都在离散度以内；剖析中 `astral_ink_attn_prefill` 为 656.7 ms，main 为 656.2 ms。推断：注意力受矩阵乘限制（估算约为 f32 累加 MMA 峰值的 58%），不受加载限制，这一点支持 K22-N3。不合入 main。回执在 `tools/k22/results/k22h_20261203T171015Z/`。
+
 ## v3.0.133 · 2026-12-03
 
 - **K22-N2 FAIL**：`ASTRAL_F16ACC=1` 的 G2 中 W2、V3–V8 都通过（V4 KL 均值 0.00198），但 T20 num-3 不过：D 组 prefill kl.mean 比值 3.24、kl.max 比值 8.3，另有 2 处 margin 超限的 argmax 翻转；B 组 prefill kl.max 比值 2.04。默认保持 f32 累加，不跑 num-4L，默认切换检查跳过。回执在 `tools/k22/results/n2_20261203T152814Z/g2/`。N2b（按 GEMM 族拆开的 T20 诊断）排在 queue m 之后。
