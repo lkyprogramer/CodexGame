@@ -13,10 +13,10 @@ S = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(S)
 
 
-def make(d, base=(0.330, 5.41, 26.3), cand=(0.300, 5.20, 25.9), differ=0, tok_c="aa", t45=True, drop=False):
+def make(d, base=(0.330, 5.41, 26.3), cand=(0.300, 5.20, 25.9), differ=0, tok_c="aa", t45=True, drop=False, cases=110):
     o = Path(d)
     (o / "ident.txt").write_text(f"f16 base rc=0\nf16 cand rc=0\nident f16: 4 files, {differ} differ\nkv8 base rc=0\nkv8 cand rc=0\nident kv8: 3 files, 0 differ\n")
-    (o / "checks.txt").write_text("selftest rc=0 110 / 110 cases passed\n" + ("t45 rc=0\n" if t45 else "t45 rc=1\n"))
+    (o / "checks.txt").write_text(f"selftest rc=0 {cases} / {cases} cases passed\n" + ("t45 rc=0\n" if t45 else "t45 rc=1\n"))
     lines = []
     for i in range(1, 6):
         for L, b, c in zip((2048, 32768, 130944), base, cand):

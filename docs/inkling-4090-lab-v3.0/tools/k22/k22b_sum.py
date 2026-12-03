@@ -10,6 +10,7 @@ TIME = re.compile(r"^(\d+) (base|cand) (\d+) rc=(\d+) prompt (\d+) tok in ([0-9.
 LENGTHS, ROUNDS = (2048, 32768, 130944), 5
 GAIN_SHORT, GAIN_MID = 0.03, 0.015
 LABEL = "K22-B"   # k22c_sum.py reuses this module with its own label and gains
+SELFTEST = "110 / 110 cases passed"   # the candidate's whole selftest (k22e_sum.py: 112 cases)
 
 
 def verdict(o):
@@ -22,7 +23,7 @@ def verdict(o):
         elif " rc=" in line and not line.endswith("rc=0"):
             bad.append("dump: " + line)
     checks = (o / "checks.txt").read_text() if (o / "checks.txt").is_file() else ""
-    st_ok = "selftest rc=0" in checks and "110 / 110 cases passed" in checks
+    st_ok = "selftest rc=0" in checks and SELFTEST in checks
     t45_ok = "t45 rc=0" in checks
     runs = {}
     for line in (o / "time.txt").read_text().splitlines() if (o / "time.txt").is_file() else []:

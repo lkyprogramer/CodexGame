@@ -1,0 +1,27 @@
+{
+ "stage": "K22-E (v3.0.114): dense Q8_0 projections of prefill (wq, wgate, wk, wv, wo) on a 128 x 128 tile GEMM (astral_gemm_q8_0_mma4) where it is bit-identical to mma3",
+ "frozen": "2026-12-03, before any build or run of the candidate. Thresholds fixed before results",
+ "evidence_before": "queue r profile of main cbf2b7a (tools/k22/results/s0_20261203T002228Z): astral_gemm_q8_0_mma3 19.0% / 15.5% of prefill kernel time at 32,768 / 130,944; with the GGUF shapes (wq, wgate 2304 -> 3072, wk, wv 2304 -> 1024, wrel 2304 -> 384, wo 3072 -> 2304) about 88 TFLOP/s, 54% of the f16 tensor peak, against about 120 TFLOP/s (73%) for the NVFP4 experts on mma4 (inference from FLOP counts and kernel totals)",
+ "candidate": "fork branch k22e-q8-mma4 e545340 (2cc24e4 kernel and routing, e545340 selftest; on main cbf2b7a), built by queue x into runs/k22/astral-k22e-e545340 from the committed tree; ptxas sm_89: 124 registers, no spills, 49,152 B static shared memory (two blocks per SM with the 100 KB carveout, set as a hint); fmt and clippy without new warnings",
+ "base": "main cbf2b7a, runs/k22/astral-k22b-cbf2b7a (b0f6f0de...)",
+ "routing": "Exec::mm takes the new kernel when Gemv::q8_mma4_exact holds (Q8_0, f16 activations, N % 128 == 0, K % 64 == 0, (N / 64) x 64-token items >= 256, so launch_mma would not split K) and the 128-token grid has >= ASTRAL_Q8_MMA4_MIN blocks (default 256). At a 2,048-token chunk this selects wq, wgate (384 blocks) and wo (288); wk, wv (128) and wrel (split K in mma3) stay on mma3. ASTRAL_Q8_MMA4=0 keeps every dense GEMM on mma3",
+ "bit_identity_argument": "per output the same dequantised f16 A fragments (Q8_0 int8 x f16 block scale), the same B fragments (ldmatrix.x4 on the swizzled tile gives the mma3 register layout, as for K22-B), the same m16n8k16 sequence over K and the same final multiply by the matrix scale; only shapes where mma3 runs without a K split are routed",
+ "harness": "K22_LENGTHS='2048 32768 130944' K22_ROUNDS=5 K22_SUM=k22e_sum.py K22A_CONTRACT=k22e_contract.json k22a_s1.sh BASE CANDIDATE",
+ "gates": {
+  "ident": "dump-final-logits prefill, f16 2048 4097 32768 65536 and KV8 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 112 / 112 (110 earlier cases plus two K22-E cases: the new kernel equals mma3 bit for bit on full and partial 128-token items with a permuted row map)",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm",
+  "time": "5 rounds, alternating arm order: KEEP needs median gain >= 1% at 2048 and >= 1.5% at 32768, and at 130944 median(candidate) <= median(base) + the larger spread"
+ },
+ "verdict": {
+  "KEEP": "all gates: G2 (g2_candidate.sh) on the candidate; merging with other K22 steps needs a combined build validated first",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "exploration": "after the verdict run, k22e_s0.sh traces 32,768 with ASTRAL_Q8_MMA4=0 and ASTRAL_Q8_MMA4_MIN=0 / 256 / 300 (per kernel and per Q8_0 grid, eager). It does not change this verdict; a different default threshold would be a new candidate with its own contract",
+ "expected": "inference only: wq, wgate and wo are 79% of the dense Q8_0 FLOPs; if they reach the NVFP4 mma4 efficiency, 32,768 -2% to -4%; wave quantization at 288 / 384 blocks (1.1 / 1.5 waves at 256 resident blocks) may take part of it",
+ "queue": "queue 2026-12-03x on the 4090, after queue w (K22-G)",
+ "budget_gpu_h": 1.8
+}
