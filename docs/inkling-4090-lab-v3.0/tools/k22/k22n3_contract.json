@@ -1,0 +1,25 @@
+{
+ "stage": "K22-N3 (v3.0.132): P V of the prefill attention accumulated in f16 per 64-key tile (ASTRAL_ATTN_F16ACC=1), added to the f32 output accumulator once per tile; S = Q K^T stays f32",
+ "frozen": "2026-12-03 16:25Z, before any run of the candidate (built only). Thresholds fixed before results",
+ "evidence_before": "K22-N2 step 0 (tools/k22/results/n2s0_20261203T152031Z): on this 4090 mma.sync m16n8k16 with f16 accumulation runs at 363.4 against 181.8 TFLOP/s with f32 (2.00x). P V is half of the attention MMAs (64 of 128 per tile, SASS). astral_ink_attn_prefill is 656.2 ms (14.6%) of 32,768 prefill kernel time on main 7bdc123 and global KV8 attention was 33% at 130,944 before K22-A (tools/k22/results/s0_20261202T151204Z). Reference precision (source, llama.cpp 532d674 on the 4090, ggml/src/ggml-cuda/fattn-mma-f16.cuh, mma_tile_sizes under TURING_MMA_AVAILABLE): T_C_KQ is float but T_C_VKQ is half2, so llama.cpp's mma flash attention accumulates P V in f16 across the whole key range (rescaled per tile); this candidate flushes to f32 every 64 keys. Whether the G2 reference run uses flash attention is not verified (inference: it decides only how close the reference is, not the gates)",
+ "candidate": "fork branch k22n3-attn-f16acc 88284c8 (k22h-attn-pipe 7d2f923 + one commit), built in scratch/k22n3 into runs/k22/astral-k22n3-88284c8 (a3a3da91...); new kernels astral_ink_attn_prefill_h / astral_ink_attn_prefill_kv8_h (attn_prefill_body<KV8, true>), chosen by InklingOps when ASTRAL_ATTN_F16ACC=1 at construction; ptxas sm_89: f16_h 244 registers (two blocks per SM still fit), kv8_h 255, no spills; SASS 64 HMMA.16816.F16 + 64 HMMA.16816.F32 per tile body; the default kernels unchanged (215 / 255 registers, 128 HMMA.16816.F32); cargo fmt applied, clippy 34 warnings as on 7bdc123; no selftest case (the numerics are judged end to end by G2 and num-4L)",
+ "base": "K22-H candidate runs/k22/astral-k22h-7d2f923 (81c9282e...), the same attention load pipeline without f16 accumulation",
+ "precondition": "queue j logged the K22-H s1 verdict KEEP or NO_BENEFIT (the base's default path then matches main 7bdc123 byte for byte); otherwise step 1 is not run",
+ "steps": [
+  "n3_s1.sh BASE CAND: prefill logits of base / cand / cand_h (k22a_s1 manifests, f16 and kv8), pair default (base vs cand) byte-identical, pair h informative; selftest and t45_sha of CAND in the default environment; prefill timing of base / cand / h at 2048, 32768, 130944 (KV8 above 65,536), 5 rounds in rotating order; n3_s1_sum.py",
+  "only if KEEP: ASTRAL_ATTN_F16ACC=1 g2_candidate.sh CAND (full G2)",
+  "only if that G2 exits 0: ASTRAL_ATTN_F16ACC=1 t25e_candidate.sh CAND (num-4L on set E with its negative controls)"
+ ],
+ "gates": {
+  "INVALID": "a dump or timed run with rc != 0 or the wrong prompt length, a missing pair, length or round",
+  "FAIL": "default logits differ in any file; selftest not 112 / 112; t45_sha fails; the greedy tokens of an arm differ between rounds",
+  "KEEP": "none of the above and, on medians of 5 rounds: h at least 2% faster than base at 32,768 and at 130,944, 2048 h not slower than base plus the largest spread, and cand (default path) not slower than base plus the largest spread at any length",
+  "NO_BENEFIT": "otherwise",
+  "numerics": "KEEP only buys the G2 run; ASTRAL_ATTN_F16ACC can become a default only after G2 (exit 0) and num-4L PASS in that arm, and together with the N2 default only after a combined G2 and num-4L"
+ },
+ "thresholds_why": "if the attention kernels are bound by the tensor pipe, halving the P V cost takes up to a quarter off them: 32,768 about -3% and more at 130,944 (KV8 global attention); 2% at both is the part that must show",
+ "after": "KEEP + G2 exit 0 + num-4L PASS: a default switch commit (ASTRAL_ATTN_F16ACC=0 opts out) checked like n2_flip.sh, then the combined merge with the N2 default (combined G2 and num-4L). KEEP with G2 or num-4L failing: FAIL, the default stays f32",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "budget": "step 1 about 1 h, G2 about 75 min, num-4L about 40 min: about 3 GPU h, queue m after queue l",
+ "expected": "inference only: h -2% to -4% at 32,768, -3% to -8% at 130,944"
+}

@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.132 · 2026-12-03
+
+- **K22-N3 合同（运行前提交）**：fork `k22n3-attn-f16acc` `88284c8`（基于 K22-H），预填注意力的 PV 按 tile 用 f16 累加（`ASTRAL_ATTN_F16ACC=1`），QKᵀ 仍为 f32。依据是 N2 第 0 步测得 f16 累加为 2.00 倍速率，以及 llama.cpp `fattn-mma-f16.cuh` 的 VKQ 累加器为 half2（源码核实）。脚本 `n3_s1.sh`、判定 `n3_s1_sum.py` 与测试；queue m 排在 queue l 之后。
+
 ## v3.0.131 · 2026-12-03
 
 - **K22-I 合同（运行前提交）**：fork `k22i-elem` `06a8500`，预填逐元素 kernel 的逐位一致精简。改动包括 `ctrl_apply` + `rms_q8` 合并为 `astral_ink_ctrl_rms_q8`（selftest 新增 3 个逐位用例），以及去掉 `attn_prep`、`mix_rms_q8` 和未被读取的 `normed[j > 0]` 的死写。判定脚本 `k22i_sum.py` 与测试；queue l 排在 queue k 之后。
