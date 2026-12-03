@@ -1,0 +1,29 @@
+{
+ "stage": "K22-N1 step 0 (v3.0.116): prefill GEMMs with int8 activations through the existing ASTRAL_MMA_INT8 path (astral_gemm_q8_0_mma2 / astral_gemm_nvfp4_mma2), judged by G2 before any new int8 kernel is written",
+ "frozen": "2026-12-03, before any run. Decision rule fixed before results",
+ "evidence_before": [
+  "docs/04 K22 (v3.0.40): 'INT8 first with the existing mma2, measure KL (about 1 h); stop if KL fails; N1, needs G2'; FP16 accumulation is the INT8 control",
+  "queue r profile of main cbf2b7a (tools/k22/results/s0_20261203T002228Z): at 32,768 gemm_nvfp4_mma4 33.2% and gemm_q8_0_mma3 19.0% of prefill kernel time; mma4 about 120 TFLOP/s, 73% of the f16-with-f32-accumulate peak, mma3 about 54% (inference from FLOP counts)",
+  "4090 dense tensor rates (research/20261130/kernels.md, Ada whitepaper appendix A): FP16 with FP32 accumulate 165.2 TFLOP/s, INT8 660.6 TOP/s, i.e. 256 vs 1024 MAC/clk/SM; the int8 path has no GeForce accumulate penalty",
+  "source facts (fork main cbf2b7a): Exec::mm reaches launch_mma only for ntok > QITEM_ROWS (8), i.e. prefill chunks; decode (ntok = 1) and verify (2-8 rows) take the GEMV paths, so ASTRAL_MMA_INT8 leaves decode == verify (T45) untouched. The int8 branch of launch_mma has no K split (grid z = 1), so it is run-to-run deterministic. ASTRAL_MMA_INT8 also turns off the K22-B mma4 MoE route, so the experts run on astral_gemm_nvfp4_mma2 through launch_mma",
+  "reference implementation: llama.cpp's CUDA MMQ on 29 (src/llama.cpp 532d674, ggml-cuda/mmq.cu lines 28-29, 81, 291, 372, 409-428; mmq.cuh line 54) quantises activations to q8_1 for Q8_0 and NVFP4 weights. Whether MMQ was the kernel picked in the reference runs of G2 was not checked (ggml_cuda_should_use_mmq)"
+ ],
+ "base": "main cbf2b7a, runs/k22/astral-k22b-cbf2b7a (sha256 b0f6f0de3628b637b0b495c77ee82e5c1debe7c931307e7e55a0c1782fac743b)",
+ "arms": {
+  "f16": "base executable, default environment",
+  "int8": "the same executable with ASTRAL_MMA_INT8=1"
+ },
+ "steps": [
+  "k22n_s0.sh BASE: eager nsys of cold prefill at 32,768 (t53 p32768.ids, generate 1 token) for both arms; k22n_s0.py per kernel and per GEMM family",
+  "ASTRAL_MMA_INT8=1 g2_candidate.sh BASE k22n-int8-cbf2b7a: the full G2 (t16_g2.sh: V4 / V5 / V6, V8, V3 and num-3 on set C, repeatability, G3, T20 num-3 on set B) with every Astral process in the int8 arm"
+ ],
+ "decision": {
+  "GO": "G2 exits 0 in the int8 arm: step 1 may write 128 x 128 int8-activation kernels for Q8_0 and NVFP4 meant to reproduce the mma2 outputs bit for bit (int32 sums inside a scale block are exact; the float accumulation across blocks keeps mma2's order), under its own contract frozen before its run: byte-identical logits against the int8 arm, selftest, t45_sha, timing gates, then num-4L on set E and G2 before any default change",
+  "FAIL": "G2 exits non-zero (not 3) in the int8 arm: N1 INT8 is recorded as FAIL and stops; FP16 accumulation, the registered control, gets its own contract only if a later profile still puts the GEMM families at >= 40% of prefill kernel time",
+  "STOP": "exit 3 anywhere (driver guard): stop and notify the user"
+ },
+ "exploration": "non-decisional: kernel_ms and per-family ms / share in both arms (how far the existing mma2 kernels are from mma3 / mma4), the greedy token of each arm, and the eager prompt time; none of these changes the decision",
+ "risks": "inference, unmeasured: int8 per-32 activation rounding is coarser than the f16 plane (relative step up to 1/127 of the block maximum against 2^-11); outlier-heavy activations (the AttnRes mix output, SiTU output into down) are the likely failure points. A G2 PASS bounds the error on the G2 sets only; long-context num-4L comes with step 1",
+ "budget": "about 1.4 GPU h (nsys about 8 min, G2 about 75 min), queue y after queue x; no build on 29",
+ "expected": "inference, unmeasured: if step 1 reaches 1.6-2x the f16 kernels on these GEMMs, prefill at 32,768 would drop by roughly 15-25%"
+}
