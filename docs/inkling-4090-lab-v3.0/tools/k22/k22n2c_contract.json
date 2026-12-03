@@ -1,0 +1,20 @@
+{
+ "stage": "K22-N2c (v3.0.139): the NVFP4 f16 accumulation flushed to f32 every 32 k instead of 64 (ASTRAL_F16ACC=fp4h32); the last attempt on the GEMM f16-accumulation line",
+ "frozen": "2026-12-03 20:00Z, before any run of the candidate (built only). Thresholds fixed before results",
+ "evidence_before": "K22-N2b (tools/k22/results/n2b_20261203T193743Z): fp4 (NVFP4 only, 64-k flush) fails T20 set B prefill exactly as K22-N2 (kl.max ratio 2.04, one position, b00 at 94, KL 0.0471) at -5.91% / -4.88% (32768 / 130944); q8 passes but set B never reaches the Q8_0 mma4 (its set-B prefill files equal arm off's byte for byte), and it is only -2.05% / -1.73%. Estimate (inference): a random walk of f16 partial sums rounded once per 16-k MMA has error variance proportional to 1 + 2 + 3 + 4 = 10 per 64-k stage and to 2 x (1 + 2) = 6 with two 32-k halves, so about 0.6x, and the KL of a small perturbation scales with its square; K22-N2 step 0 measured mma.sync f16 accumulation flushed every 4 MMAs at 1.79x the f32 rate against 2.00x unflushed",
+ "candidate": "fork branch k22n2c-fp4h32 6a0735f (k22n2b-split 6fdc393 + one commit: g4h_stage_halves, gemm_mma4 / situ_mma4_body with H = 0 / 1 / 2, entries astral_gemm_nvfp4_mma4h32 and astral_gemm_nvfp4_mma4h32_situ picked when ASTRAL_F16ACC=fp4h32; default and the other modes unchanged), built in scratch/n2c into runs/k22/astral-k22n2c-6a0735f (0b7d428b...); ptxas sm_89: mma4h32 and mma4h32_situ 103 registers, no spills",
+ "inputs": "REF = runs/t20/20261203T164639Z (K22-N2's G2), MAIN = runs/t20/20261203T145656Z (main 7bdc123's passing G2), as for K22-N2b",
+ "steps": [
+  "n2c_t20.sh CAND REF MAIN: arms off / fp4 / fp4h32 dump set-B step and prefill logits and are judged by num-3 b_prefill against REF's llama.cpp pair; controls by byte comparison; prefill timing of the three arms at 32768 and 130944, 3 rounds in rotating order; n2c_sum.py",
+  "only on GO: ASTRAL_F16ACC=fp4h32 g2_candidate.sh CAND (full G2), then, only if it exits 0, ASTRAL_F16ACC=fp4h32 t25e_candidate.sh CAND (num-4L on set E with its negative controls)"
+ ],
+ "gates": {
+  "INVALID": "a dump or ref compare with rc != 0, an incomplete num-3, a missing identity line or timing run; a control differing (off against MAIN's set-B files, fp4 against REF's, the step files of fp4 and fp4h32 against off's); off failing num-3 or fp4 passing it",
+  "GO": "fp4h32 passes num-3 b_prefill (every check of rule_num3, kl.max ratio <= 2 included), the greedy tokens of every arm equal across rounds, and its 32768 median at least 3% below off's",
+  "NO_GO": "otherwise; the GEMM f16-accumulation line then closes for good (no further flush-length or scaling variants)",
+  "after_go": "G2 exit 0 and num-4L PASS make fp4h32 a default-switch candidate (flip check as n2_flip.sh, rebased onto main 06a8500 with a byte check at the merge point); either failing closes the line"
+ },
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "budget": "about 20 min GPU for step 1, then about 75 min G2 and 40 min num-4L on GO; queue r after queue q",
+ "expected": "inference only: kl.max ratio about 1.2-1.6 (pass) and -5% to -5.5% at 32768; a pass on set B is one position's worth of evidence, so G2 and num-4L carry the real weight"
+}
