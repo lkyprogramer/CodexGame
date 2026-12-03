@@ -1,0 +1,28 @@
+{
+ "stage": "K22-I (v3.0.131): bit-identical savings in the prefill elementwise kernels: ctrl_apply + rms_q8 of the prefill loop controllers fused (astral_ink_ctrl_rms_q8), attn_prep's dead f32 K / V copy, mix_rms_q8's dead mixed rows and the unread normed[j > 0] rows dropped",
+ "frozen": "2026-12-03 16:19Z, before any run of the candidate (built only). Thresholds fixed before results",
+ "evidence_before": "queue g profile of main 7bdc123 at 32,768 (tools/k22/results/k22ge_20261203T134516Z/profile/summary_f16.json): moe_combine_t 149.7, mix_rms_q8 148.8, mix 143.1, ctrl_apply 82.1, attn_prep 74.6, rms_q8 73.5 ms (about 15% of 4,489.7 ms). A read-only subagent mapped producers and consumers in 7bdc123 (crates/model/src/inkling.rs); the claims used here were checked in the source: mixed / m written by mix_rms_q8 are read only by the probe (armed only when ntok == 1, model 2058, 2357); the f32 K / V attn_prep writes for ntok > 1 go to s.attn / s.o (model 2226), which the attention (2283 / 2306) and the output projection (2316) overwrite with nothing reading them in between; normed[j] is read for j = 0 (sink 2189, taps 2142) and for ik / iv only by the conv-tap projections (2191-2192, only when k_conv_proj and v_conv_proj exist); inputs[j] and ctmp are read only by the rms_q8 after them and by the probe (decode path)",
+ "candidate": "fork branch k22i-elem 06a8500 (main 7bdc123 + one commit), built in scratch/k22i into runs/k22/astral-k22i-06a8500 (cc9f1c1e...); ptxas sm_89: ctrl_rms_q8 33 registers (rms_q8 33), no spills; cargo fmt applied, clippy 34 warnings for kernels + model + testing as on 7bdc123",
+ "base": "main 7bdc123, runs/k22/astral-k22ge-7bdc123 (f641cf30...)",
+ "bit_identity_argument": "ctrl_rms_q8 computes each control value with ctrl_apply's expression and keeps it in the thread that rms_q8 would give that column in both of its loops (tid + k * blockDim, blockDim as rms_q8), so the sum of squares, block_sum, the scale, the product with w and the q8 blocks are the same operations in the same order on the same floats; the selftest compares it bit for bit (y, int8 values, scales) with ctrl_apply + rms_q8 on three shapes. The other changes only drop stores no later kernel reads; the prefill logits files and the decode / verify paths (t45_sha) check it end to end",
+ "scope": "prefill only (ntok > 1 and not a small batch for the fused controllers; ntok > 1 for the stores); decode and 2-8 row verify unchanged except that attn_prep / mix_rms_q8 / rms_q8 skip the same dead stores in small batches; debug taps keep the old launches; no runtime switch (the base binary is the fallback)",
+ "harness": "K22_LENGTHS='2048 32768 130944' K22_ROUNDS=5 K22_SUM=k22i_sum.py K22A_CONTRACT=k22i_contract.json k22a_s1.sh BASE CANDIDATE, then (exploration, any verdict) K22N_ARMS=f16 k22n_s0.sh CANDIDATE",
+ "gates": {
+  "ident": "dump-final-logits prefill, f16 2048 4097 32768 65536 and KV8 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 115 / 115 (112 of main + 3 ctrl_rms_q8 cases)",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm",
+  "time": "5 rounds, alternating arm order: KEEP needs median(candidate) <= median(base) at 2048, a median gain >= 1.0% at 32768, and at 130944 median(candidate) <= median(base) + the larger spread"
+ },
+ "thresholds_why": "the estimate is 130-200 ms at 32,768 if every dropped byte were DRAM traffic and less if it hit L2 (ctrl_apply and rms_q8 read mostly from L2): 1.0% (about 45 ms) is the part that must show to be worth the extra kernel",
+ "verdict": {
+  "KEEP": "all gates: G2 (g2_candidate.sh) on the candidate; merging needs the combined build with whatever else is merged by then validated first",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "expected": "inference only: 32,768 -1.5% to -3%, 2048 -1% to -3%, 130,944 -0.5% to -1.5%",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "queue": "queue 2026-12-03l on the 4090, after queue k",
+ "budget_gpu_h": 1.8
+}

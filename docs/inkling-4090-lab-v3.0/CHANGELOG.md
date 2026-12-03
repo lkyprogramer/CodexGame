@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.131 · 2026-12-03
+
+- **K22-I 合同（运行前提交）**：fork `k22i-elem` `06a8500`，预填逐元素 kernel 的逐位一致精简。改动包括 `ctrl_apply` + `rms_q8` 合并为 `astral_ink_ctrl_rms_q8`（selftest 新增 3 个逐位用例），以及去掉 `attn_prep`、`mix_rms_q8` 和未被读取的 `normed[j > 0]` 的死写。判定脚本 `k22i_sum.py` 与测试；queue l 排在 queue k 之后。
+
 ## v3.0.130 · 2026-12-03
 
 - **K22-N2 默认切换（运行前提交）**：fork `k22n2-default` `d6b66db`，Inkling 模型默认使用 f16 累加（`ASTRAL_F16ACC=0` 可关闭），`Gemv::new` 仍默认 f32。检查脚本 `n2_flip.sh` 与 `n2_flip_sum.py`（含测试）；合同追加 `default_switch_v3_0_130`；queue k 排在 queue j 之后，前提是 G2 与 num-4L 都通过。
