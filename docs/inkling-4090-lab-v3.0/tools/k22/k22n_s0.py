@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """K22-N1 step 0 (k22n_s0_contract.json; exploration, the decision is G2): GPU time of one eager nsys trace per kernel and
 per prefill GEMM family, keyed "<weight type> <kernel>": mma / mma2 read int8 activations (ASTRAL_MMA_INT8=1), mma3 / mma4
-read the f16 plane; the split-K helpers are one family. usage: k22n_s0.py TRACE.sqlite > summary.json"""
+read the f16 plane, mma4i (K22-N1 step 1) the int8 planes; the split-K helpers are one family. usage: k22n_s0.py TRACE.sqlite > summary.json"""
 import json
 import re
 import sqlite3
 import sys
 
-GEMM = re.compile(r"gemm_(q8_0|nvfp4)_(mma\d?)(_situ)?$")
+GEMM = re.compile(r"gemm_(q8_0|nvfp4)_(mma\d?i?)(_situ)?$")
 SPLIT = ("astral_sum_splits_f32", "astral_zero_f32")
 
 

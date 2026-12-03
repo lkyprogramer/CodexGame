@@ -17,6 +17,8 @@ class Summary(unittest.TestCase):
         self.assertEqual(S.family("astral_gemm_q8_0_mma2"), "q8_0 mma2")
         self.assertEqual(S.family("astral_gemm_nvfp4_mma"), "nvfp4 mma")
         self.assertEqual(S.family("astral_gemm_nvfp4_mma4_situ"), "nvfp4 mma4_situ")
+        self.assertEqual(S.family("astral_gemm_q8_0_mma4i"), "q8_0 mma4i")
+        self.assertEqual(S.family("astral_gemm_nvfp4_mma4i"), "nvfp4 mma4i")
         self.assertEqual(S.family("astral_sum_splits_f32"), "split-k helpers")
         self.assertIsNone(S.family("astral_gemm_nvfp4_wgmma2"))
         self.assertIsNone(S.family("astral_ink_mix"))

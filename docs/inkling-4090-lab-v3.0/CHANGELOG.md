@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.124 · 2026-12-03
+
+- **N1 第 0 步剖析的 harness 缺陷**：`k22n_s0.sh` 漏了 `--cuda-graph-trace=node`，queue y 的 trace 里没有 kernel 表，两份汇总失败。eager 预填 f16 5.083 s、int8 6.038 s 已记录；G2 不受影响。已修 `k22n_s0.sh`（另加 `K22N_ARMS`）、`k22n_s0.py`（mma4i 家族）和尚未运行的 `k22e_s0.sh`。queue n 在 s1 之后对候选做三臂剖析。另在 07 的顺序行记下 LPW 后续规划。
+
 ## v3.0.123 · 2026-12-03
 
 - **LPW03 评测（queue v）判 SIGNAL，但证据弱**：sidecar 各门通过。screen 256 题 R_E 3 下 B0 / S11 / W31 为 82.42% / 82.81% / 86.33%，W31 − S11 +3.52 pp（门 ≥ +2.0）。单侧 p = 0.054，95% CI [−0.69, +8.31] pp。R_E 1 下 W31 − S11 +5.47 pp（p = 0.017）。dev 128 题上 W31 比 S11 少对 1 题，未复现。回执在 `tools/t52/results/eval_20261203T065449Z/`。H1 确认另立合同。
