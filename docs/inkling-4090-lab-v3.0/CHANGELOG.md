@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.123 · 2026-12-03
+
+- **LPW03 评测（queue v）判 SIGNAL，但证据弱**：sidecar 各门通过。screen 256 题 R_E 3 下 B0 / S11 / W31 为 82.42% / 82.81% / 86.33%，W31 − S11 +3.52 pp（门 ≥ +2.0）。单侧 p = 0.054，95% CI [−0.69, +8.31] pp。R_E 1 下 W31 − S11 +5.47 pp（p = 0.017）。dev 128 题上 W31 比 S11 少对 1 题，未复现。回执在 `tools/t52/results/eval_20261203T065449Z/`。H1 确认另立合同。
+
 ## v3.0.122 · 2026-12-03
 
 - **K22-N1 第 1 步候选（运行前提交）**：fork 分支 `k22n1-mma4i` 的 `565e2e8` 和 `f80d80f` 新增 128 × 128 的 int8 激活 GEMM（mma4i），与 mma2 逐位一致，只在 `ASTRAL_MMA_INT8` 下启用。SASS 中 mma2 每条 IMMA 带 4 条 I2F；mma4i 在累加器里预置 `0x4B400000`，再用 FADD 精确换出整数，I2F 降为 0。新增 `tools/k22/k22n_s1.sh`、`k22n_s1_sum.py`、测试、合同，以及 `tools/t25/t25e_candidate.sh`（对候选跑 num-4L E 集）。排 queue n（y 之后、w 之前）；顺序记入 07。
