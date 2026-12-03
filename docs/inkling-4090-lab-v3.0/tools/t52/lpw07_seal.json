@@ -1,0 +1,32 @@
+{
+ "task": "T52 LPW07 sealed test set (v3.0.127): the frozen independent blind test that the H1 confirmation of the LPW v1 doc (6.3, 10.2) needs",
+ "frozen": "2026-12-03, before any model has seen a problem of it",
+ "generator": {
+  "file": "tools/t52/lpw_data3.py",
+  "sha256": "f0b2ffc6735d3b6a7f6f25f3ffd57d0d20f4f519351b719c1cec13802c143a13",
+  "seed": 20261204,
+  "depends_on": {
+   "tools/t52/lpw_data2.py": "5777e54c2f5e96d943b5f7d701d3d7617d99b2726735da172119fce6498a7585",
+   "tools/t52/lpw_data.py": "25f05b94fc95839f4e467c7a65ae165e55041e49142e377600545eeeeb9d2957"
+  }
+ },
+ "build": {
+  "command": "python3 -IB tools/t52/lpw_data3.py build OUT.json",
+  "sha256": "721f67b9efba2d1107120055fee9008a5a684501464b162a963898a6ad635925",
+  "problems": 768,
+  "families": {
+   "code": 288,
+   "math": 192,
+   "struct": 192,
+   "retr": 96
+  },
+  "groups": "code: 280 pipeline signatures (at most 2 problems each, 183 Java / 105 Python); math: M_sumdiv, M_primes, M_arith, M_trailing, M_lattice, M_collatz; struct: S_flight, S_invoice, S_sensor, S_grades, S_tool3; retr: Q_project, Q_agesum, Q_ext"
+ },
+ "checks": "lpw_data3.py selftest PASS on the control machine: deterministic, counts, unique ids and prompts; no code signature, template name, prompt or digit-free skeleton shared with any split of lpw_data2 (and no template name with lpw_data); code keys from the reference source equal the independent interpreter on the tests and 200 random inputs per problem, Java keys in int range; math keys equal a second algorithm; struct / retrieval keys equal a re-derivation from the prompt text; lpw_data2.score passes the gold and fails empty / corrupted answers (struct: one wrong field). Not yet run: the Java / Python sandbox scoring of the code golds on 29 (lpw_data2's javacheck covers every operation of the shared table)",
+ "size_why": "LPW v1 doc 10.3: n = (1.645 + 0.842)^2 q / d^2 for one-sided 5% and 80% power; LPW03's screen had 25 discordant problems of 256 between W31 and S11 (q about 0.098), so 768 problems detect about +2.8 pp, 512 about +3.4 pp. Groups (code signatures, templates) are the bootstrap units",
+ "rules": [
+  "the set is built only by the confirmation run (or by a validation job that does not show any problem to a model) and is never used for training, teacher generation, tuning, dev decisions or checkpoint choice",
+  "the hash above must match at that run; any change to the generator or its dependencies means a new set and a new seal",
+  "the confirmation contract (LPW07: W31 vs S11 with the same 3 seeds, matched problems, R_E 3 primary) is frozen before the set is opened"
+ ]
+}

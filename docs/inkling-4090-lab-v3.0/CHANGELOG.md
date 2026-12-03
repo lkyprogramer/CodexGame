@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.127 · 2026-12-03
+
+- **LPW07 封存测试集**：`tools/t52/lpw_data3.py`（768 题，code / math / struct / retr 为 288 / 192 / 192 / 96；code 签名、模板名、题面和骨架都不与 lpw_data2 / lpw_data 重合；答案经独立复核；控制机 selftest PASS）和 `tools/t52/lpw07_seal.json`（生成器与 build 哈希 `721f67b9…`、题量依据、使用规则）。
+
 ## v3.0.126 · 2026-12-03
 
 - **K22-N2 合同（FP16 累加，N1 登记的对照）**：控制机误差估算 `tools/k22/n2_err_sim.py`（每 64 个 k 回写 f32 的误差约为 int8 激活的 1/30）；第 0 步微基准 `n2_mma_bench.cu` / `n2_s0.sh` / `n2_s0_sum.py`；第 1 步 `n2_s1.sh` / `n2_s1_sum.py`；测试 `test_n2_s0.py`、`test_n2_s1.py`；合同 `k22n2_contract.json`。fork 分支 `k22n2-f16acc` `5944e0c`（`ASTRAL_F16ACC=1`，默认关闭）。排 queue h，在 queue g 之后运行。
