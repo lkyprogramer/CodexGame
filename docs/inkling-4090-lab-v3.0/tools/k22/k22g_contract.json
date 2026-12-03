@@ -1,0 +1,26 @@
+{
+ "stage": "K22-G (v3.0.112): the rel_bias rows of an f16 prefill attention tile staged in shared memory (cp.async with the K / V tile, 20-float rows) instead of four __ldg float4 per (query, key) element",
+ "frozen": "2026-12-03, before any build or run of the candidate. Thresholds fixed before results",
+ "evidence_before": "queue r profile of main cbf2b7a (tools/k22/results/s0_20261203T002228Z): sliding-window attention (astral_ink_attn_prefill on the SWA layers) 7.4% / 6.1% of prefill kernel time at 32,768 / 130,944 at 43.7 / 43.4 TFLOP/s, against 116.8 / 132.3 for global attention, whose tiles mostly skip the bias (K22-A bulk path). Source facts: rel_extent = window = 1024, so every SWA element computes the 16-term bias; a warp's lanes read about 14 consecutive rel_bias rows (64 B each) per load instruction",
+ "candidate": "fork branch k22g-bias-smem c0cc967 (on main cbf2b7a), built by queue w into runs/k22/astral-k22g-c0cc967 from the committed tree; ptxas sm_89: f16 kernel 214 registers (main 216), no spills, 45,056 B shared (main 34,816; two blocks per SM still fit); KV8 kernel unchanged (255 registers, 34,816 B, no spills)",
+ "base": "main cbf2b7a, runs/k22/astral-k22b-cbf2b7a (b0f6f0de..., the binary installed in the 4090 main tree)",
+ "bit_identity_argument": "the staged rows are byte copies of rel_bias rows dlo..dhi, which cover every distance qp - key (qp in [first, last], key in [kb, kb + 64), below extent) the tile's logits read; each element's bias is the same 16 fmaf in the same order on the same floats; bulk tiles are unchanged",
+ "scope": "astral_ink_attn_prefill (f16 caches: sliding-window layers at every length, global layers below the KV8 switch); astral_ink_attn_prefill_kv8, decode and verify kernels unchanged; no runtime switch (the base binary is the fallback)",
+ "harness": "K22_LENGTHS='2048 32768 130944' K22_ROUNDS=5 K22_SUM=k22g_sum.py K22A_CONTRACT=k22g_contract.json k22a_s1.sh BASE CANDIDATE",
+ "gates": {
+  "ident": "dump-final-logits prefill, f16 2048 4097 32768 65536 and KV8 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 110 / 110",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm",
+  "time": "5 rounds, alternating arm order: KEEP needs median gain >= 0.5% at 2048 and >= 1.5% at 32768, and at 130944 median(candidate) <= median(base) + the larger spread"
+ },
+ "verdict": {
+  "KEEP": "all gates: G2 (g2_candidate.sh) on the candidate; merging with other K22 steps needs a combined build validated first",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "expected": "inference only: if the bias loads bound the SWA kernel, staging lifts it from about 43 to 60-80 TFLOP/s: 32,768 -2% to -4%, 130,944 -1.5% to -3%, 2048 -1% to -3%",
+ "queue": "queue 2026-12-03w on the 4090, after queue v (LPW03 evaluation rerun)",
+ "budget_gpu_h": 0.6
+}

@@ -53,7 +53,11 @@ def mod(name):
     return m
 
 
-def problems():
+def problems(splits=None, limit=None):
+    """The problems of `splits` (default LPW03_SPLITS), the first `limit` of each family per split (default
+    LPW03_LIMIT, 0 = all), and the data build hash."""
+    splits = SPLITS if splits is None else splits
+    limit = LIMIT if limit is None else limit
     D2 = mod("lpw_data2")
     data = D2.build_all()
     want = json.loads((HERE / "data_contract.json").read_text())["build_sha256"]
@@ -61,11 +65,11 @@ def problems():
     if got != want:
         sys.exit(f"data build {got} differs from data_contract.json {want}")
     out = []
-    for s in SPLITS:
+    for s in splits:
         ps, seen = sorted(data[s], key=lambda p: p["id"]), {}
         for p in ps:
             seen[p["family"]] = seen.get(p["family"], 0) + 1
-            if not LIMIT or seen[p["family"]] <= LIMIT:
+            if not limit or seen[p["family"]] <= limit:
                 out.append(p)
     return out, got
 
@@ -276,7 +280,8 @@ def controls(D2, probs):
 def score(out):
     D2 = mod("lpw_data2")
     plist = problems()[0]
-    bad = controls(D2, plist)
+    # The controls always use the whole train split (v3.0.112): evaluation runs select dev or screen problems only.
+    bad = controls(D2, problems(("train",), 0)[0])
     if bad:
         sys.exit(f"scorer controls failed, nothing scored: {bad}")
     print("scorer controls ok", flush=True)

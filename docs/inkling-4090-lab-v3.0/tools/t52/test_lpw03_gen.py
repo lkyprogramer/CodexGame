@@ -97,6 +97,35 @@ class Controls(unittest.TestCase):
         self.assertEqual(len(G.controls(d, probs)), 6)
 
 
+class ScoreSplits(unittest.TestCase):
+    def test_controls_use_the_whole_train_split(self):
+        # v3.0.112 regression: lpw03_eval.sh scores dev / screen runs (LPW03_SPLITS=dev, LPW03_LIMIT=4); the scorer
+        # controls must still find their train problems (the first evaluation stopped with StopIteration).
+        class D2:
+            JAVA_HELPER = ""
+
+            def score(self, p, text):
+                return int(p["family"] != "code" or "987654" not in text)
+
+            def gold_text(self, p):
+                return "ref"
+
+        code = lambda i: {"id": i, "family": "code", "split": "train", "answer": {"lang": "python"}}
+        data = [prob("m"), prob("s", "struct"), prob("r", "retr"), code("c1"), code("c2"), prob("md", "math", "dev")]
+
+        def problems(splits=None, limit=None):
+            splits = G.SPLITS if splits is None else splits
+            return [p for p in data if p["split"] in splits], "b"
+
+        saved = (G.mod, G.problems, G.SPLITS, G.LIMIT)
+        G.mod, G.problems, G.SPLITS, G.LIMIT = (lambda name: D2()), problems, ("dev",), 4
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                self.assertEqual(G.score(d), 0)
+        finally:
+            G.mod, G.problems, G.SPLITS, G.LIMIT = saved
+
+
 class Identity(unittest.TestCase):
     def test_lock_entries_and_size_check(self):
         with tempfile.TemporaryDirectory() as d:
