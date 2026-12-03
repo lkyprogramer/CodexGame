@@ -1,0 +1,21 @@
+{
+ "stage": "K22-N3L (v3.0.138): K22-N3's f16 P V accumulation on the FP8 global K/V only (ASTRAL_ATTN_F16ACC=kv8), on main 06a8500",
+ "frozen": "2026-12-03 19:45Z, before any run of the candidate (built only). Thresholds fixed before results",
+ "evidence_before": "K22-N3 step 1 (tools/k22/results/n3_20261203T190713Z, both K/V formats): NO_BENEFIT at -1.10% / -1.43% / -4.65% (2048 / 32768 / 130944; the 32768 gate was 2%), default logits byte-identical, tokens equal to base's in every timed run, f16acc logits max |d| 0.50-1.99 (f16) and 0.87-2.74 (kv8) with argmax unchanged. At 130944 the FP8 global attention dominates (estimate: global 8 executions about 0.84 PFLOP against SWA 40 executions about 0.07 PFLOP), so the gain there comes from astral_ink_attn_prefill_kv8_h (inference). T44 kl128 (tools/t44/results/kl128.txt): KV8 against f16 at 130944 KL mean 0.00492 / p99 0.0428 / 0 flips, noise (f16 with 1024-token chunks) 0.00330 / 0.0282 / 1 flip",
+ "candidate": "fork branch k22n3l-kv8 12b7613 (main 06a8500 + one commit: cherry-pick of 88284c8 without K22-H, plus the kv8 mode: ASTRAL_ATTN_F16ACC=kv8 uses astral_ink_attn_prefill_kv8_h only, =1 both as K22-N3, unset the unchanged kernels), built in scratch/k22n3l into runs/k22/astral-k22n3l-12b7613 (f7828956...); ptxas sm_89: kv8_h 255 registers, f16_h 244, attn_prefill 214, attn_prefill_kv8 255, no spills; SASS of astral_ink_attn_prefill and astral_ink_attn_prefill_kv8 identical to main 06a8500's instruction for instruction (2760 and 4024 lines)",
+ "base": "main binary runs/k22/astral-k22i-06a8500 (cc9f1c1e...)",
+ "steps": [
+  "n3l_s1.sh BASE CAND: prefill logits of base / cand / cand_h (k22a_s1 manifests; f16 2048 / 4097 / 32768 / 65536, kv8 65537 / 130944 / 200704 with ASTRAL_KV8=1); selftest and t45_sha of CAND; the T44 long-context KL check at 8192 and 130944 (CAND: f16, kv8, kv8h, f16t1k; last 1023 positions after a batched prefill to L - 1024); prefill timing of base / cand / h at 2048, 32768, 130944, 200704 (KV8 above 65,536), 5 rounds in rotating order; n3l_s1_sum.py"
+ ],
+ "gates": {
+  "INVALID": "a dump, KL or timed run with rc != 0 or the wrong prompt length; a missing pair, length, round or KL pair; a KL pair with other than 1023 positions",
+  "FAIL": "default logits (base vs cand) differ in any file; the kv8 mode changes any f16-manifest file (cand vs cand_h, 2048-65536); selftest not 115 / 115 or f16acc GEMM cases present; t45_sha fails; the greedy tokens of an arm differ between rounds; at 8192 or 130944: kv8h KL mean > 2 x f16t1k's, kv8h p99 > 2 x f16t1k's, kv8h mean > 1.25 x kv8's, or kv8h flips at margin 0.5 more than max(kv8's, f16t1k's)",
+  "KEEP": "none of the above and, on medians of 5 rounds: h at least 3% faster than base at 130944 and at 200704; h not slower than base plus the largest spread at 2048 and 32768; cand not slower than base plus the largest spread at any length",
+  "NO_BENEFIT": "otherwise"
+ },
+ "thresholds_why": "KL: 2 x the same-precision noise is the num-3 / num-4L ratio limit; 1.25 x KV8's own deviation keeps the added error a small part of what T44 accepted (1.25 x 1.49 = 1.86 x noise, under 2). Speed: N3 measured -4.65% at 130944; 3% at both long lengths is the part that must hold",
+ "validation_route": "decision (v3.0.138, under the user's standing permission to switch the long-context rule): G2 (contexts up to 16K) and num-4L set E (documents of up to 24,000 characters, about 6K-8K tokens) never use FP8 K/V, which is on only above 65,536 by the lab's convention and forced above 132,096, and step 1 proves the kv8 mode byte-identical on every f16 manifest. They cannot judge this candidate; the T44 KL check above replaces num-4L for it. After KEEP: a default-switch commit (kv8 mode on by default, ASTRAL_ATTN_F16ACC=0 opting out), its flip check (as n2_flip.sh) and one G2 of that binary as a build check, then the merge",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "budget": "about 45 min GPU (the 200704 timing is about 15 min of it), queue q after queue p",
+ "expected": "inference only: -4% to -5% at 130944, -5% to -7% at 200704; KL increase small (P V of each 64-key tile summed in f16 and flushed to f32)"
+}
