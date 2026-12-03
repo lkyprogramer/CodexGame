@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.121 · 2026-12-03
+
+- **K22-C + K22-D 合入 main**（queue u）：组合分支 `08f0ab4` 的构建 `161f3575…` 通过 selftest、t45_sha 和完整 G2，fork `main` 从 `cbf2b7a` 快进到 `08f0ab4`，29 的主树与主二进制同步更新，旧二进制留作备份。回执在 `tools/k22/results/merge_08f0ab4/`。
+
 ## v3.0.120 · 2026-12-03
 
 - **K22-D G2 PASS**（queue t）：候选 `35e85396…` 的完整 G2 退出 0，V4 KL 均值 0.00198，驱动指纹不变。回执在 `tools/k22/results/k22d_20261203T040024Z/g2/`。queue u 开始验证 C + D 组合分支（构建 `161f3575…`，selftest 110 / 110）。
