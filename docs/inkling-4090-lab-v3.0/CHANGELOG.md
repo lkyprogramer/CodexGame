@@ -3,7 +3,7 @@
 ## v3.0.136 · 2026-12-03
 
 - **K22-I 第 1 步 KEEP**：预填逐元素 kernel 逐位一致地精简后，三个长度分别快 2.55%、1.65%、1.17%，selftest 115 / 115；剖析的 kernel 总时间少 73.9 ms。G2 进行中。回执在 `tools/k22/results/k22i_20261203T173330Z/`。
-- **K22-N2b 合同（运行前提交）**：fork `k22n2b-split` `6fdc393`，`ASTRAL_F16ACC=fp4|q8` 只开一族 GEMM 的 f16 累加。脚本 `n2b_t20.sh` 只重跑 T20 B 组的 num-3，以 main 和 N2 的 G2 结果作逐字节对照，再做计时。判定 `n2b_sum.py` 及其测试已写好，queue n 排在 queue m 之后。
+- **K22-N2b 合同（运行前提交）**：fork `k22n2b-split` `6fdc393`，`ASTRAL_F16ACC=fp4|q8` 只开一族 GEMM 的 f16 累加。脚本 `n2b_t20.sh` 只重跑 T20 B 组的 num-3，以 main 和 N2 的 G2 结果作逐字节对照，再做计时。判定 `n2b_sum.py` 及其测试已写好，queue p 排在 queue m 之后（上午已用过字母 n）。
 
 ## v3.0.135 · 2026-12-03
 
