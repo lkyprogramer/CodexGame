@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.119 · 2026-12-03
+
+- **K22-F 候选（运行前提交）**：fork 分支 `k22f-ctrl-fuse` `6cbd498` 把 controller 的 gain / forget GEMM 与 `ctrl_apply` 融成 `astral_ink_ctrl_gf2`，不再写回 gf，应逐位一致。新增 `tools/k22/k22f_sum.py`、测试与合同。基线为 queue u 的 C + D 组合二进制；排 queue z（y 之后）。
+
 ## v3.0.118 · 2026-12-03
 
 - **K22-D KEEP**（queue t）：`sgemm_tn2` 候选 `35e85396…` 的 7 个预填 logits 文件与基线逐字节一致，selftest 和 t45_sha 通过；预填中位数 2048 −4.56%、32,768 −4.66%、130,944 −3.65%。回执在 `tools/k22/results/k22d_20261203T040024Z/`。G2 在跑。

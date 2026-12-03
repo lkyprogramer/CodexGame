@@ -1,0 +1,26 @@
+{
+ "stage": "K22-F (v3.0.119): the gain / forget GEMM of the prefill loop controller (ctrl_t) fused with astral_ink_ctrl_apply (astral_ink_ctrl_gf2), bit-identical to the GEMM plus the apply kernel",
+ "frozen": "2026-12-03, before any build or run of the candidate. Thresholds fixed before results",
+ "evidence_before": "queue r profile of main cbf2b7a (tools/k22/results/s0_20261203T002228Z): astral_ink_ctrl_apply 82.3 ms of 5,028.9 ms kernel time at 32,768 (1.64%); 96 ctrl_t calls per 2,048-token chunk (core layers 6-17, passes 2 and 3, four controllers per visit), each writing gf (2,048 x 4,608 floats, 37.7 MB) that only the apply kernel reads. K22-C saved about 2/3 of the time of the kernels it replaced",
+ "candidate": "fork branch k22f-ctrl-fuse 6cbd498 (on k22cd-merge 08f0ab4 = main cbf2b7a + K22-C + K22-D), built by queue z into runs/k22/astral-k22f-6cbd498 from the committed tree; ptxas for astral_ink_ctrl_gf2 recorded by queue z before the build (no spills required, else INVALID)",
+ "base": "the combined K22-C + K22-D build runs/k22/astral-k22cd-08f0ab4 made by queue u; queue z requires queue u's G2 to have passed and checks the base hash against the one queue u logged",
+ "bit_identity_argument": "per gain / forget value the same loads (the row scale of 1.0f in sgemm_tn2 mode 0 is exact and left out), the same fmaf chain over k ascending from 0.0f in one K split, and the epilogue evaluates the apply expression of astral_ink_ctrl_apply, (c - tanhf(f) * c) + tanhf(g) * msg, on those values; gf (s.gu) is scratch that nothing reads after ctrl_t",
+ "routing": "InklingOps::ctrl_t takes the fused kernel when ASTRAL_CTRL_FUSE is not 0, the K22-D kernels are on (sgemm2), dim % 32 == 0, rank % 32 == 0 and the cd and W rows are 16-byte aligned (dim 2,304 and rank 64 in A1). Only prefill reaches ctrl_t (ntok > 8); decode and verify use ctrl_down / ctrl_combine",
+ "harness": "K22_LENGTHS='2048 32768 130944' K22_ROUNDS=5 K22_SUM=k22f_sum.py K22A_CONTRACT=k22f_contract.json k22a_s1.sh BASE CANDIDATE",
+ "gates": {
+  "ident": "dump-final-logits prefill, f16 2048 4097 32768 65536 and KV8 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 112 / 112 (the 110 cases of the base plus two K22-F cases: fused against GEMM + apply bit for bit at 64 and 45 tokens)",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm",
+  "time": "5 rounds, alternating arm order: KEEP needs median gain >= 0.5% at 2048 and >= 1% at 32768, and at 130944 median(candidate) <= median(base) + the larger spread"
+ },
+ "verdict": {
+  "KEEP": "all gates: G2 (g2_candidate.sh) on the candidate; then fork main moves to the candidate only after the combined C + D main is in place",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run, or ptxas reports spills for astral_ink_ctrl_gf2"
+ },
+ "expected": "inference only: 32,768 -1% to -2% (the apply kernel, 1.64%, times the K22-C ratio of 2/3, plus the gf stores of the GEMM)",
+ "queue": "queue 2026-12-03z on the 4090, after queue y (K22-N1 step 0)",
+ "budget_gpu_h": 1.8
+}
