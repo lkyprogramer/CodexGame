@@ -40,5 +40,16 @@
  "stop": "exit 3 anywhere (driver guard): stop and notify the user",
  "risks": "inference, unmeasured: (1) an f16 stage sum above 65,504 becomes inf (then NaN): NVFP4 is shifted by 2^-10; Q8_0 weights are bounded by their block maximum and the activations come out of RMSNorm, attention or SiTU (|SiTU| <= beta * lb), so overflow needs |x| in the thousands; G2 and num-4L would show it as failures. (2) num-3 set B is where N1 failed; the estimated error is 1/30 of N1's, i.e. about 1/1000 of its KL contribution if KL scales with the square. (3) the fragments of 4 k-steps add about 16 registers per thread (ptxas recorded); occupancy could eat part of the gain",
  "budget": "step 0 about 3 min; step 1 about 1 h (dumps, selftest, t45, 45 timed runs), G2 about 75 min, num-4L about 40 min: about 3 GPU h, queue h after queue g",
- "expected": "inference: if the f16acc kernels run 1.3-1.5x the f32 ones, prefill at 32,768 drops by roughly 9-14%"
+ "expected": "inference: if the f16acc kernels run 1.3-1.5x the f32 ones, prefill at 32,768 drops by roughly 9-14%",
+ "amendment_v3_0_128": {
+  "frozen": "2026-12-03 15:26Z, after step 0 (GO) and the ptxas INVALID of step 1's first attempt, before any build or run of the new candidate",
+  "facts": [
+   "step 0 (queue h, tools/k22/results/n2s0_20261203T152031Z): medians of best f32acc 181.8, f16acc 363.4 (2.00x), f16flush 324.8 (1.79x), int8 726.3 TFLOP/s (4.00x); SASS HMMA.16816.F32 / HMMA.16816.F16 / IMMA.16832.S8.S8 as intended: GO",
+   "step 1 first attempt (5944e0c): ptxas spilled 4 bytes in astral_gemm_q8_0_mma4h (128 registers, the cap of __launch_bounds__(256, 2)); INVALID by the ptxas gate, nothing built or timed"
+  ],
+  "change": "CAND becomes fork k22n2-f16acc b4df56e (5944e0c + one commit): the f16acc Q8_0 form runs each 64-wide stage as two halves of 32 k (one Q8_0 scale block each), each flushed to the f32 accumulators, reads its token rows per stage and loads the stage's scales at the top of the stage; ptxas: q8_0_mma4h 125 registers, nvfp4_mma4h 110, nvfp4_mma4h_situ 112, no spills; the f32 forms unchanged (124 / 100 / 93 registers)",
+  "unchanged": "BASE (main 7bdc123's executable f641cf30..., now also fork main), steps after the build, every gate and threshold of step 1 and the numerics rule",
+  "numerics_note": "the Q8_0 f16 sums now hold 32 products instead of 64 (a smaller rounding error than the estimate for 64)",
+  "queue": "queue i (no wait: the GPU is idle): ptxas gate, build into runs/k22/astral-k22n2-b4df56e, n2_s1.sh, KEEP -> G2 with ASTRAL_F16ACC=1 -> num-4L with ASTRAL_F16ACC=1"
+ }
 }

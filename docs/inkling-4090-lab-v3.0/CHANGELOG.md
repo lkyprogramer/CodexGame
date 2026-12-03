@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.128 · 2026-12-03
+
+- **K22-G + K22-E 合入 main**：组合分支 `7bdc123` 判 KEEP（相对 `08f0ab4`：−5.24% / −5.34% / −3.68%），G2 PASS；fork main 快进到 `7bdc123`，29 的主二进制换成 `f641cf30…`。回执在 `tools/k22/results/k22ge_20261203T134516Z/` 和 `merge_7bdc123/`。
+- **K22-N2**：第 0 步 GO（f16acc 2.00×、每 4 次回写 1.79×、int8 4.00× f32acc）；第 1 步首次尝试因 ptxas 溢出判 INVALID，修复提交 `b4df56e`；合同追加修订 `amendment_v3_0_128`，在 queue i 重跑。
+
 ## v3.0.127 · 2026-12-03
 
 - **LPW07 封存测试集**：`tools/t52/lpw_data3.py`（768 题，code / math / struct / retr 为 288 / 192 / 192 / 96；code 签名、模板名、题面和骨架都不与 lpw_data2 / lpw_data 重合；答案经独立复核；控制机 selftest PASS）和 `tools/t52/lpw07_seal.json`（生成器与 build 哈希 `721f67b9…`、题量依据、使用规则）。
