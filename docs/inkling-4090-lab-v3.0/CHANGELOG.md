@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.111 · 2026-12-03
+
+- **LPW03 首轮训练完成**（queue l）：E-S11、E-W31 两臂 RESULT PASS，训练分别 2,713 s 和 2,889 s，冻结权重不变，导出可逐位重载。dev NLL（监测）两臂都在本臂教师的轨迹上降得最多。回执在 `tools/t52/results/train_20261203T002359Z/`，LoRA 只记哈希。queue m 的评测已开始，零 B 门已过。
+
 ## v3.0.110 · 2026-12-03
 
 - **K22-D 候选（运行前提交），更正 v3.0.109 的排序**：v3.0.109 只把 `sgemm_tn` 的出路记成“换张量核、有损、暂缓”，没检查 kernel 本身。实际上它是朴素的 32 × 32 块（每线程 2 × 2 输出、加载不重叠），承担预填循环控制器（每 2048 token 块 96 个 `ctrl_t`）和 router，按 FLOP 折算约 10 TFLOP/s。新 kernel `astral_ink_sgemm_tn2`（32 × 64 块、每线程 4 × 4、寄存器预取）的每个输出仍是同一条 fmaf 链，应逐位一致。fork 分支 `k22d-sgemm2` `aa353e9`，[合同](tools/k22/k22d_contract.json)：2048、32,768 各快 ≥ 2%，130,944 不变慢。排在 queue t；queue u 在 K22-C 和 K22-D 都通过时验证组合分支 `k22cd-merge` `08f0ab4`。
