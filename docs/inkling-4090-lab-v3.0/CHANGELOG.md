@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.143 · 2026-12-03
+
+- **K22-N2c G2 PASS**：`ASTRAL_F16ACC=fp4h32` 下 G2 各项全部通过，T20 B 组 prefill 的 kl.max 比值为 1.02。num-4L 进行中，queue o（N3L 合入）和 queue a（N2c 合入检查）排在其后。回执在 `tools/k22/results/n2c_20261203T204254Z/g2/`。
+
 ## v3.0.142 · 2026-12-03
 
 - **K22-N2c 合入检查（运行前冻结）**：N2c 已 rebase 到含 N3L 的 `1c8787f`，得到 `3efd423`；默认切换为 `23b9c11`。`n2cm_check.sh` 检查三组逐字节对照（与原 N2c 的承接、默认切换、关闭开关）、selftest 117 / 117、t45_sha，以及长上下文 GEMM KL（不超过 f32 分块噪声的 2 倍）。检查通过后跑一次 G2 再合入。判定 `n2cm_sum.py` 及测试已写好。queue a 只在 N2c 的 G2 和 num-4L 都通过时运行。
