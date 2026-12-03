@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.120 · 2026-12-03
+
+- **K22-D G2 PASS**（queue t）：候选 `35e85396…` 的完整 G2 退出 0，V4 KL 均值 0.00198，驱动指纹不变。回执在 `tools/k22/results/k22d_20261203T040024Z/g2/`。queue u 开始验证 C + D 组合分支（构建 `161f3575…`，selftest 110 / 110）。
+
 ## v3.0.119 · 2026-12-03
 
 - **K22-F 候选（运行前提交）**：fork 分支 `k22f-ctrl-fuse` `6cbd498` 把 controller 的 gain / forget GEMM 与 `ctrl_apply` 融成 `astral_ink_ctrl_gf2`，不再写回 gf，应逐位一致。新增 `tools/k22/k22f_sum.py`、测试与合同。基线为 queue u 的 C + D 组合二进制；排 queue z（y 之后）。
