@@ -1,0 +1,19 @@
+{
+ "stage": "K22-A step 2a, step 0 (v3.0.146): would INT8 Q K^T (K re-quantised from the KV8 e4m3 cache per tile, Q per head) keep the attention close to what the KV8 cache already gives, with or without K smoothing",
+ "frozen": "2026-12-03 23:50Z, before any run of the probe (built only). Thresholds fixed before results",
+ "evidence_before": "research/20261203/attn-lowprec.md (S69): SageAttention's measurements favour INT8 over e4m3 for Q K^T on the 4090 (Q K^T cos 99.54% against 92.83%, 4x against 2x the f32-accumulating rate); K smoothing matters for some models and not for Llama2. Inkling's global layers have no RoPE, q and k clipped to norm 22.63 (q times tau); no data on its K channel outliers",
+ "probe": "fork branch k22a2-qksim eca061b (1c8787f + one commit: ASTRAL_TRACE_QK=1 adds qk_sim to the trace probe's attention record on global layers, read-only; unit test of the e4m3 rounding passes; clippy adds no warning), built into runs/k22/astral-k22a2p-eca061b (2b5eb6d7...). Forms against the exact f64 attention over the f16 cache, V exact: kv8 (e4m3 K per row and kv head, amax / 448), i8 (kv8's K to int8 per row, amax / 127; Q int8 per head), i8s (i8 after subtracting the keys' per-channel mean of kv8's K, q . mean added back), f8 (e4m3 Q per head and kv8's K)",
+ "steps": [
+  "a2_s0.sh PROBE: trace with ASTRAL_TRACE_PREFILL=1 ASTRAL_TRACE_QK=1, f16 K/V, one manifest line per length 32768, 65536, 130944 of the T17 stream (probed step at L); a2_s0_sum.py"
+ ],
+ "gates": {
+  "INVALID": "trace rc != 0; a length missing; not 8 global visits with qk_sim (24 heads each) at a length",
+  "GO_I8": "at every length, i8's mean KL (over 8 visits x 24 heads) <= 1.25 x kv8's and i8's mean attention-output error <= 1.25 x kv8's",
+  "GO_I8S": "not GO_I8; the same for i8s (the kernel then needs K smoothing)",
+  "NO_GO": "otherwise: INT8 Q K^T on the e4m3 cache adds too much; the alternatives are an int8 K cache (a KV8 format change, decode kernels and T44 again) or stopping at K22-N4"
+ },
+ "thresholds_why": "1.25 x the KV8 cache's own deviation is the ratio K22-N3L and K22-N4 allow on the full-model KL; here it applies to the attention of each global head at one position, a stricter, local view. The final word stays with the T44 KL check of the kernel",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "budget": "GPU: three prefills (32768, 65536, 130944) and probed steps, about 2 min; host CPU for the probe's f64 analysis, estimated 5-15 min; queue c after queue b",
+ "expected": "inference only: i8 between 1.0 and 1.3 x kv8 (the int8 re-quantisation adds about amax / 127 / sqrt(12) per element, below e4m3's error for large elements); f8 about 2 x kv8"
+}

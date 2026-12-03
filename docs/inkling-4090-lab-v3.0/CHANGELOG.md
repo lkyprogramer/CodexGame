@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.146 · 2026-12-03
+
+- **K22-A 第 2a 步第 0 步合同（运行前冻结）**：trace 探针新增 `ASTRAL_TRACE_QK`（fork `k22a2-qksim` `eca061b`，只读），在全局层把 kv8、INT8、INT8 + smoothing、e4m3 四种 QKᵀ 与精确注意力比较，并统计 K 的通道离群程度。`a2_s0.sh` 在 32K / 64K / 128K 各探测一个位置；判定 `a2_s0_sum.py`：INT8 的平均 KL 和输出误差不超过 KV8 的 1.25 倍为 GO。queue c 排在 b 之后。
+
 ## v3.0.145 · 2026-12-03
 
 - **低精度注意力文献核实**（`research/20261203/attn-lowprec.md`，S69）：SageAttention 1/2/2++、INT-FlashAttention、FA3 FP8 与 `thu-ml/SageAttention` `cd00653` 的 sm89 kernel。结论：QKᵀ 选 INT8（精度与速率都优于 e4m3），PV 可改 FP8 加 f16 累加。K22-A 第 2 步拆为 2a / 2b，排在 K22-N4 之后。
