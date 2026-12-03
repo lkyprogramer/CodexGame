@@ -1,0 +1,26 @@
+{
+ "stage": "K22-D (v3.0.110): register-blocked f32 GEMM (astral_ink_sgemm_tn2) for the prefill loop controller (ctrl_t) and the F32 projections of 64 or more outputs (router), replacing astral_ink_sgemm_tn there",
+ "frozen": "2026-12-03, before any run of the candidate. Thresholds fixed before results",
+ "evidence_before": "queue r profile of main cbf2b7a (tools/k22/results/s0_20261203T002228Z): astral_ink_sgemm_tn 7.7% / 9.4% of prefill kernel time at 130,944 / 32,768. Source facts: per 2048-token chunk 96 ctrl_t (passes 2 and 3 of core layers 6..17, 4 per visit), each a 2048 x 64 x 4608 GEMM (8 K splits) and a 2048 x 4608 x 64 GEMM, plus 48 router GEMMs 2048 x 128 x 2304; about 300 GFLOP per chunk, so the kernel runs near 10 TFLOP/s (inference from FLOP count, 12% of the 82.6 TFLOP/s FP32 peak)",
+ "candidate": "fork branch k22d-sgemm2 aa353e9 (on main cbf2b7a), runs/k22/astral-k22d-aa353e9, sha256 35e85396654e6e9109b799e128ea77541359fc24044a0c00b47a7ce17a699e84 (built from the tree committed as aa353e9); ptxas sm_89: 79 registers, no spills, 24,576 B shared; cargo fmt and clippy add no warnings",
+ "base": "main cbf2b7a, runs/k22/astral-k22b-cbf2b7a (b0f6f0de..., the binary installed in the 4090 main tree)",
+ "bit_identity_argument": "each output is the same fmaf chain as in astral_ink_sgemm_tn: k ascending from 0.0f within the same K split, A(m, k) = a * row scale rounded before use, W(n, k) unchanged; only whole 32-blocks of K (no padding terms), and splits still go through astral_ink_sum_splits in split order",
+ "scope": "modes 0 and 2 of InklingOps::sgemm when N >= 64, K and k_per_split are multiples of 32, k_split of 4 and the rows 16-byte aligned (ctrl_t down and gain / forget, gemm_f32_det of router); sink and tap projections, mode 1, decode and small batches unchanged; ASTRAL_SGEMM2=0 restores the old kernel",
+ "harness": "K22_LENGTHS='2048 32768 130944' K22_ROUNDS=5 K22_SUM=k22d_sum.py K22A_CONTRACT=k22d_contract.json k22a_s1.sh BASE CANDIDATE",
+ "gates": {
+  "ident": "dump-final-logits prefill, f16 2048 4097 32768 65536 and KV8 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 110 / 110",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm",
+  "time": "5 rounds, alternating arm order: KEEP needs median gain >= 2% at 2048 and >= 2% at 32768, and at 130944 median(candidate) <= median(base) + the larger spread"
+ },
+ "verdict": {
+  "KEEP": "all gates: G2 (g2_candidate.sh) on the candidate; fork main moves only after G2 passes (with K22-C also KEEP: a combined build is validated first)",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "expected": "inference only: the 32 x 64 tile with 4 x 4 outputs per thread reaches 30-40 TFLOP/s on these shapes, so the kernel's share falls from 9.4% / 7.7% to about 3% / 2.5%: 32,768 -4% to -7%, 130,944 -3% to -6%, 2048 similar to 32,768",
+ "queue": "queue 2026-12-03t on the 4090, after queue s (K22-C)",
+ "budget_gpu_h": 0.6
+}

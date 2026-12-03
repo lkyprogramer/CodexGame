@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.110 · 2026-12-03
+
+- **K22-D 候选（运行前提交），更正 v3.0.109 的排序**：v3.0.109 只把 `sgemm_tn` 的出路记成“换张量核、有损、暂缓”，没检查 kernel 本身。实际上它是朴素的 32 × 32 块（每线程 2 × 2 输出、加载不重叠），承担预填循环控制器（每 2048 token 块 96 个 `ctrl_t`）和 router，按 FLOP 折算约 10 TFLOP/s。新 kernel `astral_ink_sgemm_tn2`（32 × 64 块、每线程 4 × 4、寄存器预取）的每个输出仍是同一条 fmaf 链，应逐位一致。fork 分支 `k22d-sgemm2` `aa353e9`，[合同](tools/k22/k22d_contract.json)：2048、32,768 各快 ≥ 2%，130,944 不变慢。排在 queue t；queue u 在 K22-C 和 K22-D 都通过时验证组合分支 `k22cd-merge` `08f0ab4`。
+
 ## v3.0.109 · 2026-12-03
 
 - **预填剖析与 K22-C 候选（运行前提交）**：queue r 剖析了 main `cbf2b7a`。130,944 的 kernel 时间里，NVFP4 GEMM 占 27.0%，全局注意力占 25.7%（已达 FP16 峰值的 80%），Q8_0 占 15.5%，f32 `sgemm_tn` 占 7.7%，SWA 占 6.1%；32,768 的 `situ_q8` 与 `moe_combine_t` 合计 6.25%，过了 C8 的 5% 门。按逐位一致、改动小、收益大的顺序排了下一步（见 04 的 K22 行），先做 K22-C：SiTU 与它的 int8 / f16 量化并入 gate_up GEMM 的 epilogue，省掉 `situ_q8` 和 f32 中间结果的往返。fork 分支 `k22c-situ-fuse` `12638f3`，[合同](tools/k22/k22c_contract.json)：2048 快 ≥ 1.5%、32,768 快 ≥ 2%、130,944 不变慢，逐字节一致。新增 `k22c_sum.py` 与测试，`k22b_sum.py` 可换标签复用。排在 LPW03 训练和评测（queue l、m）之后的 queue s。
