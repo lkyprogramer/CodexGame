@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.144 · 2026-12-03
+
+- **K22-N4 合同（运行前冻结）**：在 N3L 之上把 FP8 全局注意力的 QKᵀ 也改为 f16 累加（`ASTRAL_ATTN_F16ACC=kv8qk`，fork `k22n4-qk` `a16b8d4`）。qk_clip 把 |q·k| 限制在 676 以内（200K），f16 求和的舍入远小于 KV8 本身的误差。其他 4 个注意力 kernel 的 SASS 不变；新 kernel 有 40 字节溢出。脚本、判定与测试沿用 N3L，queue b 排在 queue a 之后。
+
 ## v3.0.143 · 2026-12-03
 
 - **K22-N2c G2 PASS**：`ASTRAL_F16ACC=fp4h32` 下 G2 各项全部通过，T20 B 组 prefill 的 kl.max 比值为 1.02。num-4L 进行中，queue o（N3L 合入）和 queue a（N2c 合入检查）排在其后。回执在 `tools/k22/results/n2c_20261203T204254Z/g2/`。
