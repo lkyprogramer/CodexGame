@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.109 · 2026-12-03
+
+- **预填剖析与 K22-C 候选（运行前提交）**：queue r 剖析了 main `cbf2b7a`。130,944 的 kernel 时间里，NVFP4 GEMM 占 27.0%，全局注意力占 25.7%（已达 FP16 峰值的 80%），Q8_0 占 15.5%，f32 `sgemm_tn` 占 7.7%，SWA 占 6.1%；32,768 的 `situ_q8` 与 `moe_combine_t` 合计 6.25%，过了 C8 的 5% 门。按逐位一致、改动小、收益大的顺序排了下一步（见 04 的 K22 行），先做 K22-C：SiTU 与它的 int8 / f16 量化并入 gate_up GEMM 的 epilogue，省掉 `situ_q8` 和 f32 中间结果的往返。fork 分支 `k22c-situ-fuse` `12638f3`，[合同](tools/k22/k22c_contract.json)：2048 快 ≥ 1.5%、32,768 快 ≥ 2%、130,944 不变慢，逐字节一致。新增 `k22c_sum.py` 与测试，`k22b_sum.py` 可换标签复用。排在 LPW03 训练和评测（queue l、m）之后的 queue s。
+
 ## v3.0.108 · 2026-12-03
 
 - **K22-B 合入 main**：候选 G2 PASS（71 min），fork main 非强制快进到 `cbf2b7a`，4090 主树装上 `b0f6f0de…` 并留了备份。queue r 剖析新的预填热点，之后是 LPW03 的训练与评测。

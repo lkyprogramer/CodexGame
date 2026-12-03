@@ -1,0 +1,26 @@
+{
+ "stage": "K22-C (v3.0.109): C8 epilogue fusion: SiTU and its int8 / f16 quantisation in the NVFP4 expert gate_up GEMM of prefill (astral_gemm_nvfp4_mma4_situ), replacing gemm_nvfp4_mma4 on gate_up plus astral_ink_situ_q8",
+ "frozen": "2026-12-03, before any run of the candidate. Thresholds fixed before results",
+ "evidence_before": "queue r profile of main cbf2b7a (tools/k22/results/s0_20261203T002228Z): astral_ink_situ_q8 3.27% / 2.65% of prefill kernel time at 32,768 / 130,944 and astral_ink_moe_combine_t 2.98% / 2.42%, together 6.25% / 5.07%, so the frozen C8 rule of docs/04 row K22 (gate / up activation and y kernels < 5% -> NO_BENEFIT) lets C8 go ahead; gate_up also writes 151 MB of f32 per 2048-token chunk and NVFP4 layer visit that situ_q8 reads back",
+ "candidate": "fork branch k22c-situ-fuse 12638f3 (on main cbf2b7a), runs/k22/astral-k22c-12638f3, sha256 21dd199db6275f909196dbe828c932394bbcd60253950a9f0e7f5faca2e3bc73 (built from the tree committed as 12638f3); ptxas sm_89: 93 registers, no spills, 42,496 B shared",
+ "base": "main cbf2b7a, runs/k22/astral-k22b-cbf2b7a (b0f6f0de..., the binary installed in the 4090 main tree)",
+ "bit_identity_argument": "each gate and up value is the same f16 dequantisation, m16n8k16 sequence over K from zero and matrix scale as gemm_mma4 (a weight row's position inside the MMA tile does not enter its outputs); SiTU and q8_store are the same code as inkling.cu, with no multiply-add pairs for the compiler to contract and the same nvcc flags for every .cu; every pair row is written once by the block of its item",
+ "scope": "only where K22-B's mma4 path runs (NVFP4 experts, f16 path) and gate_up.n = 2 n_ff with n_ff % 64 == 0; ASTRAL_MOE_SITU_FUSE=0 restores the separate kernel; down GEMM, Q8_0 experts, verify and decode unchanged",
+ "harness": "K22_LENGTHS='2048 32768 130944' K22_ROUNDS=5 K22_SUM=k22c_sum.py K22A_CONTRACT=k22c_contract.json k22a_s1.sh BASE CANDIDATE",
+ "gates": {
+  "ident": "dump-final-logits prefill, f16 2048 4097 32768 65536 and KV8 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 110 / 110",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm",
+  "time": "5 rounds, alternating arm order: KEEP needs median gain >= 1.5% at 2048 (its 5-round spread was ~3% of the run in K22-B) and >= 2% at 32768, and at 130944 median(candidate) <= median(base) + the larger spread"
+ },
+ "verdict": {
+  "KEEP": "all gates: G2 (g2_candidate.sh) on the candidate; fork main fast-forwards only after G2 passes",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "expected": "inference only: situ_q8 (3.3% / 2.7%) disappears and the gate_up epilogue writes about 4x fewer bytes (int8 + f16 of 1152 per pair instead of f32 of 2304), against extra SiTU math and a shared-memory pass in the epilogue: 32,768 -2% to -5%, 130,944 -2% to -4%",
+ "budget_gpu_h": 0.6,
+ "queue": "queue 2026-12-03s on the 4090, after queues l and m (LPW03 training and evaluation); KEEP runs G2 on the candidate"
+}

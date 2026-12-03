@@ -9,6 +9,7 @@ from pathlib import Path
 TIME = re.compile(r"^(\d+) (base|cand) (\d+) rc=(\d+) prompt (\d+) tok in ([0-9.]+) s tok=([0-9a-f]+)$")
 LENGTHS, ROUNDS = (2048, 32768, 130944), 5
 GAIN_SHORT, GAIN_MID = 0.03, 0.015
+LABEL = "K22-B"   # k22c_sum.py reuses this module with its own label and gains
 
 
 def verdict(o):
@@ -39,7 +40,7 @@ def verdict(o):
         if any(len(runs.get(L, {}).get(a, [])) != ROUNDS for a in ("base", "cand")):
             bad.append(f"{L}: want {ROUNDS} runs per arm")
     if bad:
-        print("\n".join(["INVALID: " + b for b in bad] + ["K22-B verdict: INVALID"]))
+        print("\n".join(["INVALID: " + b for b in bad] + [f"{LABEL} verdict: INVALID"]))
         return 1
     lines.append("ident: " + ", ".join(f"{k} {n} files, {d} differ" for k, (n, d) in sorted(ident.items())))
     lines.append(f"selftest {'ok' if st_ok else 'FAILED'}; t45_sha {'ok' if t45_ok else 'FAILED'}")
@@ -58,7 +59,7 @@ def verdict(o):
         (sb, sc, _), (mb, mc, _), (lb, lc, ls) = (stats[L] for L in LENGTHS)
         keep = sb - sc >= GAIN_SHORT * sb and mb - mc >= GAIN_MID * mb and lc <= lb + ls
         v = "KEEP" if keep else "NO_BENEFIT"
-    lines.append(f"K22-B verdict: {v}")
+    lines.append(f"{LABEL} verdict: {v}")
     print("\n".join(lines))
     return 0 if v in ("KEEP", "NO_BENEFIT") else 1
 
