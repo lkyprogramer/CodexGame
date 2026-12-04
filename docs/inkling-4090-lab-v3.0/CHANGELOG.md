@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.161 · 2026-12-04
+
+2a 的默认切换检查 PASS；K22-A 2b 第 0 步合同已冻结，排在 queue j。
+
+- **切换检查**（queue i）：default 与 optout 两组在 7 个预填 logits 文件上逐字节相同，selftest 117/117，t45_sha 通过；G2 运行中。receipts：`tools/k22/results/a2flip_20261204T072048Z`。
+- **2b 第 0 步**：探针 fork `k22b-pvsim` `34e0267`（二进制 `9df94c50…`）在 f16 cache 上模拟 kernel 的 tile 顺序，比较 6 种 PV 形式；p8t_22（方案 B，f32 / FP22 累加）或 p8t_h（方案 A，V × 2^-8、f16 累加）在每个长度上不超过 v8 的 1.5 倍即为 GO。P 改为按 tile 内每行最大值缩放。文件：`tools/k22/{a2b_s0.sh, a2b_s0_sum.py, test_a2b_s0.py, k22a2b_s0_contract.json}`。
+
 ## v3.0.160 · 2026-12-04
 
 K22-A 2a 第 1b 步 PASS，默认切换已构建，排在 queue i。

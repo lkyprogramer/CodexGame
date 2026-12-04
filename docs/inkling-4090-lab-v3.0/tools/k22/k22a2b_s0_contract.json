@@ -1,0 +1,35 @@
+{
+ "stage": "K22-A step 2b, step 0 (v3.0.161): would FP8 (e4m3) P in the KV8 prefill attention's P V keep the attention output close to what the KV8 cache already gives, and which accumulation to build (A: f16 with V times 2^-8; B: the f32 accumulator, FP22 on Ada)",
+ "frozen": "2026-12-04 07:50Z, before any run of the probe (built only). Thresholds fixed before results",
+ "evidence_before": [
+  "research/20261203/attn-lowprec.md sections 2 and 6 (S69): SageAttention2 quantises P times 448 to e4m3, V per channel and dim-major, and accumulates within each 64-key tile before adding to f32 because Ada's FP8 mma with f32 accumulation keeps 13 mantissa bits; SA2++ accumulates in f16 within 64 keys; 4090 kernel TOPS 322-325 (INT8 Q K^T + f16 P V), 432 (FP8 P V, two-level), 476 (f16-accumulated FP8 P V). Its 2b draft is option A (V bytes times 2^-8 so 64 x 448 x 1.75 = 50,176 stays below 65,504)",
+  "K22-N4 NO_BENEFIT (Q K^T at twice the MMA rate, no gain) and the source of 2a's gain (the K path, v3.0.157 correction) suggest that the attention's MMA rate does not limit it (inference). Option B (f32 accumulation: the MMA rate of K22-N3L's f16 P V, no per-element V work besides the byte transpose) is therefore measured next to A",
+  "ptxas, cuda-12.8, sm_89 (12-04 07:39 on 29, nice, no GPU; first check in attn-lowprec.md section 6): QMMA.16832.F32.E4M3.E4M3, QMMA.16832.F16.E4M3.E4M3 and F2FP.SATFINITE.E4M3.F32 compile",
+  "kernel source (fork k22a2-default 4a2d128, attn_prefill_body): V is staged by kv8_put8 (e4m3 to f32, times the row scale, packed to f16), P V runs in f16 with f16 accumulation per 64-key tile (K22-N3L) and one f32 add per tile; the KV8 kernels sit at 255 registers"
+ ],
+ "probe": {
+  "branch": "fork k22b-pvsim 34e0267: 4a2d128 + 4a5713b (the 2a probe, cherry-picked from eca061b) + 565dd21 (ASTRAL_TRACE_PV: pv_sim on global layers, read-only) + 34e0267 (rustfmt, clippy)",
+  "binary": {
+   "path": "runs/k22/astral-k22bp-34e0267",
+   "sha256": "9df94c505e36b2079600822d6f56bfe7a2dfbde90f0ba43125043102f50d538e"
+  },
+  "checks": "release build, rustfmt clean, clippy 52 warnings as main, model tests 10 / 10 (two new: f16 and FP22 rounding; pv_sim on values that e4m3 holds exactly)",
+  "forms": "logits exact (f64 over the f16 cache) in every form; the kernel's order: 64-key tiles at multiples of 64, online softmax from a running max of -1e30, the row sum exact. V cache b = e4m3(v / s), s = amax / 448 per row and kv head. v8: b s with P exact (the KV8 cache alone). h16: main's K22-N3L (P and b s in f16, f16 accumulation rounded after each 16-key k-step, added once per tile). p8s: P in e4m3 at 448 s / smax against the running max (SageAttention2), exact accumulation. p8t: P in e4m3 against each tile's own row max. p8t_h: p8t with b times 2^-8 in e4m3 and f16 accumulation per 32-key k-step (option A). p8t_22: p8t with the accumulator truncated to 13 mantissa bits per 32-key k-step (option B). Per form and head: output relative error, distance from v8's output, signed weight mass error (P only), f16 overflows"
+ },
+ "design_note": "p8t scales each row's P by its tile maximum rather than the running maximum: the same number of exponentials (e^(l - tile max); the row sum takes one multiply by e^(tile max - running max)), and the factor joins the per-tile flush K22-N3L already does. Each row-tile's largest weight is then exact (448 s / smax), and e4m3's flush to zero sits at 2.2e-6 of the tile's own maximum instead of the running maximum's. p8s is measured to show what this buys",
+ "steps": [
+  "a2b_s0.sh PROBE: trace with ASTRAL_TRACE_PREFILL=1 ASTRAL_TRACE_PV=1, f16 K/V, one manifest line per length 32768, 65536, 130944 of the T17 stream (probed step at L, as 2a step 0); a2b_s0_sum.py"
+ ],
+ "gates": {
+  "INVALID": "trace rc != 0; a length missing; not 8 global visits with pv_sim or not 24 heads per form at a length; v8's mean error not above 0",
+  "GO_B": "at every length, p8t_22's mean output error (8 visits x 24 heads) <= 1.5 x v8's",
+  "GO_A": "at every length, p8t_h's mean output error <= 1.5 x v8's and no f16 overflow in p8t_h",
+  "GO_AB": "both",
+  "NO_GO": "neither: FP8 P adds too much; 2b closes and the K22-A low-precision line ends at 2a"
+ },
+ "thresholds_why": "P in e4m3 adds a rounding of the size of V's own e4m3 rounding (3 mantissa bits) to every weight except each row-tile's largest, so with independent errors the output error grows to at most about sqrt(2) = 1.41 x v8 (inference); 1.5 leaves room for the accumulators and still fails flush, overflow and scaling faults. 2a step 0 used 1.25, but there one operand's rounding replaced another; here a second rounding is added. The final word stays with the T44 KL check of the kernel in step 1 (gates as 2a: <= 2 x noise, <= 1.25 x main's kv8, paired flips)",
+ "after": "GO_*: a step 1 contract before any kernel run: astral_ink_attn_prefill_kv8_hi8 with FP8 P V behind a research switch; V bytes transposed to dim-major in the staging step with keys permuted within each 16 to match the S accumulator layout; V's row scale folded into P per tile; the accepted accumulation form. Gates as 2a step 1: byte-identical controls, selftest, t45_sha, timing KEEP at 130,944 and 200,704, T44 KL at 8192 and 130,944 on the 2a step 1b windows. With GO_AB, B first (no per-element V work); A is added only if B misses KEEP. NO_GO: 2b closes",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "budget": "GPU: three prefills (32768, 65536, 130944) and probed steps, about 3 min; host CPU for pv_sim's f64 simulation, estimated 5-15 min; queue j after queue i (2a default switch: flip check, G2, merge)",
+ "expected": "inference only: h16 within 1.00-1.05 x v8; p8t 1.15-1.45 x v8; p8t_22 within 1% of p8t; p8t_h within 3% of p8t with no overflow; p8s at or above p8t, the gap growing with length; p8t's mean mass error below 1e-3 in magnitude"
+}
