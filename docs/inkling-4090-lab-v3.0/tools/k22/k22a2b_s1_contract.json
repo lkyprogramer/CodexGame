@@ -1,0 +1,32 @@
+{
+ "stage": "K22-A step 2b, step 1 (v3.0.162): FP8 P V in the FP8 global prefill attention (ASTRAL_ATTN_PV=f8, kernel astral_ink_attn_prefill_kv8_hi8p, option B: f32 accumulation per tile) on top of 2a's int8 Q K^T, K22-N3L and K22-N2c",
+ "frozen": "2026-12-04 08:02Z, before step 0's verdict (queue j) and before any run of the candidate (built only). Thresholds fixed before results",
+ "precondition": "runs only if (1) step 0 (a2b_s0_sum.py, queue j) is GO_B or GO_AB, and (2) queue i merged 2a (its STATUS logs 'merged: main 4a2d128'). GO_A only: this option-B candidate is not run; option A gets its own candidate and contract. NO_GO: 2b closes. 2a not merged: no run until that is decided",
+ "evidence_before": "step 0 contract (k22a2b_s0_contract.json) and its sources; kernel source and ptxas facts below",
+ "candidate": {
+  "branch": "fork k22b-f8pv b65552f (4a2d128 + one commit)",
+  "binary": {
+   "path": "runs/k22/astral-k22b8-b65552f",
+   "sha256": "97a0d0fc1d0e4bdcdda6c3249547fc3db6867e027b05ed770bb1781fa986a4cc",
+   "build_log": "runs/k22/build-k22b8-b65552f.log"
+  },
+  "checks": "release build, rustfmt clean, clippy 52 warnings as main, host tests pass",
+  "resources": "cuobjdump of inkling.fatbin: astral_ink_attn_prefill_kv8_hi8p REG 255, STACK 8 (two words spilled), SHARED 22,016 B; kv8_hi8 (REG 246, STACK 0, 30,976 B) and kv8_h (255, 0, 34,816 B) as before",
+  "design": "attn_prefill_body<KV8, H, QI8, PV8 = true>. V prefetch: thread group r (= tid >> 4) loads key pv8_key(r, i) = 16 (r >> 1) + 4 (r & 1) + 2 (i >> 2) + 8 ((i >> 1) & 1) + (i & 1) for i < 8 (16 threads per key row, coalesced as before); pv8_stage transposes the 8 x 8 bytes with 32 prmt and stores 8-byte dim-row parts to key slots 8 r .. 8 r + 7 of a 64-byte row per dim (16-byte segments swizzled by ((d >> 1) ^ (d >> 4)) & 3, odd parts pair-swapped), and the keys' row scales to Vsc. In slot order, within each 16 keys slot 4 t + 2 h + b holds key 8 h + 2 t + b, the order of the S accumulators, so the e4m3 A fragments come from each thread's own S values. P = e^(l - tile row max) * Vsc[key] * 448 / vmax (vmax the tile's largest V row scale), cvt.rn.satfinite.e4m3x2.f32; per 8 dims one ldmatrix.x4 gives both k-steps' B fragments; two mma m16n8k32 e4m3 / f32 per 8 dims; o += e^(tile max - running max) * vmax / 448 * acc. Row sums f32 from the same exponentials. Selected only with ASTRAL_ATTN_PV=f8 and the int8 Q K^T (FP8 K/V); every other setting runs the kernels it ran before (V's prefetch row is named separately, the same address for them)"
+ },
+ "base": "runs/k22/astral-k22a2d-4a2d128 (79c59dbd...), 2a's default-switch binary (main after queue i's merge), the candidate's parent",
+ "steps": [
+  "a2b_s1.sh BASE CAND: a2_s1.sh's steps with h = CAND and ASTRAL_ATTN_PV=f8 (prefill logits of base / cand / cand_h on the k22a_s1 manifests; selftest and t45_sha of CAND; prefill timing of base / cand / h at 2048, 32768, 130944, 200704, KV8 above 65,536, 5 rounds in rotating order), its single-window KL check replaced by 2a step 1b's 11 windows (8 of 8192, 3 of 130944) into kl1b/ with arms f16, kv8 (main's kernel: int8 Q K^T, f16 P V), kv8h (ASTRAL_ATTN_PV=f8) and f16t1k; a2b_s1_sum.py"
+ ],
+ "gates": {
+  "INVALID": "either part INVALID: a dump or timed run with rc != 0 or the wrong prompt length, a missing pair, length or round; a KL window step with rc != 0, a missing window or per-position file, other than 1023 positions",
+  "FAIL": "default logits (base vs cand) differ in any file; the f8 mode changes any f16-manifest file; selftest not 117 / 117 with 2 f16acc GEMM cases; t45_sha fails; an arm's greedy tokens differ between rounds; per length on the pooled KL positions: f8 mean > 2 x f16t1k's, p99 > 2 x f16t1k's, mean > 1.25 x kv8's (main's kernel), or paired flips at reference margin >= 0.5 with b - c > max(1, 2 sqrt(b + c))",
+  "KEEP": "none of the above and, on medians of 5 rounds: h at least 3% faster than base at 130944 and at 200704; h not slower than base plus the largest spread at 2048 and 32768; cand not slower than base plus the spread at any length",
+  "NO_BENEFIT": "valid, not FAIL, not KEEP"
+ },
+ "thresholds_why": "2a step 1 and 1b's gates unchanged. The KL ratio is taken against main's kernel, which already carries 2a (i8 / N3L kv8 1.06 at 8192, 0.97 at 130944 in 1b); the 2 x noise limits bound what the steps add up to (2a's i8 / noise was 1.42 and 1.24)",
+ "validation_route": "as 2a: KEEP -> a default-switch commit with an opt-out value, its flip check and one G2 as the build check, then the merge; this step's T44 KL check stands in for num-4L (G2 and num-4L never use FP8 K/V; the f16 manifests are proven byte-identical). NO_BENEFIT with step 0 GO_AB: an option-A candidate (f16 accumulation, V times 2^-8) under its own contract",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "budget": "about 75 min GPU (dumps and checks about 15, 11 KL windows about 35, timing about 25); queue k after queue j",
+ "expected": "inference only: per 64-key tile and thread the V staging drops from about 190 instructions (kv8_put8 on 8 rows) to about 50 (32 prmt, 8 stores, selects); V's shared memory and the P V ldmatrix count halve; the extra P work (exponent reference, scale fold, e4m3 conversion) is about 60 instructions; the MMA rate stays K22-N3L's. If 2a's K-path gain carries over to V: -3% to -6% at 130944 and 200704. KL: f8 / kv8 1.05 to 1.3 pooled; flips within the sign test"
+}

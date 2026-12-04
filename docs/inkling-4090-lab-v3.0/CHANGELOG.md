@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.162 · 2026-12-04
+
+K22-A 2b 第 1 步合同（方案 B）已冻结，排在 queue k。
+
+- **候选**：fork `k22b-f8pv` `b65552f`，二进制 `97a0d0fc…`，新 kernel `astral_ink_attn_prefill_kv8_hi8p`（`ASTRAL_ATTN_PV=f8`）。V 的 e4m3 字节不经反量化，转置成 dim-major 后写入 smem；P 按 tile 内每行最大值缩放，转成 e4m3；MMA 为 m16n8k32 e4m3，tile 内 f32 累加。
+- **流程与门**：沿用 2a 第 1 步的对照、selftest、t45_sha 和计时，KL 用 2a 第 1b 步的 11 个窗口（[`a2b_s1.sh`](tools/k22/a2b_s1.sh)、`a2b_s1_sum.py`，附测试）。只有第 0 步为 GO_B / GO_AB 且 2a 已合入时才运行。
+
 ## v3.0.161 · 2026-12-04
 
 2a 的默认切换检查 PASS；K22-A 2b 第 0 步合同已冻结，排在 queue j。
