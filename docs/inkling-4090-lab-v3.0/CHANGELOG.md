@@ -1,5 +1,23 @@
 # 版本变更
 
+## v3.0.173 · 2026-12-04
+
+K22-P NO_BENEFIT；XM-00b 修订与 XM-01 打分器；Strata 0.2.26 进入 XM-02。
+
+- **K22-P**（queue q，候选 `b6d817e`）判 NO_BENEFIT。逐字节一致，selftest 119 / 119，t45_sha 通过，token 相同。预填三档 −1.01% / −0.99% / −0.88%，门槛为 −2.0% / −1.5% / −1.0%。探索显示约一半收益来自 wk、wv 改走 mma4，另一半来自合并启动。结果在 `tools/k22/results/p_s1_20261204T154033Z` 与 `px_20261204T160657Z`。
+- **XM-00b**（在任何 E1 / E3 运行之前）：引擎只要设置了 `ASTRAL_KV8` 就开 KV8，取值为 0 也一样，所以 `inkling/A1/f16` 改为要求不设该变量（原为"不设或为 0"，会把 KV8 运行标成 f16）。新增负对照"NC3 KV8=0 labelled f16"和 profile `qwen4/strata/ud-q4km`；E4 的修订顺延为 XM-00c。
+- **XM-01 打分器**：
+  - fork `q4-m0` 新增 `astral xm-score`（E1 为精确 nll，E3 为计时，每行附 `astral-obs` 回执，身份不全时拒绝运行）。
+  - 新增 `tools/xm/xm_run.py`：按 contract 分词，特殊 token 字面串按文本编码，做 byte-level 还原与 `reconstruct_ok` 检查，在干净的环境中运行引擎并执行 verify。
+  - `tests/test_xm.py` 增至 10 项，本机全部通过。
+  - fork `q4-m0` 的 6 个提交已推送（`c50da969` – `4475c943`）。4090 上 release 单测全部通过（kvcache 4、loader 11、model 21、obs 2、quant 20、cli 1），clippy 在新增行上没有警告。构建中修了 4 处测试和依赖问题，见 07 的 Q4 M0 行。
+- **Strata 0.2.26**：用户提示 Strata 已正式支持 Qwen4。核实 release：Qwen4 引擎为 `strata-q4-lite` 0.1.74，支持 Unsloth GGUF 和 `.strata` 档位；上游质量检查覆盖 RTX 4090，但 Linux NVIDIA 包按发布形态尚未上卡。XM-02 改为 Strata 优先、NInfer 作第二参照；CUDA 12 包已下载到 4090 新目录并按 SHA256SUMS 核对，审读后再运行。评估 C13、§7.1、§8 同步更新。
+- **Strata 0.2.26 包审读**（只做静态检查）：
+  - 10 个文件的 sha256 与清单一致，含 sm_89。
+  - `strata-q4-lite` 只吃 `.strata` 档位，`--jobs` 给出 top-K 加 lse 的 teacher-forced 打分；UD-Q4_K_M 走主二进制，事先要用仓库脚本切分并打包。
+  - XM-02 改为 E3 用 Strata、E1 先用 NInfer。
+- **DFlash2 tap（§2.4 补充）**：Strata 0.2.26 正式发布把 block-input（第 k+1 层的 `mixed` 缓冲）当作 RadixArk/Qwen4 的 tap，但 Qwen4 草稿的几何仍被它的引擎拒绝。transformers `4906c77` 的 `GatedResidual` 在 mix 内部已做逐流 norm，所以 #38642 的 `mix(x)[0]`、Strata 的 block-input 和 GPT 的说法是同一个张量，不存在 norm 前、norm 后两个候选。
+
 ## v3.0.172 · 2026-12-04
 
 核实 GPT 关于 DFlash2 tap 的反馈，并补进 Qwen4 评估。

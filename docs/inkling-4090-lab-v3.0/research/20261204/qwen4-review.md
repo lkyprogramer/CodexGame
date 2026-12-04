@@ -61,7 +61,7 @@
 | C10 | tokenizer | 官方 `Qwen4Tokenizer` 基于 tiktoken，需要 `trust_remote_code`；`tokenizer-compat/` 下的 Jinja 只为兼容，"token IDs can be different"。模板默认插入一行"Reasoning effort is set to high."，effort 取 xhigh/high/low/off，`preserve_thinking` 默认 true；EOS 为 [248046, 248044]。NVFP4 仓库的 tokenizer 文件与官方大小不同 | 新增 Q4-TK：官方 Python tokenizer 作 oracle，Rust 实现做大语料 parity。M0/M1 的数值比较一律用固定 token ID 流 |
 | C11 | DFlash2 细节 | block_size 是 **8**，不是 16；另有 `conv_kernel_size` 2、group 16、`has_embed_tokens` false、`sliding_window` 2048、selector rank 256 / top16、草稿 KV 5,120 B/token。README 要求 `radixark/sglang-day0-qwen4@e5465283`，而 config 里记的 `sglang_commit` 是 c19e9c7d，两者不一致。上游 SGLang `qwen4_exp.py` 不填 aux hidden states，不能直接当 tap oracle。tap 的定义见 §2.4（v3.0.172）：公开实现有"下一层 attention 输入"和"完成层输出流均值"两种；RadixArk 草稿较可能是前者，即实际在 20/24/28/32/36 层取值 [推断] | Q4-11 按 §2.4 的流程，在固定 token 上对照两种特征与第一轮候选；在此之前 M2 保持 BLOCKED |
 | C12 | 计划要点 6："top-16 分数不能构成 q，无损 RS 还要另外的东西" | 被部分推翻。Leviathan 的证明对任意 q 都成立：只要真的从 q（selector 在给定前驱下的归一化分布，top-16 以外为 0）采样，并按位置记录 q，标准算法就是无损的。p 必须与目标采样器的处理完全一致（T、top-k 20、top-p 0.95） | Q4-14 改为"记录并从实际 q 采样"，不需要另一套算法 |
-| C13 | 参考引擎的状态 | NInfer #400 已合并（`cd09a904`），但"真实权重"是 Unsloth GGUF 在 A6000 上与 llama.cpp 对照，**Ada 只在 CI 中构建，没有运行**，也没有 NVFP4 KV。Strata #7774 仍未合并，head 已到 `18d4670`（计划固定的 `ac85058` 是旧 commit），只在 V100 上用 fp16 KV 测过 | XM-02 先在 4090 上验证 NInfer 能否运行；失败则换 Strata head |
+| C13 | 参考引擎的状态 | NInfer #400 已合并（`cd09a904`），但"真实权重"是 Unsloth GGUF 在 A6000 上与 llama.cpp 对照，**Ada 只在 CI 中构建，没有运行**，也没有 NVFP4 KV。Strata #7774 仍未合并，head 已到 `18d4670`（计划固定的 `ac85058` 是旧 commit），只在 V100 上用 fp16 KV 测过 | XM-02 先在 4090 上验证 NInfer 能否运行；失败则换 Strata head。**v3.0.173**：Strata 0.2.26（2026-12-04 正式发布）带了 Qwen4 引擎 `strata-q4-lite` 0.1.74，支持 Unsloth GGUF 和 `.strata` 档位。上游的 36 题质量检查在 RTX 4090 等卡上通过，但 Linux NVIDIA 包按发布形态尚未上卡 [事实，release 说明]。XM-02 改为 Strata 优先，NInfer 作第二参照 |
 | C14 | 资产路线 | 官方 FP8 checkpoint 共 60.2 GB，放不下。Unsloth GGUF 文本主干（含 MTP）：UD-Q4_K_M 23.66 GB，UD-IQ4_XS 20.52 GB；n-gram 表 IQ4_NL 11.52 GB，Q8_0 21.76 GB。NInfer 报告 UD-Q4_K_M 的 GPU 权重为 21.4 GiB | 自有后端仍以 NVFP4 为首选；GGUF 只用于 XM-02 外部基线和独立对照 |
 
 ### 2.3 文献层面的补充（不改路线，记入合同）
@@ -87,13 +87,15 @@ GPT 的反馈有三点。第一，model card 的 19/23/27/31/35 不能直接当�
 | 同一 PR 的硬件对照（Flash-Next + PixelML 草稿，6,413 个位置） | 与参考 tap 相比，学习的 mix 的 cos 均值为 0.966–0.991，流均值为 0.697–0.877，后者没有一个位置达到 0.99。但换成 mix 后接受长度仍是 1.03，说明还有别的问题（作者疑为 anchor 布局） | [事实]，针对另一个模型和另一个草稿 |
 | [SGLang #45142](https://github.com/sgl-project/sglang/pull/45142)（open，待 GPU 验证，head `c98b5d20`） | 相反的定义：第 k 层完成后按流取均值（`hc_contract`），不加 1。理由是 incoai 的 Flash-Next DFlash2 按均值训练，incoai 自带的补丁也是这样采样 | [事实] |
 | [Strata #7774](https://github.com/Niko1221/Strata/pull/7774)（open，head `18d4670`） | 引擎提供 `--draft-tap output\|block-input` 两种取法。`output` 是第 k 层输出的流均值，也是 incoai pack 的默认值。`block-input` 是第 k+1 层经 HC mix 和逐流 norm 后、进入 attention 前的张量，取自第 k+1 层的 `mixed` 缓冲。PR 称 RadixArk Qwen4 DFlash2 与 SGLang 的 DFLASH tap 都按 block-input 训练，vLLM 在 layer+1 采样 | [事实]（这是它的说法）；它引用的 `qwen4_dflash2_taps.diff` 我们没看到 |
+| Strata 0.2.26 正式发布（2026-12-04，v3.0.173 补充） | `--draft-tap` 已进入发布包里的 `strata` 二进制，帮助原文为 "block-input: the next layer's input after its hyper-connection mix and per-stream norm, before attention - the RadixArk/Qwen4-DFlash2 tap"。tag 中的 `docs/QWEN4_35B.md` §13 写明取第 target+1 层 verifier 的 `mixed` 缓冲，形状 [tokens, 2048]。RadixArk 草稿可用 `dflash2_pack.py` 打包（81 个张量，539.4 MB），但 `Dflash2Drafter::load` 写死 NH 32、NKV 8、HD 128、N 2560，Qwen4 草稿（16 头、2 个 KV 头、hidden 2048）会被拒，Strata 里 Qwen4 的 DFlash2 仍不能运行 | [事实]：发布二进制的 strings 与 v0.2.26 tag 的文档 |
+| transformers `4906c77` 的 `Qwen4MoeTextGatedResidual.forward`（1406–1412 行，v3.0.173 补充） | 先对 4×2048 的输入做 `hc_norm`（`group_size=hidden`，乘 1 + w 的逐流 RMSNorm），再用 sigmoid 权重对 4 个已归一化的流求平均。attention 前没有另外的 input norm | [事实]：Strata 说的"mix 加逐流 norm"、#38642 的 `mix(x)[0]` 和 GPT 说的"HC mix 之后"是同一个张量，不存在 norm 前、norm 后两个候选 |
 | SpecForge `TargetFeatureSpec` | 原文为 "Tap k is decoder layer k's output before the final norm, read as layer k+1's input"。要求 id 严格递增，且不能包含最后一层 | [事实]；对 HC 模型没有说明归约方式 |
 | transformers `4906c77` | `output_hidden_states` 记录每层的 4 流输出（8192 宽），没有归约 | [事实] |
 
 判断：
 
 - [事实] 同一目标家族的两个草稿已经按两种不同定义训练（incoai 用输出流均值；PixelML 用 mix，RadixArk 据 Strata 的说法也用 mix）。所以 tap 定义属于草稿，不属于目标模型，不能写死。
-- [推断，较强] RadixArk Qwen4 DFlash2 的定义是"下一层 attention 输入"，实际采样层为 20/24/28/32/36，张量就是这些层 attention 的输入。依据有三：#38642 的代码、Strata #7774 的说法、SpecForge 的 "read as layer k+1's input"。官方构建 e5465283 看不到，因此未证实。
+- [推断，较强] RadixArk Qwen4 DFlash2 的定义是"下一层 attention 输入"，实际采样层为 20/24/28/32/36，张量就是这些层 attention 的输入。依据有三：#38642 的代码、Strata #7774 的说法、SpecForge 的 "read as layer k+1's input"。官方构建 e5465283 看不到，因此未证实。v3.0.173 补充：Strata 0.2.26 正式发布已把 block-input 当作 RadixArk/Qwen4 的 tap 写进帮助和文档。transformers 的 mix 本身就含逐流 norm，所以各方说的"下一层 attention 输入"是同一个张量。结论仍是推断，由 Q4-11 实测判定。
 - 不能据此认为 model card 写错了，也不能认为官方评测采错了层。19/23/27/31/35 是草稿 config 里的编号，"实际在哪一层取张量"是另一回事，要单独记录。
 - 对引擎的影响 [推断]：
   - 若是下一层 attention 输入，tap 就是第 k+1 层已经算好的 attention 输入，只需在 FFN mix 覆盖缓冲前复制一份，没有额外计算。
@@ -264,6 +266,31 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
 2. s 之后：A3、P、T 中判为 KEEP 的做 G2 和合入，按原规则执行。
 3. **XM-01** Inkling 基线（A1 现行主二进制）：E1、E3，加 E4 的 smoke。
 4. **XM-02** Qwen4 外部基线：NInfer `cd09a904`，资产为 UD-Q4_K_M 与 Q8_0 n-gram 表。构建和下载放在 r 期间做（r 是评测，不计时；构建用 nice；下载必须在 s 开始前完成或暂停）。如果 NInfer 在 Ada 上跑不起来，记 BLOCKED，改用 Strata `18d4670`。
+
+   **v3.0.173 调整**：首选 Strata 0.2.26（`strata-q4-lite` 0.1.74，CUDA 12 包已下载并核对 sha256）。推荐理由：
+
+   - 它是正式发布，不是 PR head；
+   - 上游在 RTX 4090 上做过质量检查；
+   - 与 NInfer 用同一份 UD-Q4_K_M；
+   - 附带 MTP 草稿，可作为投机解码的外部参照点；
+   - 本机生产环境本来就用 Strata，运维上最熟悉。
+
+   限制：Linux NVIDIA 包没有按发布形态上过卡；E1 需要逐 token 的 logprob，Strata 能否提供要等审读包内容后才知道 [待验证]。所以 NInfer 保留作第二参照和 E1 的后备。Strata 在新目录解包，审读后再运行，不动生产安装、服务和 `/data/strata-data`。
+
+   **包内容审读（v3.0.173，只做静态检查，未运行）**：
+
+   - **包内容与环境要求**：包里有 `strata`（517 MB）、`strata-q4-lite`（386 MB）、`strata-vision`，以及随包的 cuBLAS 和 cudart 12。编译架构包含 sm_89，最低驱动 575.51（4090 为 610.57.04）。10 个文件的 sha256 与 `engine-component.json` 一致。解包在 4090 的 `ext/strata-0.2.26/unpacked`。
+   - **`strata-q4-lite`**：只读 `.strata` 档位（Compact、Balanced、Ultra），这是另一份量化，不是 UD-Q4_K_M。`--jobs` 是 teacher-forced 模式（[`q4_main.cpp`](https://github.com/Niko1221/Strata/blob/v0.2.26/engine/src/q4lite/q4_main.cpp)）：
+     - 每个打分位置写出 top-K 的 id、logit 和 lse，K 默认 256，可用 `--top` 调整。目标落在 top-K 内时 nll 是精确值，`--top` 设为词表大小时任何目标都精确。
+     - 每个 job 的打分行数不超过 prefill chunk（`--max-tokens`，默认 256），打分区间还必须在 chunk 末尾结束。
+   - **UD-Q4_K_M 路径**：由 `strata` 主二进制运行（[`docs/QWEN4_35B.md`](https://github.com/Niko1221/Strata/blob/v0.2.26/docs/QWEN4_35B.md)）。先用仓库的 `qwen4_split_gguf.py` 切出 40 层 trunk 视图，再用 `iq_pack.py` 打包，PLE 表从第 2 个 shard 读（`--ple-gguf`）。这两个脚本不在发布包里，要从 v0.2.26 tag 取并审读后再用。主二进制帮助里有 teacher-forced 的 `ppl` 模式，但相邻的报错都以 `hy4_flash` 开头，是否支持 qwen4exp 未核实 [待验证]。
+   - **MTP**：发布的 Q8_0 sidecar 要用 `tools/mtp_qwen4_rt.py` 转换。官方在 V100 上的数据：`--spec 4` 接受率 40.3%，decode 快 6%–27%。
+
+   **XM-02 的建议落法**：
+
+   - E3（计时）用 Strata 主二进制跑 UD-Q4_K_M，与 NInfer 用同一份资产。
+   - E1 的精确 nll 由 NInfer 给出；Strata 主二进制确认能逐 token 打分后再补。
+   - `.strata` 档位需要比较时，在 XM-00c 新增 profile，用 q4-lite 的 `--jobs --top <词表大小>` 打分。
 5. **Q4 WQ-A**：前提是 M0 的 CPU 部分完成。计划的 14 GPU·h 预算（WQ-A 到 F）保留，Qwen4 自用，不占 LPW07 的额度。
 6. 暂停与后移：Inkling 新的 K 线探索在 A3/P/T 结案后暂停；T38、T60 R02、JU01 排到 Q4 M1 之后；K22-T 如果 GO，第 1 步排到 XM-02 之后。
 
@@ -296,6 +323,7 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
 | P0 档在 8K 下的实际峰值显存（含 CUDA context、工作区和 graph） | WQ-A |
 | mRoPE 在纯文本时与 1-D RoPE 等价 | Q4-01 |
 | DFlash2 tap 的定义：下一层 attention 输入（实际在 20/24/28/32/36 取值），还是第 k 层输出的流均值（19/…/35）（§2.4） | Q4-11（在固定 token 上对照两种特征和第一轮草稿候选） |
+| Strata 0.2.26 包里的 `strata` 主二进制能否在 4090 上运行 UD-Q4_K_M（先用仓库脚本切出 trunk 视图并打包）；它的 `ppl` 模式能否给 qwen4exp 逐 token 打分（`strata-q4-lite --jobs` 只吃 `.strata` 档位） | XM-02 |
 | NInfer `cd09a904` 能否在 4090 上运行 Qwen4 UD-Q4_K_M | XM-02 |
 | NVFP4 KV 与 FP8 KV 在长文任务上的差异 | QX-01 |
 | GDN state 用 FP32 还是 BF16 对输出的影响（config 与 SGLang 命令不一致） | Q4-01 的 Q 层 |

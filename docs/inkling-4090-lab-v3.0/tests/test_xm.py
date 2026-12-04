@@ -10,6 +10,7 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PKG / "tools" / "xm"))
 import xm
+import xm_run
 
 
 class XM(unittest.TestCase):
@@ -26,7 +27,7 @@ class XM(unittest.TestCase):
     def test_clean_results_accepted_and_every_control_rejected(self):
         self.assertEqual(self.out["clean"], [])
         controls = {k: v for k, v in self.out.items() if k.startswith("NC")}
-        self.assertEqual(len(controls), 7)
+        self.assertEqual(len(controls), 8)
         self.assertTrue(all(controls.values()), controls)
 
     def test_plan_shape(self):
@@ -70,6 +71,8 @@ class XM(unittest.TestCase):
         for name, pr in xm.CONTRACT["profiles"].items():
             self.assertEqual(xm.profile_of(dict(pr["env"])), name)
         self.assertIsNone(xm.profile_of({"XM_ENGINE": "astral"}))
+        # XM-00b: the engine treats ASTRAL_KV8=0 as KV8 on, so it selects no profile.
+        self.assertIsNone(xm.profile_of(dict(xm.CONTRACT["profiles"]["inkling/A1/f16"]["env"], ASTRAL_KV8="0")))
 
     def test_splits_are_deterministic(self):
         ids = [it["id"] for it in self.plan["items"]]
@@ -81,6 +84,29 @@ class XM(unittest.TestCase):
         e3 = next(r for r in rows if r["item"].startswith("e3/"))
         e3["receipt"]["phases"] = e3["receipt"]["phases"][:2]
         self.assertTrue(any("phases" in p for p in xm.verify(self.plan, rows)))
+
+
+
+class Runner(unittest.TestCase):
+    def test_byte_alphabet_is_a_bijection(self):
+        d = xm_run.byte_decoder()
+        self.assertEqual(sorted(d.values()), list(range(256)))
+        self.assertEqual(d["!"], 33)
+        self.assertEqual(d[chr(0x120)], 32)  # GPT-2 maps the space byte to U+0120
+
+    def test_first_scored_token_starts_at_or_after_the_offset(self):
+        pieces = [b"ab", b"cd", b"e", b"fgh"]
+        offs, first = xm_run.attribute(pieces, 3)
+        self.assertEqual((offs, first), ([0, 2, 4, 5], 2))
+        self.assertEqual(xm_run.attribute(pieces, 4)[1], 2)
+        self.assertEqual(xm_run.attribute(pieces, 9)[1], None)
+
+    def test_only_byte_level_bpe(self):
+        sp = {"model": {"type": "BPE", "byte_fallback": True, "vocab": {}}, "pre_tokenizer": {"type": "Metaspace"}}
+        with self.assertRaises(SystemExit):
+            xm_run.token_bytes(sp)
+        bl = {"model": {"type": "BPE", "vocab": {"a": 0, chr(0x120) + "b": 1}}, "pre_tokenizer": {"type": "ByteLevel"}}
+        self.assertEqual(xm_run.token_bytes(bl), {0: b"a", 1: b" b"})
 
 
 if __name__ == "__main__":

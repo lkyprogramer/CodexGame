@@ -173,7 +173,8 @@ def receipt_problems(r):
 def profile_of(env):
     """The contract profile whose required environment the run used, or None."""
     hits = [name for name, pr in CONTRACT["profiles"].items() if all(env.get(k) == v for k, v in pr["env"].items())
-            and not any(k in env and env[k] != v for k, v in pr.get("env_absent_or", {}).items())]
+            and not any(k in env and env[k] != v for k, v in pr.get("env_absent_or", {}).items())
+            and not any(k in env for k in pr.get("env_absent", []))]
     return hits[0] if len(hits) == 1 else None
 
 
@@ -354,6 +355,8 @@ def selftest(tmp):
     bad("NC1 wrong tokenizer", lambda rs: rs[3].update(reconstruct_ok=False))
     bad("NC2 truncated window", lambda rs: rs[5].update(window_sha256=sha(b"x")))
     bad("NC3 profile mislabel", lambda rs: [r.update(env=dict(CONTRACT["profiles"]["inkling/A1/f16"]["env"])) for r in rs])
+    f16 = dict(CONTRACT["profiles"]["inkling/A1/f16"]["env"], ASTRAL_KV8="0")  # XM-00b: the engine reads any value as on
+    bad("NC3 KV8=0 labelled f16", lambda rs: [(r.update(env=dict(f16)), r["receipt"]["identity"].update(numerics_profile="inkling/A1/f16")) for r in rs])
     bad("NC4 missing item", lambda rs: rs.pop(7))
     bad("NC4 duplicate item", lambda rs: rs.append(rs[0]))
     bad("NC5 identity drift", lambda rs: rs[9]["receipt"]["identity"].update(binary_sha256="d" * 64))

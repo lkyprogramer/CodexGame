@@ -131,13 +131,13 @@
     "id": "qcb-normalized-smoke",
     "items": 12,
     "source": "QCB-4090 Normalized track, 12-problem smoke set",
-    "status": "to be pinned by manifest hash in the XM-00b amendment"
+    "status": "to be pinned by manifest hash in the XM-00c amendment"
    },
    {
     "id": "qcb-normalized-deep",
     "items": "27 or 48",
     "source": "QCB-4090 Normalized track",
-    "status": "to be pinned in XM-00b"
+    "status": "to be pinned in XM-00c"
    },
    {
     "id": "t60-tiny",
@@ -147,17 +147,17 @@
    {
     "id": "zh-4",
     "items": 4,
-    "source": "to be written and frozen in XM-00b (Qwen4 plan 10.4)"
+    "source": "to be written and frozen in XM-00c (Qwen4 plan 10.4)"
    },
    {
     "id": "math-4",
     "items": 4,
-    "source": "to be written and frozen in XM-00b (Qwen4 plan 10.4)"
+    "source": "to be written and frozen in XM-00c (Qwen4 plan 10.4)"
    },
    {
     "id": "t17-retrieval",
     "items": "16K-128K",
-    "source": "tools/t17 needle runs, byte-aligned lengths fixed in XM-00b"
+    "source": "tools/t17 needle runs, byte-aligned lengths fixed in XM-00c"
    }
   ],
   "tracks": [
@@ -198,9 +198,9 @@
     "XM_ENGINE": "astral",
     "XM_MODEL": "inkling-2-mini/A1"
    },
-   "env_absent_or": {
-    "ASTRAL_KV8": "0"
-   },
+   "env_absent": [
+    "ASTRAL_KV8"
+   ],
    "assets": "A1, f16 KV"
   },
   "qwen4/ninfer/ud-q4km": {
@@ -217,6 +217,13 @@
     "ASTRAL_Q4_PROFILE": "P0"
    },
    "assets": "RadixArk NVFP4 7d83fac; own backend from M1"
+  },
+  "qwen4/strata/ud-q4km": {
+   "env": {
+    "XM_ENGINE": "strata",
+    "XM_MODEL": "qwen4-35b-a3b/unsloth-UD-Q4_K_M"
+   },
+   "assets": "the same UD-Q4_K_M files as qwen4/ninfer/ud-q4km, run by the strata binary of the Strata 0.2.26 strata-q4-lite 0.1.74 linux-x86_64 CUDA 12 package (tarball sha256 7aeaccedbf7bae025bdebfabde204957a2817adccb68bd4b9a2a710f2114567e) on the trunk view and pack made by the v0.2.26 repo's qwen4_split_gguf.py and iq_pack.py; external baseline (XM-02)"
   }
  },
  "results": {
@@ -245,5 +252,14 @@
   "NC6": "scored bytes inconsistent with the first scored token"
  },
  "amendments": "allowed only before the first run of the dimension they touch, recorded as XM-00b, XM-00c, ...; E1 and E3 are frozen by this version",
+ "amendments_log": [
+  {
+   "id": "XM-00b",
+   "version": "v3.0.173",
+   "date": "2026-12-04, before any E1 or E3 run",
+   "change": "profile inkling/A1/f16 requires ASTRAL_KV8 to be absent (was: absent or \"0\"); new profile qwen4/strata/ud-q4km (Strata 0.2.26, released 2026-12-04 with Qwen4 support); the E4 amendment becomes XM-00c",
+   "reason": "the engine enables KV8 when ASTRAL_KV8 is set to any value, \"0\" included (crates/model/src/inkling.rs kv8(): env::var_os(\"ASTRAL_KV8\").is_some(), fork 4a2d128), so \"0\" labelled f16 would be a KV8 run; selftest control \"NC3 KV8=0 labelled f16\""
+  }
+ ],
  "runners": "XM-01 adds an Astral scorer that writes these lines for Inkling (byte-window scoring with exact nll, opt-in receipts; default behaviour unchanged); XM-02 writes them for Qwen4 through the external engine, or records BLOCKED with the reason"
 }

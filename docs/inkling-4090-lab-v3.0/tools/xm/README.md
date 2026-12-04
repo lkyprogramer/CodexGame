@@ -1,6 +1,6 @@
 # XM：Inkling 与 Qwen4 的公共评测底座
 
-合同：[xm00_contract.json](xm00_contract.json)（XM-00，v3.0.171 冻结，两个模型都还没有结果）。工具只用标准库：
+合同：[xm00_contract.json](xm00_contract.json)（XM-00，v3.0.171 冻结；v3.0.173 的 XM-00b 修订见下；两个模型都还没有结果）。`xm.py` 只用标准库：
 
 ```bash
 python3 -IB tools/xm/xm.py corpus  "$OUT" --pkg <本包 21e1ce9 的 git archive> --java <commons-lang 3.22.0 tarball> --en "$LAB/runs/t17/inputs/corpus.txt"
@@ -16,4 +16,15 @@ python3 -IB tools/xm/xm.py selftest "$TMP"
 - **结果行**：每个 plan 项一行 JSON，含 `item`、`window_sha256`、`reconstruct_ok`、`env`、`first_scored_byte`（E1）和 `receipt`（`astral.run_receipt.v1`，见 fork 的 `crates/obs`）。
 - **verify 拒收**：未知、缺失或重复的项；回执字段不全；同一文件内身份漂移；`numerics_profile` 与记录的环境不符（例如标 KV8，实际跑 f16）；窗口 hash 不符；token 解码后不等于窗口字节；打分字节数与第一个打分 token 对不上；E3 缺阶段计时。`selftest` 和 [tests/test_xm.py](../../tests/test_xm.py) 逐条注入这些错误，每条都必须被拒。
 - **统计**：比值估计。配对差 B − A 用 cluster bootstrap（10,000 次，种子 20261204）：短窗按来源文档聚类，文档少于 8 个时（en）按连续 8 个窗口分块；长窗按位置聚类。
-- **XM-00b**：E4 的 QCB 套件 hash、中文和数学各 4 题、T17 检索长度，在第一次跑 E4 之前以修订形式冻结。
+- **XM-00b**（v3.0.173，在任何 E1 / E3 运行之前）：
+  - 引擎对 `ASTRAL_KV8` 只看是否设置（`inkling.rs` 的 `kv8()`），`=0` 也会开 KV8。所以 `inkling/A1/f16` 改为要求不设 `ASTRAL_KV8`，原来是"不设或为 0"。selftest 新增负对照"NC3 KV8=0 labelled f16"。
+  - 新增 profile `qwen4/strata/ud-q4km`（Strata 0.2.26 的 Qwen4 引擎，与 NInfer 用同一份 UD-Q4_K_M）。
+- **XM-00c**：E4 的 QCB 套件 hash、中文和数学各 4 题、T17 检索长度，在第一次跑 E4 之前以修订形式冻结。
+- **XM-01 runner**（[xm_run.py](xm_run.py)，需要 `tokenizers`，在 4090 的 venv 里用 `-I` 运行）：
+  ```bash
+  python -I tools/xm/xm_run.py run "$PLAN" "$CORPUS" tokenizer.json model.gguf astral out.jsonl --suite e1 --profile inkling/A1/kv8 --commit "$FORK_COMMIT"
+  ```
+  - 分词前去掉 added tokens，等同 tiktoken 的 `encode_ordinary`。
+  - 用 byte-level 字母表还原每个 token 的字节，窗口必须能逐字节重建。
+  - 引擎在干净的环境中运行：丢掉继承的 `ASTRAL_*` 和 `XM_*`，只设 profile 的变量和身份变量。
+  - 引擎命令为 fork 的 `astral xm-score`；跑完后自动执行 `verify`。E3 用 `--rounds 5`，每轮写一个文件。
