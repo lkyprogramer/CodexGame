@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.167 · 2026-12-04
+
+K22-P 候选与合同。
+
+- **K22-P**（fork `k22p-group` `b6d817e`）：预填的 wq、wgate、wk、wv 合成一次分组 Q8_0 mma4 启动（新 kernel `astral_gemm_q8_0_mma4g`，块代码不变），逐位不变。依据是 v3.0.165 剖析：wk、wv 在 2,048 token 的块上只有 128 个块，一直走 mma3，而 mma3 每 MAC 约是 mma4 的 2.5 倍耗时。门：logits 逐字节一致、selftest 119 / 119、t45_sha，32,768 / 130,944 / 200,704 分别至少快 2.0% / 1.5% / 1.0%。另有不设门的探索计时和 nsys。新增 `k22p_contract.json`、`k22p_sum.py`（及测试）、`p_explore.sh`。
+- **队列**：queue q（K22-P）排在 o（K22-A3）之后；LPW07 评测改由 queue r 排在 q 之后（queue p 未开始，撤回）。
+
 ## v3.0.166 · 2026-12-04
 
 K22-A3 候选与合同；LPW07 训练开始。

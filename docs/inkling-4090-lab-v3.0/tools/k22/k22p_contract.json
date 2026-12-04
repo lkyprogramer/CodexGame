@@ -1,0 +1,33 @@
+{
+ "stage": "K22-P (v3.0.167): prefill wq, wgate, wk and wv as one grouped Q8_0 mma4 launch, bit-identical",
+ "frozen": "2026-12-04 09:40Z, before any run of the candidate (built only); thresholds fixed before results",
+ "evidence_before": "queue l profile of main 4a2d128 (tools/k22/results/prof_20261204T090141Z): at 32,768 astral_gemm_q8_0_mma4 takes 535.5 ms (12.8%) for wq, wgate and wo (21.2 M MAC per token per visit) and astral_gemm_q8_0_mma3 360.9 ms (8.6%) for wk, wv and wrel (5.6 M MAC), so mma3 costs about 2.5x mma4's time per MAC; at 204,800 mma3 is 2,350 ms (6.8%). GGUF shapes (blk.5 / blk.6): wq and wgate 2304 -> 3072, wk and wv 2304 -> 1024, wrel 2304 -> 384, wo 3072 -> 2304. On a 2,048-token chunk wk and wv have 8 x 16 = 128 blocks of the 128 x 128 tile, under ASTRAL_Q8_MMA4_MIN = 256 (one wave at two blocks per SM, K22-E), so they stay on mma3; wq and wgate (384 blocks) run 1.5 waves",
+ "candidate": "fork branch k22p-group b6d817e (main 4a2d128 + one commit), built in scratch/t58 into runs/k22/astral-k22p-b6d817e (bf096eb65dfe5829a773a98a2e0b8efe681e9f31e962eb90d139f2a7c7315f3b); ptxas sm_89: astral_gemm_q8_0_mma4g 128 registers, 49,152 B shared memory, no spills (mma4 124); cargo fmt clean, clippy 52 warnings as main, model / cli tests pass",
+ "base": "main 4a2d128, runs/k22/astral-k22a2d-4a2d128 (79c59dbd34ff4fed15cb5bbb79f4ad5ad4cf13f82e4958266e2b36e829e81459)",
+ "change": {
+  "kernel": "astral_gemm_q8_0_mma4g: up to four dense Q8_0 GEMMs over the same token rows in one launch; block x walks the matrices' 128-row tiles in order and runs the unchanged q8_mma4_body (now given its tile index) for its matrix",
+  "model": "Exec::mm_group launches wq, wgate, wk and wv (24 + 24 + 8 + 8 = 64 tiles of 128 rows, 1,024 blocks on a 2,048-token chunk) as one group when all four pass q8_mma4_exact (mma3 would not split their K), are single unscaled matrices, the group has at least q8_mma4_min() blocks and Q8_0 f16 accumulation is off; wrel (mma3 splits its K) stays on mm; ASTRAL_Q8_GROUP=0 restores the per-matrix launches",
+  "selftest": "two cases (4 matrices on 3 activation sets; 2 matrices) compare the group with one launch_q8_mma4 per matrix bit for bit: 119 cases"
+ },
+ "bit_identity_argument": "each output of the group is computed by the same block code (tile, fragment order, K order, scale) as its own mma4 launch; mma4 equals mma3 wherever q8_mma4_exact holds (K22-E, selftest q8_mma4_cases), which mm_group requires of every matrix, so wq / wgate (mma4 before) and wk / wv (mma3 before) are unchanged; decode and verify use the multi-T path, not mm",
+ "harness": "K22_LENGTHS='32768 130944 200704' K22_ROUNDS=5 K22_SUM=k22p_sum.py K22A_CONTRACT=k22p_contract.json k22a_s1.sh BASE CANDIDATE, then (exploration, any verdict) p_explore.sh BASE CANDIDATE",
+ "gates": {
+  "ident": "dump-final-logits prefill, f16 2048 4097 32768 65536 and KV8 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 119 / 119",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm",
+  "time": "5 rounds, alternating arm order: KEEP needs median gains of at least 2.0% at 32,768, 1.5% at 130,944 and 1.0% at 200,704"
+ },
+ "thresholds_why": "inference: wk and wv on mma4 at its per-MAC rate save about 0.2 ms per layer visit of a 2,048-token chunk, about 4% at 32,768, 3.4% at 130,944 and 3% at 200,704; the gates are about half of that and above the 5-round spread at these lengths (0.3-1%)",
+ "verdict": {
+  "KEEP": "all gates; bit-identical, so merged like K22-I (identity re-checked at the merge point, s1 timing), after the LPW07 evaluation",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "exploration": "p_explore.sh (no gate): 3 alternating rounds at 32,768 / 130,944 of base, base with ASTRAL_Q8_MMA4_MIN=128 (wk, wv on mma4 one by one, 1 block per SM), candidate and candidate with ASTRAL_Q8_GROUP=0; eager nsys (k22a_s0.sh) of the candidate at 32,768 / 204,800",
+ "expected": "inference only: 32,768 -3% to -5%, 130,944 -2.5% to -4%, 200,704 -2% to -3.5%",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "queue": "queue 2026-12-04q on the 4090, after queue o (K22-A3); the LPW07 evaluation moves from queue p (withdrawn before it started) to queue r after q",
+ "budget_gpu_h": 1
+}
