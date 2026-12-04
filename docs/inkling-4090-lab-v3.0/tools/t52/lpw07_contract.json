@@ -1,0 +1,51 @@
+{
+ "stage": "T52 LPW07: H1 confirmation (LPW v1 6.2 matched-problem protocol, 6.3 confirmation row, 10.2 quality gate) on the sealed test set",
+ "frozen": "2026-12-04, v3.0.165, before any LPW07 training and before the sealed set is opened (lpw07_seal.json: built only by this run or by validation jobs that show no problem to a model)",
+ "sources": "LPW v1 doc (CodexGame e32bcb10 docs/Inkling_T35_LPW_Exploration_v1.md) 6.2, 6.3, 10.2, 10.3, 12.3; lpw03_contract.json; LPW03 evaluation v3.0.123 (screen SIGNAL, weak); lpw07_seal.json (v3.0.127)",
+ "base": "A4 varloop-native and the training reference of LPW03 (lpw_model.py, venv-train); teacher trajectories of the LPW03 generation run gen_20261202T151319Z (scored_r1 / scored_r3, pairing.json: 779 train ids, 103 dev ids)",
+ "arms": {
+  "B0": "no update",
+  "S11": "R1 engine teacher -> R1 student, seeds 1, 2, 3",
+  "W31": "R3 engine teacher -> R1 student, seeds 1, 2, 3",
+  "not_run": "W33 / W33T (needed only for a claim that shallow training beats deep training, LPW 6.3), R_E 2 (secondary, left out to keep the GPU budget; it does not enter the verdict)"
+ },
+ "protocol": {
+  "name": "matched_problem (LPW 6.2)",
+  "problems": "all 779 pairing.json train ids for both arms",
+  "order": "sorted by sha256('lpw07|SEED|' + id); the same order for both arms of a seed",
+  "windows": "8 complete samples per optimizer step in that order: 98 steps (97 x 8 + 3), one full epoch, for both arms",
+  "lr_clock": "update step, frac = (step + 0.5) / 98: 5% linear warm-up, then linear decay to 0",
+  "loss": "per window: sum of output-token CE / output tokens of the window (LPW03)",
+  "tokens": "differ by arm (S11 333,692, W31 311,777 output tokens over the 779 ids) and are reported; LPW03's token-budget screen gave the token-matched direction (+3.52 pp at R_E 3), so the two comparisons LPW 6.2 asks for are LPW03 (token budget) and LPW07 (matched problems)"
+ },
+ "seeds": {
+  "1": 20261205,
+  "2": 20261206,
+  "3": 20261207,
+  "use": "torch seed before attach_lora (LoRA A init, B = 0) and the order key; both arms of a seed share both"
+ },
+ "optimizer": "as lpw03_contract.json (AdamW lr 5e-5, betas 0.9 / 0.95, wd 0, clip 1, r 8, alpha 16, core 6-17 q_proj.linear and o_proj.linear, 1,032,192 parameters)",
+ "training_gates": "as lpw03_contract.json (zero LoRA, finite, base bytes, memory, export) plus: all 98 steps done; an arm stops at 1.5 GPU h of training wall time (budget_stop = FAIL)",
+ "evaluation": {
+  "backend": "the LPW03 sidecar binary runs/t52/astral-lpwsc-1568a9c (sha256 7fb3c8cd72c104cb85a785dce4cc92fb67f6df6a34497b97c9fc6bfae463d10f, fork lpw-sidecar 1568a9c), the same binary for every model",
+  "gates": "sealed code golds pass in the 4090 sandbox (Python gold scores 1, Java reference passes, a wrong Python solution scores 0; checked again before evaluation); zero-B sidecar byte-identical prefill / decode logits at R1 and R3; t45_sha; W31 seed 1 on 16 LPW03 dev problems: HF fidelity top-1 >= 0.985 and NLL <= 0.20, outputs visibly differ from the teacher",
+  "runs": "greedy, cap 1,024 (prompt + completion), serve --no-draft --ctx 2048: the 768 sealed problems at R_E 3 for B0, S11-s1, W31-s1, S11-s2, W31-s2, S11-s3, W31-s3; B0 R_E 3 again on the first 8 problems per family (tokens must be identical); then R_E 1 for the seven",
+  "scoring": "lpw_data2.score through lpw03_gen.py score with its controls on lpw_data2 train; failures stay in the denominator; the build digest of every record must equal the seal"
+ },
+ "verdict": {
+  "primary": "R_E 3, pooled over seeds: per problem D = sum_s (W31-s - S11-s) and E = sum_s W31-s - 3 B0; effects mean(D) / 3 and mean(E) / 3; group-cluster bootstrap 95% CI (groups: code signature or template, 10^4 resamples) and one-sided sign-flip p (10^5)",
+  "CONFIRMED": "CI lower bound of W31 - S11 > 0 and CI lower bound of W31 - B0 > 0 (LPW 10.2: H1 and the quality exit's B0 condition)",
+  "NO_BENEFIT": "otherwise; the report gives the point estimates, CIs and the detection limit (about +2.8 pp with independent problems; the group-cluster CI is wider)",
+  "FAIL": "a training or evaluation gate fails, or the B0 repeat differs",
+  "INVALID": "a run is missing, incomplete, or carries another build digest",
+  "reported": "per-seed W31 - S11 with p and CI, seeds with W31 > S11, per-family rates, repairs / breaks against B0, training tokens and dev NLL; R_E 1 with the same statistics (secondary, not a gate)",
+  "not_covered": "retention tasks and deployment gates of LPW 10.2 (needed before any adoption), pass-replacement diagnostics (LPW 6.4), W33, R_E 2, drafts and long context with the new weights"
+ },
+ "budget_gpu_h": {
+  "training": "6 arms, about 1 h each (LPW03: 2,713 / 2,889 s of training per arm), 9 at the per-arm stop",
+  "evaluation": "about 9.5 (LPW03 measured about 14 min per 256 problems at R_E 3 and 9 min at R_E 1, plus gates)",
+  "total_cap": 20,
+  "note": "LPW v1 6.3 suggests a 24 h cap; LPW00-03 used about 8.8 h"
+ },
+ "queue": "queue m: lpw07_train.sh; queue n: lpw07_eval.sh, only when all six arms end RESULT PASS"
+}

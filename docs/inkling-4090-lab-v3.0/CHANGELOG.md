@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.165 · 2026-12-04
+
+新 main 剖析；LPW07（H1 确认）合同冻结。
+
+- **剖析**（queue l，eager nsys，只作探索）：kernel 时间 32,768 为 4,177 ms（v3.0.108 为 5,029），130,944 为 19,457 ms（原 24,759），204,800 为 34,430 ms。204,800 上全局注意力占 30%，NVFP4 GEMM 约 28%，Q8_0 GEMM 约 17%。详见 04 的 K22 行和 `tools/k22/results/prof_20261204T090141Z`。
+- **LPW07 合同**（`tools/t52/lpw07_contract.json`）：S11 / W31 各 3 个种子，按题匹配（779 题、98 步、同序同初始化，LR 按步计时）。评测用 LPW03 的 sidecar 二进制，在 768 道封存题上跑 R_E 3 / 1。合并 3 个种子后，W31 − S11 与 W31 − B0 的 cluster bootstrap 95% CI 下界都 > 0 判 CONFIRMED。新增 `lpw07_train.py` / `.sh`、`lpw07_gen.py`、`lpw07_eval.py` / `.sh` 及三组 CPU 测试。预算上限 20 GPU·h；queue m 训练，queue n 评测。
+
 ## v3.0.164 · 2026-12-04
 
 K22-A 2b 第 0 步 NO_GO，2b 结案。
