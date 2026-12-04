@@ -355,7 +355,9 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
 |---|---|
 | ModelOpt E4M3 scale 布局能否无损转换到引擎的 NVFP4 kernel（含 `mat_scale` 映射） | Q4-03 |
 | P0 档在 8K 下的实际峰值显存（含 CUDA context、工作区和 graph） | WQ-A |
-| mRoPE 在纯文本时与 1-D RoPE 等价 | Q4-01 |
+| ~~mRoPE 在纯文本时与 1-D RoPE 等价~~ **已关闭（v3.0.179）**：纯文本时 4 行 position_ids 相同，`recomposition_frequencies` 从相同的行取频率，结果与 mrope_section 无关；QSA 夹具用 1-D RoPE 的参考实现逐值对上 | Q4-07 |
+| QSA top-k 的同分顺序：transformers 不规定，参考实现取编号小的块；SGLang 和 vLLM 的 kernel 怎么处理同分，长上下文里切点落在 relu 后为 0 的分数上是否常见 | Q4-07 的 GPU 部分（在真实权重上统计切点处的同分） |
+| RoPE 角度的舍入：transformers 用 f32(位置) × f32(inv_freq) 计算，200K 位置上约有 0.01 rad 的相位舍入；GPU kernel 是否照此舍入 | Q4-07 的 GPU 部分 |
 | DFlash2 tap 的定义：下一层 attention 输入（实际在 20/24/28/32/36 取值），还是第 k 层输出的流均值（19/…/35）（§2.4） | Q4-11（在固定 token 上对照两种特征和第一轮草稿候选） |
 | Strata 0.2.26 包里的 `strata` 主二进制能否在 4090 上运行 UD-Q4_K_M（先用仓库脚本切出 trunk 视图并打包）；它的 `ppl` 模式能否给 qwen4exp 逐 token 打分（`strata-q4-lite --jobs` 只吃 `.strata` 档位） | XM-02 |
 | NInfer `cd09a904` 能否在 4090 上运行 Qwen4 UD-Q4_K_M | XM-02 |

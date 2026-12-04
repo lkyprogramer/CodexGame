@@ -4,6 +4,10 @@
 
 - [q4_ple_oracle.py](q4_ple_oracle.py)：构造 transformers 的 `Qwen4MoeTextNGramEmbedding`，把 160,003,584 行的表换成直接返回行号的模块，导出常数（3 个乘子、16 个素数、offset、补齐后的行数）和 5 组序列的 id，结果见 [results/ple_hash_oracle.json](results/ple_hash_oracle.json)。fork `q4-m0` 的 `ple_hash.rs` 以它为测试向量。
 - [q4_tok_parity.py](q4_tok_parity.py)：Q4-TK 第 0 步。按 `tokenization_qwen4.py`（849378c）的参数自己构造 tiktoken Encoding，不导入下载的模块；与 `tokenizer-compat/tokenizer.json`（HF tokenizers 0.23.3）逐 id 比较。结果见 [results/tok_parity_20261204.json](results/tok_parity_20261204.json)：248,044 个基础 token 的字面形式全部一致；本包文档和 fork 源码 369 段（555K token）、26 条边界用例、3,000 条随机 Unicode 的编码全部一致；前 33 个特殊 token 一致，248077–248319 这 243 个保留槽位在 tokenizer.json 里没有定义（引擎解码时须单独处理）。结论：引擎可以沿用 HF tokenizers 路径，Rust 侧（tokenizers 0.21）的 parity 另测。
+- **M1 的 CPU reference 夹具（v3.0.179）**：三个脚本都直接构造 transformers 的模块，用种子随机权重（norm 权重也随机，这样丢了 `1 + w` 会被发现），配置取小尺寸，float32，不带 cache。结构按 release 保留：4 条流；n-gram 3；PLE conv kernel 4，dilation 3；value head 数为 key head 的 2 倍；sigmoid 输出门；compress 4；4 个 indexer head。结果文件在 [results/](results/)，同一份文件也是 fork 测试的 testdata。
+  - [q4_hcple_oracle.py](q4_hcple_oracle.py)：`Qwen4MoeTextGatedResidual`（分带与不带 inject 两种）和 `Qwen4MoeTextPLELayer`，16 个 token，其中 3 个 EOS。
+  - [q4_gdn_oracle.py](q4_gdn_oracle.py)：`Qwen4MoeTextGatedDeltaNet`，20 个 token。整段走 chunk 路径，并记录它与逐 token 路径的最大差（1.2e-6）。
+  - [q4_qsa_oracle.py](q4_qsa_oracle.py)：`Qwen4MoeTextAttention` 加 indexer，27 个 token，budget 8（2 个块），从第 12 个 query 起开始丢块。记录每个 query 保留的位置；top-k 切点上的分数差小于 1e-4 时换种子（本次最小差 0.045）。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。

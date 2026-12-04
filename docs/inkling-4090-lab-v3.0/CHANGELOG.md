@@ -1,5 +1,19 @@
 # 版本变更
 
+## v3.0.179 · 2026-12-04
+
+Qwen4 M1 的 CPU 部分：Q4-05/06/07 的 CPU reference。
+
+- **fork `q4-m0`**：`3c99dd1e` 为 HC 与 PLE，`60bbb076` 为 GDN，`0ee6f351` 为 QSA。
+  - 用 f64 逐 token 转写 transformers `4906c77`，带 session 状态，任意位置切分的结果都逐位相同；
+  - 与 transformers 夹具的差在 float32 舍入以内，QSA 每个 query 保留的位置集合完全一致；
+  - 计划 §11.7 要求检出的错误都有负控覆盖；
+  - 4090 上 28 个单测全部通过。
+- **`tools/q4`**：新增 3 个夹具脚本（`q4_hcple_oracle.py`、`q4_gdn_oracle.py`、`q4_qsa_oracle.py`），结果放在 `results/`。
+- **评估 §8**：
+  - mRoPE 在纯文本时等价于 1-D RoPE，此项关闭；
+  - 新增两项待验证：QSA top-k 的同分顺序、RoPE 角度的 f32 舍入。
+
 ## v3.0.178 · 2026-12-04
 
 Strata 的 E3 runner（XM-00d）与 queue w。
