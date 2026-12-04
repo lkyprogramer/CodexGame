@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.170 · 2026-12-04
+
+K22-A3 KEEP；Qwen4 M0 进度。
+
+- **K22-A3**（queue o，候选 `2231cb1`）：KEEP。logits 逐字节一致（f16 4 个、KV8 3 个），selftest 117 / 117，t45_sha 通过；130,944 预填 −3.00%（门 −1.5%），200,704 −4.04%（门 −2.0%），token 全部相同。探索显示 `Q=f`（只换 FADD 取整）和 `Q=0`（2a kernel）都与基线相同，收益全部来自 128 行块（K/V tile 只转换一次）；eager nsys 中全局注意力在 130,944 / 204,800 上分别少 9.6% / 10.4%。G2 与合入排在 queue s 之后。结果见 `tools/k22/results/a3s1_20261204T145822Z` 与 `a3x_20261204T152146Z`。
+- **Qwen4 M0（CPU 部分）**：fork 分支 `q4-m0`（从 `4a2d128` 起）写完多 shard safetensors 读取、config → spec 校验、tensor catalog（按 header 实测字节数做测试）、P0 / P1 / P2 显存计划、ExecutionPlan、PLE n-gram 哈希、`kvcache` 的 StateTxn（k = 1..7、j = 0..k 穷举，另加两个必须被抓到的错误提交）、`obs` 的 RunReceipt、ModelOpt NVFP4 → 引擎 NVFP4 平面的无损转换，以及 `qwen4-inspect` 命令。rustfmt 已过，构建和单测等非计时窗口。PLE 哈希的常数与 5 组 id 序列来自 transformers `4906c77` 的 `Qwen4MoeTextNGramEmbedding`（4090 上新建的 CPU 环境 `venv-q4`），Python 镜像实现已逐项对上。
+- **下载**：Qwen4 资产（NVFP4、DFlash2 草稿、官方 BF16 的 5 个 shard、Unsloth UD-Q4_K_M，共约 100 GB）从 ModelScope 下载，按 HF 固定 revision 的 LFS sha256 校验；49 个小文件从 hf-mirror 取，按 git blob sha1 校验，已全部通过。计时队列期间限速 30 MB/s。
+
 ## v3.0.169 · 2026-12-04
 
 Qwen4-35B-A3B 接入评估与计划调整；LPW07 训练完成。
