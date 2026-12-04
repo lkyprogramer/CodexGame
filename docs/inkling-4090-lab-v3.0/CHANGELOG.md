@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.148 · 2026-12-04
+
+核实 GPT 的循环联合优化方案（`2aefdf5`），并把它并入后续计划（[核实](research/20261204/loopjoint.md)，S70）。
+
+- **主线不进提速队列**：跨遍共享 KV 和可共享性训练只省显存，单请求不提速。BeNice、Fixed Points、vLLM 三个来源一致：每遍仍要计算当前 token 的 K/V，并读完整的前缀。另外，200K 下两种草稿目前都放得下，显存不是限制。R4 保留为容量线，先导改在 A4（varloop）上做；JU07 / JU08 可共享性训练 DEFERRED。
+- **时间杠杆是降深**：T58 提前为 K22 线之后第一个非 K22 的 GPU 项。新增 R17 降深 prefill（Fixed Points 的 prefill 降深为 1.54–1.79×），先做零 GPU 上界。
+- **零成本规则**：queue c 出结果后，按 visit 拆分精度诊断；T24 保持 controller 的运算次序；涉及草稿的速度报告区分三臂；改变提交语义的候选要过 anchor / bonus 回归表；JU 类结果用 `ju_gate_*` 命名。
+- **已过期**：方案的快照（`7bdc123` / v3.0.133）和“不默认启用半精度累加”已过期，详见核实 §1。
+- 当前队列 o → a → b → c 不变。
+
 ## v3.0.147 · 2026-12-04
 
 - **K22-N2c num-4L PASS**：set E 共 6 个文档，serve / step 的 mean 比值为 0.93–1.02，负对照符合预期。G2 与 num-4L 都已通过，等 queue o 合入 N3L 后由 queue a 做合入检查。回执在 `tools/k22/results/n2c_20261203T204254Z/num4l/`。
