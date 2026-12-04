@@ -1,5 +1,18 @@
 # 版本变更
 
+## v3.0.178 · 2026-12-04
+
+Strata 的 E3 runner（XM-00d）与 queue w。
+
+- **计时口径**（从 Strata v0.2.26 源码 `engine/src/program/generate.cpp` 确认）：generate 是默认模式，stdout 不缓冲，固定解码 `--max-new` 个 token。回执的 decode = 报告中的 decode ms − (TTFT − prefill ms)，与其他引擎同为第一个 token 之后的 `output_tokens − 1` 步。
+- **`tools/xm/strata/strata_xm.py`**：
+  - 只跑 E3，每个 job 起一次 `strata`；
+  - 参数来自 profile 的 `XM_STRATA_ARGS`，可执行文件按 sha256 核对；
+  - 去掉所有 `STRATA_*` 变量；
+  - 新增 3 个单测。
+- **XM-00d**：`qwen4/strata/ud-q4km` 固定参数和可执行文件；原 E4 修订改名为 XM-00e。
+- **`tools/xm/xm02_strata_run.sh`**：依次建工作目录、做资产清单、冒烟、E3 5 轮。queue w 排在 v 之后。
+
 ## v3.0.177 · 2026-12-04
 
 E3 补齐合同报告项。

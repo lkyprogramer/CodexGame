@@ -34,7 +34,11 @@ python3 -IB tools/xm/xm.py selftest "$TMP"
   bash tools/xm/xm02_llama_run.sh SCORER
   ```
   依次做资产清单、显存探测（最长 E1 任务，输出丢弃）、E1、E3（5 轮）。
-- **XM-00d**：E4 的 QCB 套件 hash、中文和数学各 4 题、T17 检索长度，在第一次跑 E4 之前以修订形式冻结。
+- **XM-00d**（v3.0.178）：profile `qwen4/strata/ud-q4km` 固定引擎参数（`XM_STRATA_ARGS`）和可执行文件的 sha256，只跑 E3。runner 为 [strata/strata_xm.py](strata/strata_xm.py)：每个 job 起一次 `strata` generate，并去掉所有 `STRATA_*` 变量。运行：
+  ```bash
+  bash tools/xm/xm02_strata_run.sh
+  ```
+- **XM-00e**：E4 的 QCB 套件 hash、中文和数学各 4 题、T17 检索长度，在第一次跑 E4 之前以修订形式冻结。
 - **XM-01 runner**（[xm_run.py](xm_run.py)，需要 `tokenizers`，在 4090 的 venv 里用 `-I` 运行）：
   ```bash
   python -I tools/xm/xm_run.py run "$PLAN" "$CORPUS" tokenizer.json model.gguf astral out.jsonl --suite e1 --profile inkling/A1/kv8 --commit "$FORK_COMMIT"

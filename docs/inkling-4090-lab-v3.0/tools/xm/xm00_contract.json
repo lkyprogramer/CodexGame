@@ -221,9 +221,11 @@
   "qwen4/strata/ud-q4km": {
    "env": {
     "XM_ENGINE": "strata",
-    "XM_MODEL": "qwen4-35b-a3b/unsloth-UD-Q4_K_M"
+    "XM_MODEL": "qwen4-35b-a3b/unsloth-UD-Q4_K_M",
+    "XM_STRATA_ARGS": "--pack {pack} --native {trunk} --native-dense-gguf {trunk} --ple-gguf {ple} --expert-profile {profile} --expert-cache auto --prefill auto --kv fp16",
+    "XM_STRATA_BIN_SHA256": "3dd1fb6ebac98c76ef1f378de45a0df30d10e5e4a23b55efb19eeefe19c51054"
    },
-   "assets": "the same UD-Q4_K_M files as qwen4/ninfer/ud-q4km, run by the strata binary of the Strata 0.2.26 strata-q4-lite 0.1.74 linux-x86_64 CUDA 12 package (tarball sha256 7aeaccedbf7bae025bdebfabde204957a2817adccb68bd4b9a2a710f2114567e) on the trunk view and pack made by the v0.2.26 repo's qwen4_split_gguf.py and iq_pack.py; external baseline (XM-02)"
+   "assets": "the same UD-Q4_K_M files as qwen4/ninfer/ud-q4km, run by the strata binary of the Strata 0.2.26 strata-q4-lite 0.1.74 linux-x86_64 CUDA 12 package (tarball sha256 7aeaccedbf7bae025bdebfabde204957a2817adccb68bd4b9a2a710f2114567e) on the trunk view and pack made by the v0.2.26 repo's qwen4_split_gguf.py and iq_pack.py; external baseline (XM-02); E3 only, through tools/xm/strata/strata_xm.py (one strata generate run per job, greedy, --max-new 256, --max-context the longest job plus its decode rounded up to 256, every STRATA_* variable removed); engine commit 119f81f2eff98c9a4516fe563c90cb51ff9fd9f3 (tag v0.2.26); arguments as the repo's docs/QWEN4_35B.md single-GPU recipe with --prefill auto and the PLE table read at its default (direct)"
   },
   "qwen4/llamacpp/ud-q4km": {
    "env": {
@@ -274,7 +276,14 @@
    "date": "2026-12-04, before any Qwen4 E1 or E3 run",
    "change": "new profile qwen4/llamacpp/ud-q4km and runner tools/xm/llama (xm-llama-score: the xm-score command line, jobs and result lines on llama.cpp); the E4 amendment becomes XM-00d",
    "reason": "neither external engine gives exact per-token loss on the plan's windows: ninfer-perplexity scores its own context/stride protocol and reports aggregates, strata-q4-lite --jobs keeps the top-K logits plus the log-sum-exp (a target outside the top K has no exact loss), and the lab engine runs Qwen4 only from M1; llama.cpp 1579b02 runs the same UD-Q4_K_M files (NInfer's Qwen4 notes compare against it, NLL within 0.35%). --n-cpu-moe 3 comes from the GGUF header (card weights 21.1 GiB without the MTP layer) and the longest Qwen4 E1 job (55,338 tokens, KV about 1.2 GiB); a memory probe on that job, its output discarded, checks it before E1, and if it fails XM-00d changes only this value before any result"
+  },
+  {
+   "id": "XM-00d",
+   "version": "v3.0.178",
+   "date": "2026-12-04, before any Qwen4 E1 or E3 run",
+   "change": "profile qwen4/strata/ud-q4km pins the engine arguments (XM_STRATA_ARGS) and the strata executable (XM_STRATA_BIN_SHA256) and runs E3 only, through tools/xm/strata/strata_xm.py; the E4 amendment becomes XM-00e",
+   "reason": "strata generate takes its configuration from the command line and many STRATA_* variables; a profile label must fix both. The release has no exact per-token loss for the plan's windows (XM-00c), so Qwen4 E1 stays on qwen4/llamacpp/ud-q4km"
   }
  ],
- "runners": "XM-01 adds an Astral scorer that writes these lines for Inkling (byte-window scoring with exact nll, opt-in receipts; default behaviour unchanged); XM-02 writes them for Qwen4 through the external engine, or records BLOCKED with the reason; Qwen4 E1 (exact per-token loss) and a llama.cpp E3 come from tools/xm/llama (XM-00c)"
+ "runners": "XM-01 adds an Astral scorer that writes these lines for Inkling (byte-window scoring with exact nll, opt-in receipts; default behaviour unchanged); XM-02 writes them for Qwen4 through the external engine, or records BLOCKED with the reason; Qwen4 E1 (exact per-token loss) and a llama.cpp E3 come from tools/xm/llama (XM-00c); Strata E3 comes from tools/xm/strata (XM-00d)"
 }

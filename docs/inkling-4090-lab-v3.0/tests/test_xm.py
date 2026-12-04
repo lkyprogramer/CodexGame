@@ -11,6 +11,8 @@ PKG = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PKG / "tools" / "xm"))
 import xm
 import xm_run
+sys.path.insert(0, str(PKG / "tools" / "xm" / "strata"))
+import strata_xm
 
 
 class XM(unittest.TestCase):
@@ -141,3 +143,33 @@ class Runner(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Strata(unittest.TestCase):
+    REPORT = ("prompt  : 1 2 3 4\noutput  : 7 8 9\n"
+              "decode                   3 tokens in 30.0 ms  ->  100.00 tok/s\n"
+              "prefill                  3 tokens in 12.0 ms  ->  250.00 tok/s  (time to first token 22.5 ms)\n")
+
+    def test_report_and_phases(self):
+        out, dec, pre = strata_xm.parse_report(self.REPORT)
+        self.assertEqual((out, dec, pre), ([7, 8, 9], (3, 30.0), (3, 12.0, 22.5)))
+        # decode = 30.0 - (22.5 - 12.0): the two steps after the first token
+        self.assertEqual(strata_xm.phases(4, 3, dec, pre), [("prefill", 12.0), ("ttft", 22.5), ("decode", 19.5)])
+        with self.assertRaises(ValueError):
+            strata_xm.phases(5, 3, dec, pre)
+        with self.assertRaises(ValueError):
+            strata_xm.parse_report("output  : 1\n")
+
+    def test_receipt_passes_the_checks(self):
+        ident = {"engine_commit": "119f81f2", "binary_sha256": "a" * 64, "model_id": "m", "asset_manifest_sha256": "b" * 64,
+                 "numerics_profile": "qwen4/strata/ud-q4km", "tokenizer_sha256": "c" * 64}
+        job = {"item": "e3/en/1k", "ids": [1, 2, 3, 4], "decode_tokens": 3, "prompt_bytes": 1024}
+        r = strata_xm.receipt(ident, job, [("prefill", 12.0), ("ttft", 22.5), ("decode", 19.5)])
+        self.assertEqual(xm.receipt_problems(r), [])
+
+    def test_engine_args(self):
+        w = Path("/w")
+        self.assertEqual(strata_xm.engine_args("--pack {pack} --native {trunk} --kv fp16", w), ["--pack", "/w/pack", "--native", "/w/trunk.gguf", "--kv", "fp16"])
+        with self.assertRaises(SystemExit):
+            strata_xm.engine_args("--pack {pack} --max-new 9", w)
+
