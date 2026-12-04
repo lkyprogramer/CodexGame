@@ -1,5 +1,17 @@
 # 版本变更
 
+## v3.0.180 · 2026-12-04
+
+Qwen4 整模型 CPU 参考实现（Q4-08 的 oracle）。
+
+- **fork `q4-m0` `b43f1a9d`**：
+  - 在 HC、PLE、GDN、QSA 的参考实现之上，加入 MoE、最后的 mixer 和 `lm_head`；
+  - 与 transformers 的 6 层小模型夹具相比，每层输出和 logits 的相对差最大 2.5e-7，QSA 保留的位置完全一致，任意切分结果都逐位相同；
+  - 有 5 项组合错误的负控；
+  - 4090 上 qwen4 单测 31 个全部通过。
+- **`tools/q4/q4_model_oracle.py`** 及其结果（`.json` 与 `.bin`）。
+- **NInfer**：中转在控制机内存不足时被停掉，已完成 44/93 块，可续传；docker 镜像已拉完。
+
 ## v3.0.179 · 2026-12-04
 
 Qwen4 M1 的 CPU 部分：Q4-05/06/07 的 CPU reference。
