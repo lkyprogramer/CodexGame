@@ -189,3 +189,11 @@ python3 "$PKG/tools/paired_stats.py" --input "$LAB/runs/t14/decode_ms.csv" --out
 | `t14_bench.py` / `t14_ids.py` / `t14_report.py` | `stream_bench.py` / `chat_prompt_ids.py` / `stream_report.py` | 无 |
 
 迁移后在 4090 上用 W2、T14 的原始数据重跑过：KLD 0.001796 / p99 0.0228、N0 窗口内差的 p99 3.149、V5 / V6 / V7（只判 argmax）通过，与原记录一致。
+
+## 10. 磁盘保留与清理（v3.0.157）
+
+每次 G2 会在 `runs/t20`、`runs/w2`、`runs/t19` 留下约 5.2 GB；每个候选的 worktree 加上 `target/` 约 0.6–0.9 GB。一个阶段的结果归档进本包、合入或结案之后，在 GPU 不做计时的时候清理：
+
+- **删除**：被取代的 G2 输出、已结束候选的 worktree（用 `git -C src/astral worktree remove --force`，分支引用保留）、其他树的 `target/`、旧的 `pkg_*` 解压目录、tgz 和 bundle、已结案任务的剖析数据。
+- **保留**：当前 main 的 G2 输出，合同或脚本按路径引用的运行目录，w1 golden，t17 / t21 / t44 输入，全部模型，`src/astral`，llama.cpp，正在运行或排队的作业所用的二进制和包。
+- 先 dry-run 列清单（[`lab_cleanup_20261204.sh`](../tools/lab_cleanup_20261204.sh) `dry`），再用 `run` 执行；在 07 记下释放量和保留项。Strata 的数据不在清理范围内。
