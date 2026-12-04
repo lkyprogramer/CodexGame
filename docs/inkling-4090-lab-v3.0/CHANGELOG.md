@@ -1,5 +1,19 @@
 # 版本变更
 
+## v3.0.181 · 2026-12-04
+
+Qwen4 真实权重的 CPU 参考前向（Q4-08 的 oracle）。
+
+- **fork `q4-m0`**：
+  - `3d335a3e` 新增 `astral qwen4-ref`：在 NVFP4 release 上逐层流式运行 `model_ref`，f64，专家按需反量化，PLE 表按行读取；
+  - `31a4388c` 加 `--no-ple` 负控；
+  - qwen4 单测 32 个全部通过。
+- **结果**（[results/ref_20261204T212425Z](tools/q4/results/ref_20261204T212425Z/)）：
+  - 3 条提示与 llama.cpp（UD-Q4_K_M，CPU）的逐 token NLL 差均值为 0.032–0.107；
+  - 去掉 PLE 后差为 2.0–5.5，PLE 不能省略。
+- **`tools/q4`**：新增 `q4ref_run.sh`、`q4ref_llama.sh`、`q4ref_nople.sh`、`q4ref_cmp.py`、`q4ref_show.py`。
+- **评估 §8**：ModelOpt scale 一项补充了真实权重上的反量化语义证据。
+
 ## v3.0.180 · 2026-12-04
 
 Qwen4 整模型 CPU 参考实现（Q4-08 的 oracle）。

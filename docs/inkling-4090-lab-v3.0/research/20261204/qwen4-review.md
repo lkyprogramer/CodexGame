@@ -353,7 +353,7 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
 
 | 项 | 由谁关闭 |
 |---|---|
-| ModelOpt E4M3 scale 布局能否无损转换到引擎的 NVFP4 kernel（含 `mat_scale` 映射） | Q4-03 |
+| ModelOpt E4M3 scale 布局能否无损转换到引擎的 NVFP4 kernel（含 `mat_scale` 映射）。v3.0.181 的 `qwen4-ref` 已在真实权重上印证反量化的语义（低半字节是第 2i 个值，e2m1 × E4M3 × `weight_scale_2`），与 llama.cpp 的逐 token NLL 差均值不超过 0.11；kernel 侧的布局转换仍待验证 | Q4-03 |
 | P0 档在 8K 下的实际峰值显存（含 CUDA context、工作区和 graph） | WQ-A |
 | ~~mRoPE 在纯文本时与 1-D RoPE 等价~~ **已关闭（v3.0.179）**：纯文本时 4 行 position_ids 相同，`recomposition_frequencies` 从相同的行取频率，结果与 mrope_section 无关；QSA 夹具用 1-D RoPE 的参考实现逐值对上 | Q4-07 |
 | QSA top-k 的同分顺序：transformers 不规定，参考实现取编号小的块；SGLang 和 vLLM 的 kernel 怎么处理同分，长上下文里切点落在 relu 后为 0 的分数上是否常见 | Q4-07 的 GPU 部分（在真实权重上统计切点处的同分） |

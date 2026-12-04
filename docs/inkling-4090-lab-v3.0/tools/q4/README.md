@@ -9,6 +9,12 @@
   - [q4_gdn_oracle.py](q4_gdn_oracle.py)：`Qwen4MoeTextGatedDeltaNet`，20 个 token。整段走 chunk 路径，并记录它与逐 token 路径的最大差（1.2e-6）。
   - [q4_qsa_oracle.py](q4_qsa_oracle.py)：`Qwen4MoeTextAttention` 加 indexer，27 个 token，budget 8（2 个块），从第 12 个 query 起开始丢块。记录每个 query 保留的位置；top-k 切点上的分数差小于 1e-4 时换种子（本次最小差 0.045）。
   - [q4_model_oracle.py](q4_model_oracle.py)（v3.0.180）：`Qwen4MoeForCausalLM` 用一个通过校验的小尺寸 `Qwen4MoeTextConfig` 构造，共 6 层：GDN、带 PLE 的 GDN、GDN、QSA、GDN、QSA；MoE 为 8 个专家取 top-2，外加共享专家。导出 27 个 token 的 logits、每层的输出流和每个 QSA 层保留的位置。张量按 float32 写进 `.bin`，由 JSON 建索引；同样的种子生成的结果逐字节相同。
+- **真实权重的 CPU 参考前向（v3.0.181）**：脚本在 4090 的 `$LAB/scratch/` 下运行，读 `scratch/safe_io.sh` 判断当前能否构建和做重 IO。
+  - [q4ref_run.sh](q4ref_run.sh)：在 `src/q4m0` 构建指定提交的 `astral`，用 HF tokenizers 对每条提示分词，再以 nice 运行 `astral qwen4-ref`，记录峰值 RSS。
+  - [q4ref_llama.sh](q4ref_llama.sh)：把同一组 id 写成 E1 job（`first = 1`），用 `xm-llama-score` 在 CPU 上逐 token 打分（`CUDA_VISIBLE_DEVICES` 为空，不建 GPU context）。这只是诊断，身份变量只为满足打分器的检查。
+  - [q4ref_nople.sh](q4ref_nople.sh)：用 `--no-ple` 重跑同样的提示，作为负控。
+  - [q4ref_cmp.py](q4ref_cmp.py)：对齐并比较三方的逐 token NLL，写 `cmp.json`；[q4ref_show.py](q4ref_show.py)：打印每个位置的 top-5。
+  - 结果在 [results/ref_20261204T212425Z](results/ref_20261204T212425Z/)。logits（f32，共 45 MB）只留在 4090，`logits.sha256` 记录它们的 hash。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。
