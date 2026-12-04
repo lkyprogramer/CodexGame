@@ -5,6 +5,7 @@
   plan     <corpus dir> <plan dir>
   verify   <plan dir> <results.jsonl>
   bpb      <plan dir> <results.jsonl> [<other results.jsonl>]
+  e3       <plan dir> <results.jsonl, or the name before .r<n> of its rounds> [<other>]
   selftest
 
 Texts are compared in bytes, never in tokens: a window is a byte range of a corpus, a model scores
@@ -289,6 +290,60 @@ def bpb_table(plan, a, b=None, reps=10000, seed=20261204):
     return out
 
 
+# ---------------------------------------------------------------- E3 report
+
+def load_rounds(path):
+    """The results of one E3 run: the file itself, or its rounds <stem>.r<n><suffix> in round order."""
+    p = Path(path)
+    if p.exists():
+        return [load_results(p)]
+    rs = sorted(p.parent.glob("%s.r*%s" % (p.stem, p.suffix)), key=lambda q: int(q.stem.rsplit(".r", 1)[1]))
+    if not rs:
+        raise SystemExit("%s: no results" % path)
+    return [load_results(q) for q in rs]
+
+
+def _stats(v):
+    v = sorted(x for x in v if x is not None)
+    if not v:
+        return None
+    n = len(v)
+    return {"median": v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2, "min": v[0], "max": v[-1], "n": n}
+
+
+def e3_metrics(row):
+    """Contract e3.report for one result line.  The decode phase covers output_tokens - 1 steps (the first token comes
+    from the prefill), so decode tok/s and byte/s count the tokens and decoded bytes after the first."""
+    r = row["receipt"]
+    ph = {p["phase"]: p["ms"] for p in r.get("phases", [])}
+    n = r["workload"]["output_tokens"]
+    s = ph.get("decode", 0.0) / 1e3
+    dev = row.get("device") or {}
+    after = row.get("output_bytes_after_first")
+    return {"prompt_tokens": r["workload"]["prompt_tokens"], "prefill_ms": ph.get("prefill"), "ttft_ms": ph.get("ttft"),
+            "decode_tok_s": (n - 1) / s if s > 0 and n > 1 else None,
+            "decode_byte_s": after / s if s > 0 and after is not None else None,
+            "peak_device_mib": dev.get("peak_mib"), "power_w_mean": dev.get("power_w_mean")}
+
+
+def e3_table(plan, rounds_a, rounds_b=None):
+    """Per E3 prompt: median, min and max over the rounds of each metric (contract e3.report), for A and optionally B."""
+    ids = [i["id"] for i in plan["items"] if i["kind"] == "e3"]
+
+    def side(rounds):
+        res = {}
+        for iid in ids:
+            ms = [e3_metrics(r) for rows in rounds for r in rows if r.get("item") == iid]
+            if ms:
+                res[iid] = {k: _stats([m[k] for m in ms]) for k in ms[0]}
+        return res
+
+    out = {"a": side(rounds_a)}
+    if rounds_b is not None:
+        out["b"] = side(rounds_b)
+    return out
+
+
 # ---------------------------------------------------------------- self test
 
 def fake_rows(plan, corpus_dir, profile="inkling/A1/kv8", bpt=1.0):
@@ -374,6 +429,7 @@ def main(argv=None):
     p = sub.add_parser("plan"); p.add_argument("corpus"); p.add_argument("plan")
     p = sub.add_parser("verify"); p.add_argument("plan"); p.add_argument("results")
     p = sub.add_parser("bpb"); p.add_argument("plan"); p.add_argument("a"); p.add_argument("b", nargs="?")
+    p = sub.add_parser("e3"); p.add_argument("plan"); p.add_argument("a"); p.add_argument("b", nargs="?")
     p = sub.add_parser("selftest"); p.add_argument("tmp")
     a = ap.parse_args(argv)
     if a.cmd == "corpus":
@@ -395,6 +451,9 @@ def main(argv=None):
     elif a.cmd == "bpb":
         plan = json.loads((Path(a.plan) / "plan.json").read_text())
         print(json.dumps(bpb_table(plan, load_results(a.a), load_results(a.b) if a.b else None), indent=1))
+    elif a.cmd == "e3":
+        plan = json.loads((Path(a.plan) / "plan.json").read_text())
+        print(json.dumps(e3_table(plan, load_rounds(a.a), load_rounds(a.b) if a.b else None), indent=1))
     else:
         out, _ = selftest(a.tmp)
         print(json.dumps(out, ensure_ascii=False, indent=1))

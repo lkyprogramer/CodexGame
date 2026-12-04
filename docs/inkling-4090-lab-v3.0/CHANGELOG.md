@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.177 · 2026-12-04
+
+E3 补齐合同报告项。
+
+- **`xm_run.py`**：E3 期间用 `nvidia-smi` 每 250 ms 只读采样显存和板卡功耗，按 job 的 prefill + decode 时间窗写入 `device`；另写入解码文本的字节数（`output_bytes`、`output_bytes_after_first`）。
+- **`xm.py e3`**：按 E3 prompt 汇总各轮的 prefill ms、TTFT、decode tok/s、decode byte/s、显存峰值和平均功耗（中位数、最小值、最大值）。
+- 新增 2 个单测。在 4090 上用模拟引擎验证了采样与时间窗对齐：250 ms 间隔，时间戳与 `time.time()` 同为本地时钟。
+- queue u（XM-01）和 v（XM-02 llama.cpp）都还没开始，改指向本版本的包。
+- NInfer 资产改由控制机流式中转：huggingface.co → ssh → 4090，不落本机磁盘，每段先核对大小，最后按 sha256 校验。
+
 ## v3.0.176 · 2026-12-04
 
 Qwen4 E1 的打分路径（XM-00c）与 queue v。

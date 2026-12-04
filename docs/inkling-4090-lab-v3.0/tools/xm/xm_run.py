@@ -14,13 +14,21 @@ part when it starts at or after the window's score offset.
 The engine runs with a clean environment: the inherited ASTRAL_* and XM_* variables are dropped and
 only the profile's variables plus the XM_* identity are set, so a stray variable cannot change the
 numerics behind a profile label. Needs the `tokenizers` package; run with python -I.
+
+E3 (contract e3.report): while the engine runs, nvidia-smi samples the card's memory and board power every
+250 ms (read-only query).  Each line gets "device" (peak MiB, mean and max W over the samples inside the
+line's prefill + decode, the end being the engine's progress line on stderr) and "output_bytes" /
+"output_bytes_after_first" (bytes of the decoded text; added tokens count as their text).
 """
 import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
+import time
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -105,6 +113,81 @@ def make_jobs(plan, corpus_dir, tok_path, suite, env):
     return jobs
 
 
+def added_text(tok_path):
+    """id -> text of the tokenizer's added (special) tokens."""
+    tj = json.loads(Path(tok_path).read_text(encoding="utf-8"))
+    return {t["id"]: t["content"] for t in tj.get("added_tokens", [])}
+
+
+def output_bytes(ids, tb, added):
+    return sum(len(tb[i]) if tb.get(i) is not None else len(added.get(i, "").encode("utf-8")) for i in ids)
+
+
+PROGRESS = re.compile(r"^xm-score \d+/\d+ ")
+SMI = ["nvidia-smi", "--query-gpu=timestamp,memory.used,power.draw", "--format=csv,noheader,nounits", "-lms", "250"]
+
+
+def run_engine(cmd, env, smi_path=None):
+    """Runs the engine and returns the wall-clock time of each progress line (a job's end).  With smi_path, nvidia-smi
+    samples the card into that file meanwhile."""
+    smi = subprocess.Popen(SMI, stdout=open(smi_path, "w"), stderr=subprocess.DEVNULL) if smi_path else None
+    marks = []
+    try:
+        p = subprocess.Popen(cmd, env=env, stderr=subprocess.PIPE, text=True, errors="replace")
+        for line in p.stderr:
+            sys.stderr.write(line)
+            if PROGRESS.match(line):
+                marks.append(time.time())
+        rc = p.wait()
+    finally:
+        if smi:
+            smi.terminate()
+            smi.wait()
+    if rc:
+        raise subprocess.CalledProcessError(rc, cmd)
+    return marks
+
+
+def parse_smi(text):
+    """(epoch seconds, MiB, W or None) per nvidia-smi line; the timestamp is local time, as time.time() is."""
+    out = []
+    for line in text.splitlines():
+        f = [x.strip() for x in line.split(",")]
+        if len(f) != 3:
+            continue
+        try:
+            t = datetime.strptime(f[0], "%Y/%m/%d %H:%M:%S.%f").timestamp()
+            mib = float(f[1])
+        except ValueError:
+            continue
+        try:
+            w = float(f[2])
+        except ValueError:
+            w = None
+        out.append((t, mib, w))
+    return out
+
+
+def annotate_e3(rows, marks, samples, tb, added):
+    """Adds device and output byte fields to E3 lines (in job order); device is None when the marks do not match."""
+    ok = len(marks) == len(rows)
+    for n, row in enumerate(rows):
+        ids = row.get("output_ids", [])
+        row["output_bytes"] = output_bytes(ids, tb, added)
+        row["output_bytes_after_first"] = output_bytes(ids[1:], tb, added)
+        if not ok:
+            row["device"] = None
+            continue
+        ph = {p["phase"]: p["ms"] for p in row["receipt"].get("phases", [])}
+        end = marks[n]
+        start = end - (ph.get("ttft", ph.get("prefill", 0.0)) + ph.get("decode", 0.0)) / 1e3
+        win = [s for s in samples if start <= s[0] <= end]
+        ws = [s[2] for s in win if s[2] is not None]
+        row["device"] = {"peak_mib": max(s[1] for s in win) if win else None, "power_w_mean": sum(ws) / len(ws) if ws else None,
+                         "power_w_max": max(ws) if ws else None, "samples": len(win), "sampler": "nvidia-smi 250 ms"}
+    return rows
+
+
 def sha_file(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -157,7 +240,14 @@ def main(argv=None):
     bad = 0
     for r in range(1, a.rounds + 1):
         dest = out if a.rounds == 1 else out.with_name("%s.r%d%s" % (out.stem, r, out.suffix))
-        subprocess.run([a.binary, "xm-score", a.model, str(jobs_path), str(dest)], env=env, check=True)
+        smi = dest.with_suffix(".smi.csv") if a.suite == "e3" else None
+        marks = run_engine([a.binary, "xm-score", a.model, str(jobs_path), str(dest)], env, smi)
+        if a.suite == "e3":
+            _, tb = load_tokenizer(a.tokenizer)
+            rows = annotate_e3(xm.load_results(dest), marks, parse_smi(smi.read_text()), tb, added_text(a.tokenizer))
+            tmp = dest.with_suffix(".tmp")
+            tmp.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            os.replace(tmp, dest)
         problems = xm.verify(plan, xm.load_results(dest))
         print("%s: %s" % (dest, "verified" if not problems else "%d problem(s)" % len(problems)))
         for q in problems[:40]:

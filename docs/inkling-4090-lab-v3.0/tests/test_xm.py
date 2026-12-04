@@ -79,6 +79,21 @@ class XM(unittest.TestCase):
         self.assertEqual([xm.split_of(i) for i in ids], [it["split"] for it in self.plan["items"]])
         self.assertEqual({xm.split_of(i) for i in ids}, {"dev", "accept", "confirm"})
 
+    def test_e3_table(self):
+        rows = json.loads(json.dumps(self.good))
+        for r in rows:
+            if r["item"].startswith("e3/"):
+                r["output_bytes_after_first"] = 900
+                r["device"] = {"peak_mib": 20000.0, "power_w_mean": 300.0}
+        rounds = [rows, rows, rows]
+        t = xm.e3_table(self.plan, rounds)["a"]
+        self.assertEqual(len(t), len(xm.CONTRACT["e3"]["prompts"]))
+        m = next(iter(t.values()))
+        self.assertAlmostEqual(m["decode_tok_s"]["median"], 255 / 0.009, places=6)
+        self.assertAlmostEqual(m["decode_byte_s"]["median"], 900 / 0.009, places=6)
+        self.assertEqual(m["ttft_ms"], {"median": 1.1, "min": 1.1, "max": 1.1, "n": 3})
+        self.assertEqual(m["peak_device_mib"]["max"], 20000.0)
+
     def test_e3_rows_need_three_phases(self):
         rows = json.loads(json.dumps(self.good))
         e3 = next(r for r in rows if r["item"].startswith("e3/"))
@@ -88,6 +103,21 @@ class XM(unittest.TestCase):
 
 
 class Runner(unittest.TestCase):
+    def test_e3_annotation_windows(self):
+        smi = "2026/12/04 12:00:00.000, 1000, 50.0\n2026/12/04 12:00:01.000, 21000, 310.0\n" \
+              "2026/12/04 12:00:02.000, 22000, [N/A]\n2026/12/04 12:00:05.000, 9000, 80.0\nbad line\n"
+        s = xm_run.parse_smi(smi)
+        self.assertEqual(len(s), 4)
+        t0 = s[0][0]
+        rows = [{"output_ids": [1, 2, 3], "receipt": {"phases": [{"phase": "prefill", "ms": 500.0}, {"phase": "ttft", "ms": 500.0},
+                 {"phase": "decode", "ms": 1000.0}]}}]
+        tb = {1: b"ab", 2: None, 3: b"c"}
+        out = xm_run.annotate_e3(rows, [t0 + 2.2], s, tb, {2: "<|x|>"})
+        d = out[0]["device"]
+        self.assertEqual((d["peak_mib"], d["power_w_mean"], d["samples"]), (22000.0, 310.0, 2))
+        self.assertEqual((out[0]["output_bytes"], out[0]["output_bytes_after_first"]), (2 + 5 + 1, 5 + 1))
+        self.assertIsNone(xm_run.annotate_e3(rows, [], s, tb, {})[0]["device"])
+
     def test_byte_alphabet_is_a_bijection(self):
         d = xm_run.byte_decoder()
         self.assertEqual(sorted(d.values()), list(range(256)))

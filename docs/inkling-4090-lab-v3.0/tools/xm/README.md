@@ -43,3 +43,9 @@ python3 -IB tools/xm/xm.py selftest "$TMP"
   - 用 byte-level 字母表还原每个 token 的字节，窗口必须能逐字节重建。
   - 引擎在干净的环境中运行：丢掉继承的 `ASTRAL_*` 和 `XM_*`，只设 profile 的变量和身份变量。
   - 引擎命令为 fork 的 `astral xm-score`；跑完后自动执行 `verify`。E3 用 `--rounds 5`，每轮写一个文件。
+  - **E3 报告**（v3.0.177）：引擎运行期间，`nvidia-smi` 每 250 ms 只读采样一次显存和板卡功耗。每个 job 的时间窗按 prefill + decode 的时长计算，终点是引擎在 stderr 打出的进度行；runner 在窗口内取显存峰值、平均和最大功耗，写入结果行的 `device`。另写 `output_bytes` 和 `output_bytes_after_first`，是解码文本的字节数，added token 按其文本计。
+  - 汇总命令（各指标在各轮间的中位数、最小值、最大值）：
+    ```bash
+    python3 -I tools/xm/xm.py e3 "$PLAN" e3_kv8.jsonl [other.jsonl]
+    ```
+    参数给 `--rounds` 写出的 `.r<n>` 之前的文件名即可。decode 阶段只含第一个 token 之后的 `output_tokens - 1` 步，所以 tok/s 和 byte/s 都只计第一个 token 之后的部分。
