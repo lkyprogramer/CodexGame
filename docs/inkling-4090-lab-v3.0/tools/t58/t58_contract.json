@@ -93,5 +93,18 @@
       "host / GPU pick mismatch above the limit",
       "a control differs"
     ]
+  },
+  "rerun_v3_0_156": {
+    "frozen": "v3.0.156, before the rerun",
+    "reason": "the first run (runs/t58/20261204T052340Z, queue d) was INVALID: every ls-diag run with ASTRAL_LS_DIAG set stopped with CUDA_ERROR_STREAM_CAPTURE_UNSUPPORTED, because Session::new records the one-token forward pass as a CUDA graph and T58's per-pass read-back synchronizes the stream inside it",
+    "fix": "fork t58-ls 9f081cb on a2855bc: with LsDiag on, capture_graph is a no-op (its steps already run eager) and prefill chunks launch eagerly; the same kernels run in the same order, and the ctl_off control (full-depth picks equal) checks it",
+    "binary": {
+      "commit": "9f081cb",
+      "path": "runs/t58/astral-t58-9f081cb",
+      "sha256": "41dfbbb095696b9969962c9b4c083beeb242a3f869fe811cf7c9e81cda359ec4",
+      "note": "release build, rustfmt clean, model and cli host tests pass; no clippy warning on the changed lines"
+    },
+    "unchanged": "prompts, omegas, exits_per_step, loopcd, early_exit, l0, cost_model and validity as above; only the binary changes",
+    "queue": "g, after queue f"
   }
 }

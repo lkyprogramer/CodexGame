@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.156 · 2026-12-04
+
+R17 第 1 步判 NO_GO；T58 首轮 INVALID，修复后重跑。
+
+- **R17**：A1 在 8,192 / 32,768 / 130,944 上 KL 均值 0.028 / 0.062 / 0.064，超限 4.6–12.7 倍，top-1 一致率 0.90–0.96。A4（varloop）KL 与噪声持平。prefill r2 / ref 为 0.73–0.74（参考）。R17 对部署模型 A1 结案。receipts：`tools/r17/results/20261204T052532Z-kl`。
+- **T58**：开诊断的运行都报 `CUDA_ERROR_STREAM_CAPTURE_UNSUPPORTED`，原因是 `Session::new` 的 decode graph 录制里有 T58 的同步读回。修复为 fork `t58-ls` `9f081cb`（开 LsDiag 时不录 decode graph，prefill 逐 kernel 发射，输出不变），二进制 `41dfbbb0…`。合同新增 `rerun_v3_0_156`，只换二进制；queue g 排在 f 之后。receipts：`tools/t58/results/20261204T052340Z`。
+
 ## v3.0.155 · 2026-12-04
 
 K22-A 2a 第 0 步判 GO_I8。
