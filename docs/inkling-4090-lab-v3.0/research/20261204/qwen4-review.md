@@ -318,6 +318,13 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
      - `ninfer-perplexity` 可以给出 E1 式的 teacher-forced NLL，逐 token 输出格式待查 [待验证]。
      - 4090 只有 23.99 GiB，大概率要用 `--expert-residency host` [推断]，所以 NInfer 的 E3 不能当作全部在卡上的速度。
      - llama.cpp 主线（`1579b02`）也已支持 Qwen4 GGUF，可作为第三个数值参照。
+
+   **E1 的打分路径（v3.0.176，XM-00c）**：NInfer 和 Strata 都给不出计划窗口上的逐 token 精确损失。
+
+   - `ninfer-perplexity` 按自己的 context/stride 协议打分，只报汇总值。
+   - q4-lite 的 `--jobs` 只保留 top-K 加 lse。
+
+   因此 E1 改用 `tools/xm/llama` 的 `xm-llama-score`：在 llama.cpp `1579b02` 上实现与 `astral xm-score` 相同的协议，对整个词表算 f64 log-softmax。E3 的主参照仍是 Strata；llama.cpp 的 E3 是同一 profile 的副产品，有 3 层专家放在主机内存，不代表全部在卡上的速度。
 5. **Q4 WQ-A**：前提是 M0 的 CPU 部分完成。计划的 14 GPU·h 预算（WQ-A 到 F）保留，Qwen4 自用，不占 LPW07 的额度。
 6. 暂停与后移：Inkling 新的 K 线探索在 A3/P/T 结案后暂停；T38、T60 R02、JU01 排到 Q4 M1 之后；K22-T 如果 GO，第 1 步排到 XM-02 之后。
 

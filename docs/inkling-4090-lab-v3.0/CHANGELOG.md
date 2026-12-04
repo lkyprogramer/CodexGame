@@ -1,5 +1,17 @@
 # 版本变更
 
+## v3.0.176 · 2026-12-04
+
+Qwen4 E1 的打分路径（XM-00c）与 queue v。
+
+- **XM-00c**（在 Qwen4 任何结果之前）：新增 profile `qwen4/llamacpp/ud-q4km` 和 `tools/xm/llama`（`xm-llama-score`）。它在 llama.cpp `1579b02` 上实现 `astral xm-score` 的协议，对整个词表求精确的逐 token 损失。原 E4 修订改名为 XM-00d。
+- **为什么换**：NInfer 的 perplexity 工具只给自有协议下的汇总值，Strata q4-lite 只保留 top-K 加 lse，都给不出计划窗口上的精确损失。
+- **构建与冒烟**：
+  - 静态链接，在 r 期间构建，sha256 为 `6eb1e545…`。
+  - 用纯 CPU 跑截短的 E1、E3 冒烟任务，回执都通过检查。
+- **显存**：由 GGUF header 推算，卡上权重 21.1 GiB（MTP 不加载），最长 E1 任务 55,338 token；因此 `--n-cpu-moe 3`，E1 前先做显存探测。
+- **queue v**：排在 u 之后，运行 `tools/xm/xm02_llama_run.sh`。
+
 ## v3.0.175 · 2026-12-04
 
 XM-01 运行安排（运行前提交）与 XM-02 准备。

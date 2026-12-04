@@ -24,7 +24,17 @@ python3 -IB tools/xm/xm.py selftest "$TMP"
   bash tools/xm/xm01_run.sh MAIN SCORER COMMIT
   ```
   先比较 MAIN 与 SCORER 的预填 logits（K22 的 f16 与 kv8 manifest），必须逐字节一致；然后 E1 kv8、f16，E3 kv8、f16 各 5 轮。结果在 `runs/xm/xm01_*`。
-- **XM-00c**：E4 的 QCB 套件 hash、中文和数学各 4 题、T17 检索长度，在第一次跑 E4 之前以修订形式冻结。
+- **XM-00c**（v3.0.176，Qwen4 任何结果之前）：新增 profile `qwen4/llamacpp/ud-q4km` 和打分器 [llama/xm_llama_score.cpp](llama/xm_llama_score.cpp)（`xm-llama-score`）。命令行、jobs 和结果行与 `astral xm-score` 相同。构建方式：
+  ```bash
+  cmake -S tools/xm/llama -B BUILD -DLLAMA_SRC=/path/to/llama.cpp -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=89 -DCMAKE_BUILD_TYPE=Release
+  cmake --build BUILD -j 12 --target xm-llama-score
+  ```
+  运行 XM-02 的 llama.cpp 部分：
+  ```bash
+  bash tools/xm/xm02_llama_run.sh SCORER
+  ```
+  依次做资产清单、显存探测（最长 E1 任务，输出丢弃）、E1、E3（5 轮）。
+- **XM-00d**：E4 的 QCB 套件 hash、中文和数学各 4 题、T17 检索长度，在第一次跑 E4 之前以修订形式冻结。
 - **XM-01 runner**（[xm_run.py](xm_run.py)，需要 `tokenizers`，在 4090 的 venv 里用 `-I` 运行）：
   ```bash
   python -I tools/xm/xm_run.py run "$PLAN" "$CORPUS" tokenizer.json model.gguf astral out.jsonl --suite e1 --profile inkling/A1/kv8 --commit "$FORK_COMMIT"
