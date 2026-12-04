@@ -1,0 +1,17 @@
+{
+ "stage": "K22-T step 0 (v3.0.168): prefill chunks of 4,096 tokens instead of 2,048 (exploration of speed and memory; no default change)",
+ "frozen": "2026-12-04 10:25Z, before any run of the candidate (built only)",
+ "evidence_before": "PREFILL_TMAX = 2048 is a constant (ASTRAL_TMAX could only lower it); every scratch buffer, work list and sliding-window ring of a session is sized from its tmax (inkling.rs Session::new, Config::kv_rows). In the v3.0.165 profile the NVFP4 MoE GEMMs are 36% of kernel time at 32,768 and 28% at 204,800; with 2,048 x 8 / 128 = 128 picks per expert on average per chunk, items of up to 128 tokens leave about half the experts with a second, mostly empty item that reloads the expert's weights (inference from the routing arithmetic, not measured); 4,096-token chunks halve that per token, double the dense GEMM grids (wk / wv reach 256 blocks) and halve per-chunk fixed costs",
+ "candidate": "fork branch k22t-tmax c42a698 (main 4a2d128 + one commit raising the ASTRAL_TMAX ceiling to PREFILL_TMAX_MAX = 4096; nothing changes without the variable), runs/k22/astral-k22t-c42a698 (b28515642997c4c70e0b5e073ca00179babf03d7c767ebd27beba6144a8a6d4e)",
+ "method": "t_s0.sh ASTRAL: one binary, arms t2048 (default) and t4096 (ASTRAL_TMAX=4096); 3 alternating rounds of generate (2 tokens) at 32,768 (f16), 130,944 and 200,704 (KV8), each with nvidia-smi memory.used sampled every 200 ms (peak per run); then dump-final-logits prefill of both arms at 32,768 (f16) and 130,944 (KV8) and, per file, identity, max |difference|, KL(default || 4096) and top-1 agreement (information only)",
+ "verdict": {
+  "GO_T": "every run valid; 4096-token chunks at least 3% faster (median) at both 130,944 and 200,704 and every 200,704 run of them peaks at most 23,500 MiB (of 24,564): step 1 then needs its own contract (numerics: G2 and num-4L, as for a lossy default change, unless the logits are byte-identical; memory with drafts loaded and at capacity)",
+  "NO_FIT": "a 4,096 run fails or peaks above 23,500 MiB at 200,704: stop, or a later step with a length-dependent chunk",
+  "NO_BENEFIT": "otherwise: line closed",
+  "INVALID": "a missing or failed default run"
+ },
+ "expected": "inference only: 2-5% faster at 32,768 to 200,704; peak memory about 1 GiB higher (sliding-window rings +320 MiB, per-token scratch doubled)",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "queue": "queue 2026-12-04s on the 4090, after queue r (LPW07 evaluation)",
+ "budget_gpu_h": 0.5
+}
