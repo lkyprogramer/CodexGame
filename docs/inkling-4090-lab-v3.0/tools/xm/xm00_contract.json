@@ -1,0 +1,249 @@
+{
+ "id": "XM-00",
+ "version": "v3.0.171",
+ "frozen": "2026-12-04, before any XM result of either model",
+ "scope": "One measurement base for Inkling-2-Mini and Qwen4-35B-A3B on the 4090: E1 bits per byte, E2 each model against its own reference, E3 byte-aligned performance, E4 tasks, E5 joint per-item outcomes. Diagnostics, not adoption gates: an adoption decision keeps the pre-registered gates of STRATEGY §4 on E4 tasks.",
+ "principles": [
+  "No token-level metric across tokenizers. Text is compared in bytes: bpb = sum of nll (nats) / (ln 2 x UTF-8 bytes of the scored tokens).",
+  "Model differences and implementation differences are separate: XM compares model + named assets + named numerics profile; implementation error stays in each model's own reference chain (E2).",
+  "Same items, same budget, same tools; each model's preferred configuration is a separate Optimized track, never ranked together with Normalized.",
+  "bpb and KL explain differences; downstream tasks decide."
+ ],
+ "e1": {
+  "corpora_order": [
+   "en",
+   "zh",
+   "py",
+   "java"
+  ],
+  "corpora": {
+   "en": {
+    "source": "runs/t17/inputs/corpus.txt: T17 corpus, llama.cpp b12751 532d67426bb874f06a8acc6959af81b34206f7f9 markdown then Python in path order, 931,377 bytes",
+    "sha256": "a6c0dc46e135dec3e37d2367737a5a8294d4816b0a6548d8ac2a08fa6472d191",
+    "note": "public, very likely in both models' training data"
+   },
+   "zh": {
+    "source": "this package at CodexGame 21e1ce9 (git archive), written 2026-11/12",
+    "files": [
+     "STRATEGY.md",
+     "docs/00_plan.md",
+     "docs/01_model.md",
+     "docs/02_site_and_safety.md",
+     "docs/03_engine_landscape.md",
+     "docs/04_astral_fork.md",
+     "docs/05_validation.md",
+     "docs/06_loop_research.md",
+     "docs/08_runbooks.md",
+     "docs/09_sources.md",
+     "research/20261204/loopjoint.md",
+     "research/20261204/qwen4-review.md"
+    ],
+    "note": "technical Chinese with English identifiers; written after both models' releases [inference: unseen by both]; partly model-written, which lowers loss for both"
+   },
+   "py": {
+    "source": "tools/**/*.py of this package at 21e1ce9 in path order, results/ and tools/xm excluded",
+    "exclude_dirs": [
+     "xm"
+    ],
+    "cap_bytes": 589824,
+    "note": "lab code written 2026-11/12 [inference: unseen by both]"
+   },
+   "java": {
+    "source": "apache/commons-lang rel/commons-lang-3.22.0 562de6e40e0742f471adefcf05bd4b273d995028, codeload tarball sha256 ef99bae1f0e758a74960af1b067446abfa20d06251890980b40c2353b80d10e8",
+    "prefix": "src/main/java/org/apache/commons/lang3/",
+    "cap_bytes": 589824,
+    "note": "top-level lang3 package files in name order; public, likely seen by both"
+   }
+  },
+  "joiner": "two newlines between files; every source must be valid UTF-8",
+  "short": {
+   "window_bytes": 8192,
+   "score_from_bytes": 4096,
+   "max_windows": 72,
+   "rule": "non-overlapping windows from byte 0, each boundary moved forward to a UTF-8 character start; only tokens starting at or after score_from are scored"
+  },
+  "long": {
+   "corpora": [
+    "en",
+    "zh"
+   ],
+   "positions": 8,
+   "first_bytes": 131072,
+   "stride_bytes": 16384,
+   "score_bytes": 4096,
+   "context_bytes": [
+    4096,
+    28672,
+    126976
+   ],
+   "rule": "the same 4 KiB scored segment under three context lengths; covers Qwen4 QSA beyond its dense-equivalent 2,051 positions"
+  },
+  "max_token_bytes": 512,
+  "tokenization": "raw text, no BOS, no chat template, special-token strings encoded as text; the token ids must decode to exactly the window bytes (reconstruct_ok)",
+  "statistic": "per corpus (and per context length for long windows) ratio estimator sum nll / (ln 2 sum bytes); paired difference B - A with a cluster bootstrap, 10,000 resamples, seed 20261204, percentile 95% CI. Clusters: the source document of the scored start (short windows; blocks of 8 consecutive windows when a corpus has fewer than 8 documents, i.e. en) or the position (long windows)"
+ },
+ "e2": {
+  "inkling": "existing chain: llama.cpp b12751 golden, G2 KL / top-1 / margin gates of 05",
+  "qwen4": "Q4 milestones: S layer transformers 4906c77ca06737ecc56649c731cf105848224877 (CPU slices), Q / K / X layers per the Qwen4 review; external engines are cross-oracles, not truth",
+  "rule": "no cross-model E2 comparison"
+ },
+ "e3": {
+  "prompts": [
+   [
+    "en",
+    1024
+   ],
+   [
+    "en",
+    8192
+   ],
+   [
+    "en",
+    32768
+   ],
+   [
+    "en",
+    131072
+   ],
+   [
+    "zh",
+    32768
+   ]
+  ],
+  "decode_tokens": 256,
+  "sampling": "greedy, EOS ignored so every run decodes 256 tokens",
+  "rounds": 5,
+  "report": [
+   "prefill ms",
+   "TTFT ms",
+   "decode tok/s",
+   "decode byte/s (bytes of the decoded text)",
+   "prompt tokens",
+   "peak device MiB",
+   "board power W (read only, nvidia-smi query)",
+   "tau and wall-clock speedup when speculative decoding is on"
+  ],
+  "rule": "one model loaded at a time; rounds of one model back to back; medians with min/max; no build or other GPU job during E3"
+ },
+ "e4": {
+  "suites": [
+   {
+    "id": "qcb-normalized-smoke",
+    "items": 12,
+    "source": "QCB-4090 Normalized track, 12-problem smoke set",
+    "status": "to be pinned by manifest hash in the XM-00b amendment"
+   },
+   {
+    "id": "qcb-normalized-deep",
+    "items": "27 or 48",
+    "source": "QCB-4090 Normalized track",
+    "status": "to be pinned in XM-00b"
+   },
+   {
+    "id": "t60-tiny",
+    "items": 8,
+    "source": "tools/t60/tiny.json (QCB 1.0.0, frozen)"
+   },
+   {
+    "id": "zh-4",
+    "items": 4,
+    "source": "to be written and frozen in XM-00b (Qwen4 plan 10.4)"
+   },
+   {
+    "id": "math-4",
+    "items": 4,
+    "source": "to be written and frozen in XM-00b (Qwen4 plan 10.4)"
+   },
+   {
+    "id": "t17-retrieval",
+    "items": "16K-128K",
+    "source": "tools/t17 needle runs, byte-aligned lengths fixed in XM-00b"
+   }
+  ],
+  "tracks": [
+   "greedy",
+   "recommended sampling, at least 3 seeds"
+  ],
+  "endpoint": "the same OpenAI-compatible endpoint shape and client for both models",
+  "rule": "failures and timeouts stay in the denominator; paired by item"
+ },
+ "e5": {
+  "from": "E4 per-item results",
+  "report": [
+   "both correct / only A / only B / both wrong",
+   "union upper bound",
+   "agreement rate",
+   "calibration of stated confidence where the task asks for it"
+  ],
+  "note": "routing or cascades are worth a contract only when the union bound is clearly above the better single model; draft sharing and logit fusion need a token mapping between the two vocabularies [inference]"
+ },
+ "splits": {
+  "rule": "first byte of sha256(item id): < 192 dev, < 240 accept, else confirm",
+  "use": "dev may be looked at repeatedly; accept is frozen before a milestone; confirm runs once, at an adoption decision"
+ },
+ "excluded": [
+  "LPW07 768-problem sealed set (stays sealed; see the Qwen4 review §5.4)"
+ ],
+ "profiles": {
+  "inkling/A1/kv8": {
+   "env": {
+    "XM_ENGINE": "astral",
+    "XM_MODEL": "inkling-2-mini/A1",
+    "ASTRAL_KV8": "1"
+   },
+   "assets": "Inkling-2-Mini-UD-Q4_K_XL.gguf (A1)"
+  },
+  "inkling/A1/f16": {
+   "env": {
+    "XM_ENGINE": "astral",
+    "XM_MODEL": "inkling-2-mini/A1"
+   },
+   "env_absent_or": {
+    "ASTRAL_KV8": "0"
+   },
+   "assets": "A1, f16 KV"
+  },
+  "qwen4/ninfer/ud-q4km": {
+   "env": {
+    "XM_ENGINE": "ninfer",
+    "XM_MODEL": "qwen4-35b-a3b/unsloth-UD-Q4_K_M"
+   },
+   "assets": "unsloth/Qwen4-35B-A3B-GGUF 85a5118 UD-Q4_K_M with its n-gram table; external baseline (XM-02)"
+  },
+  "qwen4/astral/P0": {
+   "env": {
+    "XM_ENGINE": "astral",
+    "XM_MODEL": "qwen4-35b-a3b/radixark-nvfp4",
+    "ASTRAL_Q4_PROFILE": "P0"
+   },
+   "assets": "RadixArk NVFP4 7d83fac; own backend from M1"
+  }
+ },
+ "results": {
+  "line": "one JSON object per plan item: item, window_sha256, reconstruct_ok, env (the environment the runner passed to the engine, plus XM_ENGINE / XM_MODEL), first_scored_byte (E1), receipt (astral.run_receipt.v1, crates/obs)",
+  "receipt_suite": {
+   "e1": "xm-e1",
+   "e3": "xm-e3"
+  },
+  "identity_fields_constant": [
+   "engine_commit",
+   "binary_sha256",
+   "model_id",
+   "asset_manifest_sha256",
+   "numerics_profile",
+   "tokenizer_sha256",
+   "sampling"
+  ]
+ },
+ "negative_controls": {
+  "rule": "verify must reject each; a recipe whose controls pass is not valid (tools/xm/xm.py selftest, tests/test_xm.py)",
+  "NC1": "wrong tokenizer: ids that do not decode to the window bytes",
+  "NC2": "truncated or altered window: sha256 differs from the plan",
+  "NC3": "profile mislabel: receipt numerics_profile differs from the profile the recorded environment selects (e.g. KV8 claimed, f16 run)",
+  "NC4": "missing or duplicated item",
+  "NC5": "identity drift: binary, assets, tokenizer or profile change within one results file",
+  "NC6": "scored bytes inconsistent with the first scored token"
+ },
+ "amendments": "allowed only before the first run of the dimension they touch, recorded as XM-00b, XM-00c, ...; E1 and E3 are frozen by this version",
+ "runners": "XM-01 adds an Astral scorer that writes these lines for Inkling (byte-window scoring with exact nll, opt-in receipts; default behaviour unchanged); XM-02 writes them for Qwen4 through the external engine, or records BLOCKED with the reason"
+}

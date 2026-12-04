@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.171 · 2026-12-04
+
+XM-00 合同冻结；Q4-TK 第 0 步。
+
+- **XM-00**（PASS）：新增 `tools/xm/`：合同 `xm00_contract.json`、标准库工具 `xm.py`（语料构建、按字节切窗、结果校验、bits-per-byte 与 cluster bootstrap、自检）、v1 plan 与语料清单，以及 `tests/test_xm.py`。E1 为 8 KiB 窗口、后 4 KiB 打分，en / zh / py / java 共 251 个；长窗 48 个，同一段 4 KiB 分别配 4 / 28 / 124 KiB 上下文。E3 为 5 个按字节对齐的提示，各 decode 256 token。verify 拒收错 tokenizer、截断窗口、profile 标错、缺项或重复、身份漂移、打分字节数不符六类错误，自检逐条注入，全部被拒。Inkling 打分器与回执输出移到 XM-01；E4 套件在第一次运行前由 XM-00b 冻结。
+- **Q4-TK 第 0 步**：按 `tokenization_qwen4.py` 的参数自建 tiktoken Encoding（不导入下载的代码），与 `tokenizer-compat/tokenizer.json` 比较：基础词表 248,044 项的字面形式全部一致，555K token 的文档和代码、26 条边界用例、3,000 条随机 Unicode 编码全部一致；243 个保留特殊 token 槽位在 tokenizer.json 中缺失，解码时须单独处理。新增 `tools/q4/`（tokenizer parity、PLE 哈希 oracle、NVFP4 scale 扫描）。
+
 ## v3.0.170 · 2026-12-04
 
 K22-A3 KEEP；Qwen4 M0 进度。

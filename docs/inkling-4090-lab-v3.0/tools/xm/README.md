@@ -1,0 +1,19 @@
+# XM：Inkling 与 Qwen4 的公共评测底座
+
+合同：[xm00_contract.json](xm00_contract.json)（XM-00，v3.0.171 冻结，两个模型都还没有结果）。工具只用标准库：
+
+```bash
+python3 -IB tools/xm/xm.py corpus  "$OUT" --pkg <本包 21e1ce9 的 git archive> --java <commons-lang 3.22.0 tarball> --en "$LAB/runs/t17/inputs/corpus.txt"
+python3 -IB tools/xm/xm.py plan    "$OUT" "$PLAN"
+python3 -IB tools/xm/xm.py verify  "$PLAN" results.jsonl
+python3 -IB tools/xm/xm.py bpb     "$PLAN" inkling.jsonl qwen4.jsonl
+python3 -IB tools/xm/xm.py selftest "$TMP"
+```
+
+- **按字节比，不按 token 比。** 窗口是语料的一段字节区间，边界前移到 UTF-8 字符起点。模型只给起点 ≥ `score_from` 的 token 打分，bpb = Σnll /（ln2 × 这些 token 覆盖的字节数）。不加 BOS，不套聊天模板，特殊 token 的字面串按普通文本编码。
+- **v1 测量集**（[plan](v1/plan.json)，plan_id `32694da8…`；[语料清单](v1/corpus_manifest.json)）：E1 短窗 251 个（8 KiB 窗口，后 4 KiB 打分；en 72、zh 35、py 72、java 72）；E1 长窗 48 个（en、zh 各 8 个位置，同一段 4 KiB 分别配 4 / 28 / 124 KiB 上下文，用来覆盖 QSA 超过 2,051 个位置的稀疏区）；E3 5 个提示（en 1 / 8 / 32 / 128 KiB，zh 32 KiB），各 decode 256 token。语料文件在 4090 的 `runs/xm/corpus_v1`，可从固定来源逐字节重建。
+- **语料来源**：en 为 T17 语料（llama.cpp b12751 的 markdown 和 Python，公开，两个模型多半都见过）；zh 为本包 21e1ce9 的 12 份中文文档，py 为本包的 Python 工具（都写于 2026-11/12，推断两个模型都没见过；部分由模型写成，两边的 loss 都会偏低）；java 为 Apache Commons Lang 3.22.0 的 `lang3` 顶层源文件。
+- **结果行**：每个 plan 项一行 JSON，含 `item`、`window_sha256`、`reconstruct_ok`、`env`、`first_scored_byte`（E1）和 `receipt`（`astral.run_receipt.v1`，见 fork 的 `crates/obs`）。
+- **verify 拒收**：未知、缺失或重复的项；回执字段不全；同一文件内身份漂移；`numerics_profile` 与记录的环境不符（例如标 KV8，实际跑 f16）；窗口 hash 不符；token 解码后不等于窗口字节；打分字节数与第一个打分 token 对不上；E3 缺阶段计时。`selftest` 和 [tests/test_xm.py](../../tests/test_xm.py) 逐条注入这些错误，每条都必须被拒。
+- **统计**：比值估计。配对差 B − A 用 cluster bootstrap（10,000 次，种子 20261204）：短窗按来源文档聚类，文档少于 8 个时（en）按连续 8 个窗口分块；长窗按位置聚类。
+- **XM-00b**：E4 的 QCB 套件 hash、中文和数学各 4 题、T17 检索长度，在第一次跑 E4 之前以修订形式冻结。
