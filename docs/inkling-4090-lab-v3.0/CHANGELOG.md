@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.149 · 2026-12-04
+
+T58 的合同已冻结，二进制已构建，排在 queue d（c 之后）。
+
+- **引擎**：fork 分支 `t58-ls` `a2855bc`，二进制 `ba9ee30e…`。`ls-diag` 每步额外输出：各出口的 margin 和全词表 KL、LoopCD-Hidden 外推出口（`ASTRAL_LS_OMEGA`）、跨遍状态统计，并新增 `list` 模式。
+- **判定**：按提示留出。LoopCD 要求留出集一致率 ≥ 0.967 且 KL ≤ 0.005。早退要求留出集失配 ≤ 1% 且平均遍数 ≤ 1.6。L0 只报告，判定只认 L1。
+- **工具**：`tools/t58/`（`t58_prompts.py`、`t58_run.sh`、`t58_sum.py`、`t58_contract.json`），测试 `tests/test_t58.py` 共 11 项。
+
 ## v3.0.148 · 2026-12-04
 
 核实 GPT 的循环联合优化方案（`2aefdf5`），并把它并入后续计划（[核实](research/20261204/loopjoint.md)，S70）。

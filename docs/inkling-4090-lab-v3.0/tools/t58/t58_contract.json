@@ -1,0 +1,97 @@
+{
+  "task": "T58",
+  "frozen": "v3.0.149, 2026-12-04, before any T58 run",
+  "binary": {
+    "branch": "t58-ls",
+    "commit": "a2855bc",
+    "base": "23b9c11 (k22n2c-main)",
+    "path": "runs/t58/astral-t58-a2855bc",
+    "sha256": "ba9ee30e15cc9817a56aded1967239a342e1372d31a1a706acfb377e0850a0f2",
+    "note": "the T58 commits change ls-diag only (ASTRAL_LS_DIAG); clippy adds no warning, rustfmt clean, model and cli host tests pass"
+  },
+  "prompts": {
+    "source": "runs/t21/20261127T152954Z/ids.json (T21, 40 prompts)",
+    "gen": {
+      "sn": 256,
+      "sc": 256,
+      "ln": 128,
+      "lc": 128
+    },
+    "first": "n - 1",
+    "split": "per set: even case index = calibration, odd = holdout"
+  },
+  "omegas": [
+    0.1,
+    0.2,
+    0.3,
+    0.5
+  ],
+  "exits_per_step": 6,
+  "loopcd": {
+    "model": "a4",
+    "exit_pass": 2,
+    "agree_min": 0.967,
+    "kl_mean_max": 0.005,
+    "baseline_t32": 0.935,
+    "omega_choice": "on calibration: highest agreement among the w with KL mean <= kl_mean_max; if none, highest agreement; ties to the smaller w",
+    "verdict": "GO if the chosen w has holdout agreement >= agree_min and holdout KL mean <= kl_mean_max, else FAIL"
+  },
+  "early_exit": {
+    "model": "a4",
+    "omega": 0,
+    "mismatch_max": 0.01,
+    "mean_passes_max": 1.6,
+    "tau_quantiles": 40,
+    "sigma_quantiles": 6,
+    "policies": {
+      "margin": "exit after pass r (r = 1, 2) at the first r with margin_r >= tau_r",
+      "margin_rel21": "as margin, and the pass-2 exit also needs rel21 (all) <= sigma"
+    },
+    "fit": "on calibration: least mean passes with mismatch rate <= mismatch_max (ties to fewer mismatches)",
+    "verdict": "GO if either policy has holdout mismatch rate <= mismatch_max and holdout mean passes <= mean_passes_max, else HOLD"
+  },
+  "l0": {
+    "parts": [
+      "all",
+      "a",
+      "cur"
+    ],
+    "stats": [
+      "cos21_32",
+      "omega_star"
+    ],
+    "old_prefilter": {
+      "cos2_min": 0.25,
+      "omega_min": 0.1,
+      "on": "medians of all"
+    },
+    "binding": false,
+    "why": "the L0 cosine was a pre-filter to save the L1 run; L1 now runs in the same batch, and the verdict rests on L1 (research/20261130/loop.md (b))"
+  },
+  "cost_model": {
+    "ms_per_token_by_passes": [
+      3.67,
+      5.42,
+      7.18
+    ],
+    "exit_check_ms": 0.2,
+    "a4_dspark_tok_s": 200.2,
+    "a4_plain_tok_s": 139.3,
+    "source": "T32 (fork df7f95b, old binary, short prompts); diagnostic only, not a gate"
+  },
+  "validity": {
+    "steps_per_seq": "gen + 1",
+    "final_pick_mismatch_max_frac": 0.001,
+    "ctl_off_seqs": 6,
+    "ctl_fresh_seqs": 2,
+    "fresh_rel_tol": 0.000001,
+    "invalid_if": [
+      "a run rc != 0",
+      "a sequence missing or with the wrong step count",
+      "an exit missing",
+      "l0 missing on a step",
+      "host / GPU pick mismatch above the limit",
+      "a control differs"
+    ]
+  }
+}
