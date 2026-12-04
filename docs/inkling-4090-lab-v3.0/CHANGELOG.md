@@ -1,5 +1,17 @@
 # 版本变更
 
+## v3.0.182 · 2026-12-04
+
+Qwen4 M1：GPU Session（P0，eager）已构建，Q4-08 的 GPU 对照合同已冻结。
+
+- **fork `q4-m0`**：
+  - `a81b6e82`：新增 `qwen4.cu` 与 `kernels/src/qwen4.rs`（gated residual、PLE、GDN 的 sigmoid 门 norm、QSA indexer 与稀疏读取、router 与 MoE 拼装）、`model/src/qwen4/session.rs`（装载 NVFP4 release、eager 前向、trace 与 teacher forcing）和 CLI `qwen4-gpu`；`qwen4-ref` 也导出每层输出；
+  - `156ce977`：stepwise 检查改为记录逐位置的 argmax 标志；
+  - 构建、clippy、fmt 和 32 个单测都通过；GPU 上尚未运行。
+- **合同**：G1 逐层隔离、G2 logits、G3 分块不变，详见 07 的 Q4 M1 行。
+- **4090**：oracle 的逐层导出在 r 期间以 nice 运行；queue x 排在 w 之后。
+- **工具**：`tools/q4/q4ref_dump.sh`、`q4gpu_cmp.py`、`q4gpu_queue.sh`。
+
 ## v3.0.181 · 2026-12-04
 
 Qwen4 真实权重的 CPU 参考前向（Q4-08 的 oracle）。

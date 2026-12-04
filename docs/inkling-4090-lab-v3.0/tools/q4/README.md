@@ -15,6 +15,10 @@
   - [q4ref_nople.sh](q4ref_nople.sh)：用 `--no-ple` 重跑同样的提示，作为负控。
   - [q4ref_cmp.py](q4ref_cmp.py)：对齐并比较三方的逐 token NLL，写 `cmp.json`；[q4ref_show.py](q4ref_show.py)：打印每个位置的 top-5。
   - 结果在 [results/ref_20261204T212425Z](results/ref_20261204T212425Z/)。logits（f32，共 45 MB）只留在 4090，`logits.sha256` 记录它们的 hash。
+- **Q4-08 的 GPU 对照（v3.0.182）**：合同见 07 的 Q4 M1 行。
+  - [q4ref_dump.sh](q4ref_dump.sh)：复制已构建的 `astral`，以 nice 重跑 `qwen4-ref` 并导出每层输出，要求 logits 与之前的 oracle 逐字节相同。由 `safe_io.sh` 把关，计时阶段一开始就停止运行。
+  - [q4gpu_queue.sh](q4gpu_queue.sh)：即 queue x。等 queue w 结束，确认 GPU 空闲后，对每条提示运行 `qwen4-gpu --teacher … --generate 32`，每 1 s 记录一次显存（只读查询），前后都运行 guard，最后调用比较脚本。
+  - [q4gpu_cmp.py](q4gpu_cmp.py)：纯 Python（4090 没有 numpy），计算 G1–G3 与报告项，写 `cmp.json`，最后一行为判定。已在控制机上用合成数据测过：噪声 1e-5 判 PASS，3e-2 判 FAIL。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。
