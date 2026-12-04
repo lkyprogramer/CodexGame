@@ -1,0 +1,37 @@
+{
+ "stage": "K22-A step 2a, step 1b (v3.0.158): the T44 KL check of step 1 repeated on fresh windows, same candidate",
+ "frozen": "2026-12-04 06:35Z, after step 1's verdict (FAIL) and before any step 1b run. Thresholds and windows fixed before results",
+ "why": "step 1 (tools/k22/results/a2s1_20261204T053716Z) passed every gate but one: at 8192 the i8 arm flipped 2 positions at margin 0.5, kv8 and the noise reference 1 each, over 1023 positions of one document; its speed reached KEEP (-4.49% at 130944, -6.29% at 200704). A count of 2 against 1 cannot separate a real excess from chance, so this step asks the same question on about 8 times the positions. Step 1's FAIL stands; step 1b decides whether 2a goes on to a default switch",
+ "candidate": "runs/k22/astral-k22a2i8-e2f0f38 (e0da7b6b441a3818c8b09f10c40eb984cf8fca88e4b317527a8f677d0585e513), unchanged from step 1",
+ "windows": {
+  "8192": [
+   38000,
+   76000,
+   114000,
+   152000,
+   190000,
+   228000,
+   266000,
+   302000
+  ],
+  "130944": [
+   30000,
+   100000,
+   179000
+  ],
+  "corpus": "runs/t17/inputs/ids.json (310,761 tokens), ids[offset : offset + L]; none of the windows is step 1's document (offset 0)"
+ },
+ "steps": [
+  "a2_s1b.sh CAND: per window, dump-logits of f16, kv8 (ASTRAL_KV8=1), kv8h (ASTRAL_KV8=1 ASTRAL_ATTN_QK=i8) and f16t1k (ASTRAL_TMAX=1024) with ASTRAL_DUMP_FIRST = L - 1024 (t44_kl128.sh's method), t25_kld.py pairs f16 = kv8, f16 = kv8h, f16 = f16t1k, per-position arrays to pos<L>-<offset>.json; a2_s1b_sum.py"
+ ],
+ "gates": {
+  "INVALID": "a step with rc != 0 (window, dump, t25_kld, per-position export); a window or its per-position file missing; a pair with other than 1023 positions; pairs disagreeing on positions or the reference argmax",
+  "FAIL": "at 8192 or 130944, on the pooled positions: i8 KL mean > 2 x f16t1k's, i8 KL p99 (nearest rank) > 2 x f16t1k's, i8 KL mean > 1.25 x kv8's, or b - c > max(1, 2 sqrt(b + c)) over the positions with reference margin >= 0.5, where b counts positions kv8 gets right and i8 wrong, c the reverse",
+  "PASS": "valid and not FAIL at both lengths"
+ },
+ "thresholds_why": "the KL limits are step 1's, applied to pooled positions. The flip rule of step 1 (i8 flips <= max(kv8's, noise's)) compares two small counts; the paired form counts only the positions where kv8 and i8 differ and asks for the i8 excess to stay within about two standard deviations of a fair split (sign test), with at least one position of slack",
+ "after": "PASS: step 2 as K22-N3L's route (decision v3.0.138): a default-switch commit on k22a2-i8 (int8 Q K^T on by default on FP8 K/V, an opt-out value), its flip check, one G2 as the build check, then the merge; the T44 KL check of steps 1 and 1b stands in for num-4L. FAIL: 2a closes; 2b (FP8 P V) is designed on its own evidence",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "budget": "about 25 min GPU (44 dumps, each with a model load); queue h after queue g",
+ "expected": "inference only: pooled i8 / kv8 KL mean 0.95-1.10 as in step 1; b - c small against its limit"
+}
