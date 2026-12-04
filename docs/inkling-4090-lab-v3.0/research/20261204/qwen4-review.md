@@ -187,6 +187,21 @@ Inkling 现有的 KV ring 和 KV8 **不迁移**，只补一个只读的 `StateLa
 | **P2 KV 档** | 在 P1 上把 QSA KV 改为 FP8（复用 Inkling KV8 的经验）或 NVFP4（模型训练时用的格式，vLLM 有 SM89 软件路径）；indexer 用 FP8 | 同 P1 | 200K；用长文任务和 Q 层对照决定，倾向 NVFP4，因为这是训练格式 [待验证] |
 | `Q4-W4A4-*` | 官方静态 W4A4 语义 | — | 研究用；SM89 没有 FP4 tensor core，不作为首选 |
 
+**v3.0.174 按真实 header 实算**：数据来自 [`qwen4-inspect`](../../tools/q4/results/inspect_20261204T164016Z/inspect_nvfp4_7d83fac.json) 在 NVFP4 `7d83fac` 上的结果，卡总量 23.99 GiB，已扣 1 GiB 安全余量和 512 MiB 上下文预留。表中余量为正表示装得下：
+
+| 档位 | 8K | 32K | 128K | 200K |
+|---|---:|---:|---:|---:|
+| P0 | 843 MiB | 348 MiB | −1,632 MiB | −3,117 MiB |
+| P1 | 2,891 MiB | 2,396 MiB | 416 MiB | −1,069 MiB |
+| P2 FP8 KV | 2,974 MiB | 2,727 MiB | 1,737 MiB | 994 MiB |
+| P2 NVFP4 KV | 3,009 MiB | 2,867 MiB | 2,297 MiB | 1,869 MiB |
+
+- **设备侧**：专家 NVFP4 占 16.88 GiB。
+- **主存侧**：共 20.0 GiB，主要是 19.07 GiB 的 FP8 PLE n-gram 表。
+- **结论**：
+  - P0 只到 32K，P1 到 128K。
+  - 200K 用 FP8 KV 就装得下，不需要靠 4-bit KV 换容量。NVFP4 KV 是否更好，只当作质量问题，由 Q 层对照决定。
+
 预算不够时的处理顺序沿用计划 7.6：先消除重复权重和大临时区，再缩小 prefill chunk，然后才考虑 P1、P2，最后才是 offload。另外，打分模式不能一次性算整段 prefill 的 logits：2048×248,320×4 B ≈ 1.9 GiB，必须按 256 token 分块。
 
 ### 4.4 metric 收集与验证（`obs` crate + T63）

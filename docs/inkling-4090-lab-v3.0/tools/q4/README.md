@@ -4,4 +4,8 @@
 
 - [q4_ple_oracle.py](q4_ple_oracle.py)：构造 transformers 的 `Qwen4MoeTextNGramEmbedding`，把 160,003,584 行的表换成直接返回行号的模块，导出常数（3 个乘子、16 个素数、offset、补齐后的行数）和 5 组序列的 id，结果见 [results/ple_hash_oracle.json](results/ple_hash_oracle.json)。fork `q4-m0` 的 `ple_hash.rs` 以它为测试向量。
 - [q4_tok_parity.py](q4_tok_parity.py)：Q4-TK 第 0 步。按 `tokenization_qwen4.py`（849378c）的参数自己构造 tiktoken Encoding，不导入下载的模块；与 `tokenizer-compat/tokenizer.json`（HF tokenizers 0.23.3）逐 id 比较。结果见 [results/tok_parity_20261204.json](results/tok_parity_20261204.json)：248,044 个基础 token 的字面形式全部一致；本包文档和 fork 源码 369 段（555K token）、26 条边界用例、3,000 条随机 Unicode 的编码全部一致；前 33 个特殊 token 一致，248077–248319 这 243 个保留槽位在 tokenizer.json 里没有定义（引擎解码时须单独处理）。结论：引擎可以沿用 HF tokenizers 路径，Rust 侧（tokenizers 0.21）的 parity 另测。
-- [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。等专家 shard 下载完成后运行。
+- [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
+- [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
+  - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。
+  - 官方 BF16 `849378c` 按下载清单只取了 33 个 shard 中的 5 个（11、12、31–33），inspect 要求每个索引张量都在本地，报"No such file"，属预期；catalog 已用 33 个 header 的 fixture 测过。
+  - **scale 扫描**：40 层、10,240 对专家的 gate 与 up `weight_scale_2` 全部相等，`gate_up` 可以直接按行拼接（`stack_nvfp4_rows`），不需要重新取整；抽查 4 个专家 / 层共 31,457,280 个块 scale，没有负值或 NaN；`input_scale` 有 73 个不同值。

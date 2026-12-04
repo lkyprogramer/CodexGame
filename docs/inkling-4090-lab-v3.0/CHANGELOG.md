@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.174 · 2026-12-04
+
+Qwen4 真实 checkpoint 的 header 检查与显存实算。
+
+- 4 份 Qwen4 资产全部按 sha256 校验通过。用 fork `q4-m0` `4475c943` 的 `qwen4-inspect` 只读 header（不用 GPU）检查 NVFP4 `7d83fac`：124,267 个张量、11 个 shard，catalog 无问题，PLE 哈希常数的存储值与推导值一致。官方 BF16 按清单只下了 5 个 shard，inspect 不适用。
+- `q4_scale_scan.py`：10,240 对专家的 gate 与 up `weight_scale_2` 全部相等，`gate_up` 无需重新取整即可拼接；抽查的块 scale 没有负值或 NaN。
+- 显存按 header 实算，结果写进评估 §4.3：P0 到 32K，P1 到 128K，200K 用 P2 FP8 KV（余 994 MiB），不需要 4-bit KV。结果在 `tools/q4/results/inspect_20261204T164016Z`。
+
 ## v3.0.173 · 2026-12-04
 
 K22-P NO_BENEFIT；XM-00b 修订与 XM-01 打分器；Strata 0.2.26 进入 XM-02。
