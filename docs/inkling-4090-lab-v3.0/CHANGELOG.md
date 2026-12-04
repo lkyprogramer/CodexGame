@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.169 · 2026-12-04
+
+Qwen4-35B-A3B 接入评估与计划调整；LPW07 训练完成。
+
+- **重心调整**（用户，12-04）：主线转向 Qwen4-35B-A3B 接入与优化。GPT 的 [集成计划](https://github.com/lkyprogramer/CodexGame/blob/5179a2c/docs/Qwen4_4090_Integration_Foundation_Plan_20261204.md) 经源码审计和两份只读核查后，作为执行底稿采用。外部事实核查读取了 HF config、11 个 NVFP4 shard 的 header，以及 transformers / SGLang / vLLM / NInfer / Strata 的固定 revision；文献核查覆盖 8 篇论文与技术说明。结论、14 处修正与补充、排期调整见 [Qwen4 接入评估](research/20261204/qwen4-review.md)，header 分组字节数见 [附件](research/20261204/qwen4_tensor_groups.json)。
+- **07 新增**：Qwen4 接入评估（PASS）、Q4 M0、XM-00、XM-01、XM-02、Q4-LN（均为 NOT_RUN）。GPU 顺序 o → q → r → s 不变；s 之后依次为 G2/合入 → XM-01 → XM-02 → Q4 WQ-A。Inkling 新的 K 线探索在 A3/P/T 结案后暂停。
+- **LPW07**：训练 6 臂（S11、W31 各 3 个种子）全部 PASS，queue m 14:57 结束；queue o（K22-A3）14:58 开始，评测仍在 queue r。
+
 ## v3.0.168 · 2026-12-04
 
 K22-T 第 0 步合同；LPW07 训练进度。
