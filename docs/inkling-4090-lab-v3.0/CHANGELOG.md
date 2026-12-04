@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.166 · 2026-12-04
+
+K22-A3 候选与合同；LPW07 训练开始。
+
+- **K22-A3**（fork `k22a3-attn` `2231cb1`）：KV8 int8 预填注意力逐位不变的提速。K 的 int8 取整改为 FADD，省掉 F2I；128 行、8 warp 的块，K/V tile 在动态共享内存中双缓冲。依据是剖析加指令计数推断注意力受转换流水线限制（未测量）。门：logits 逐字节一致、selftest、t45_sha，130,944 / 200,704 分别至少快 1.5% / 2.0%。另附三个 kernel 的探索计时和 nsys。新增 `k22a3_contract.json`、`k22a3_sum.py`（及测试）、`a3_explore.sh`。
+- **队列**：queue m（LPW07 训练）09:11 开始，封存 code gold 沙箱检查 288 / 288 通过；queue o（K22-A3）排在 m 之后；LPW07 评测改由 queue p 排在 o 之后（原 queue n 未开始即撤回）。
+
 ## v3.0.165 · 2026-12-04
 
 新 main 剖析；LPW07（H1 确认）合同冻结。

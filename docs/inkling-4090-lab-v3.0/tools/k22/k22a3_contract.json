@@ -1,0 +1,33 @@
+{
+ "stage": "K22-A3 (v3.0.166): bit-identical speed-up of the KV8 int8 prefill attention (astral_ink_attn_prefill_kv8_hi8, K22-A 2a): int8 K rounding without F2I, and 128-row blocks with double-buffered tiles",
+ "frozen": "2026-12-04 09:25Z, before any run of the candidate (built only); thresholds fixed before results",
+ "evidence_before": "queue l profile of main 4a2d128 (tools/k22/results/prof_20261204T090141Z): the global KV8 attention is 21.9% of kernel time at 130,944 and 30.0% at 204,800, at about 199 f16-equivalent TFLOP/s. Per 64-key tile and warp the kernel issues 16 int8 m16n8k32 and 64 f16 m16n8k16 MMAs (about 1,280 tensor-pipe cycles at sm_89 rates) and, per thread, 64 F2I (K rounding), 32 + 32 e4m3x2 unpacks and 32 f32-to-f16x2 packs (K / V conversion) and 32 exp; at the documented 16 conversions / clock / SM those are about 1,500 conversion-pipe cycles per warp-tile, so the kernel is inferred (not measured: no ncu) to be limited by conversions, not by the MMAs",
+ "candidate": "fork branch k22a3-attn 2231cb1 (main 4a2d128 + one commit), built in scratch/t58 into runs/k22/astral-k22a3-2231cb1 (d94cf6f9c86c0bd6e8a14239aef5ac54f962fd785d7b6bbf6157144492705a96); ptxas sm_89: hi8q 238 registers, 8,192 B static + 53,760 B dynamic shared memory, hi8f / hi8 246 registers, 30,976 B; no spills; cargo fmt clean, no clippy warning on the changed lines, model / cli tests pass",
+ "base": "main 4a2d128, runs/k22/astral-k22a2d-4a2d128 (79c59dbd34ff4fed15cb5bbb79f4ad5ad4cf13f82e4958266e2b36e829e81459)",
+ "change": {
+  "s8x4f": "int8 K = low byte of rn_even(fmul_rn(e4m3, 127/448)) taken from fadd_rn(x, 1.5 * 2^23) instead of __float2int_rn: same rounding (round to nearest even, |x| <= 127 < 2^22), FMUL and FADD kept separate (no FMA contraction)",
+  "hi8q": "128 query rows per block (8 warps), each K / V tile loaded and converted once for 128 rows; two tile buffers in dynamic shared memory, tile kb + 64 converted while tile kb is in the MMAs, one barrier per tile; every warp skips the tiles outside its 64-row half and uses that half's first row for the bulk-path test, so each row sees exactly the tiles and arithmetic of the 64-row kernel",
+  "switch": "ASTRAL_ATTN_Q=0: the 2a kernel; =f: hi8f (s8x4f only, 64 rows); unset: hi8q (the candidate default)"
+ },
+ "bit_identity_argument": "per row, the candidate runs the same Q quantisation, the same key tiles in the same order, the same int8 K bytes (s8x4f = s8x4 for every float), the same f16 V tile values (kv8_put8 unchanged), the same logits, online softmax and P V MMA sequence; only which threads convert a tile and when change. The prefill logits files (f16 and KV8) check it end to end; the decode / verify paths do not use these kernels (t45_sha)",
+ "harness": "K22_LENGTHS='130944 200704' K22_ROUNDS=5 K22_SUM=k22a3_sum.py K22A_CONTRACT=k22a3_contract.json k22a_s1.sh BASE CANDIDATE, then (exploration, any verdict) a3_explore.sh BASE CANDIDATE",
+ "gates": {
+  "ident": "dump-final-logits prefill, f16 2048 4097 32768 65536 and KV8 65537 130944 200704, every file byte-identical between base and candidate",
+  "selftest": "candidate selftest 117 / 117 (as main 4a2d128)",
+  "t45": "t45_sha.sh with the candidate exits 0",
+  "tokens": "every timed run generates the same tokens as the other arm",
+  "time": "5 rounds, alternating arm order: KEEP needs median gains of at least 1.5% at 130,944 and 2.0% at 200,704"
+ },
+ "thresholds_why": "a 10% faster global attention is about 2.2% / 2.9% of prefill at these lengths (shares 21.9% / about 29%); the gates ask for about 7% of attention, above the 5-round spread seen at these lengths (0.3-1%)",
+ "verdict": {
+  "KEEP": "all gates; then G2 (g2_candidate.sh) on the candidate before merging (queued separately, after the LPW07 evaluation)",
+  "NO_BENEFIT": "identity, selftest, t45 and tokens pass, a time gate fails: branch kept, not merged; the exploration says whether hi8f alone helps",
+  "FAIL": "a logits file differs, selftest or t45 fails, or tokens differ",
+  "INVALID": "a missing or failed run"
+ },
+ "exploration": "a3_explore.sh (no gate): KV8 logits identity of the candidate with ASTRAL_ATTN_Q=f and =0 against the base; 3 alternating rounds at 130,944 / 200,704 of the candidate with Q=0, Q=f and the default; eager nsys (k22a_s0.sh) of the candidate at 130,944 / 204,800 with the default and with Q=f for the attention kernel time",
+ "expected": "inference only: global attention 10-30% faster, prefill 130,944 -2% to -6%, 200,704 -3% to -8%; the 128-row blocks can also lose the overlap two 4-warp blocks per SM had, which the hi8f arm separates",
+ "stop": "exit 3 anywhere (driver guard): stop and notify the user",
+ "queue": "queue 2026-12-04o on the 4090, after queue m (LPW07 training); queue p (LPW07 evaluation) replaces the not-yet-started queue n and runs after o",
+ "budget_gpu_h": 1.3
+}
