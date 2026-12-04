@@ -87,3 +87,23 @@
   - **2b**：FP8 PV（V 的 scale 乘进 P，tile 内转置，64 个 key 内 f16 累加）。
 - 2a 的第 0 步是零 GPU 的误差估算（K 统计需要一次 dump），然后才写 kernel。
 - FP8 e4m3 的 QKᵀ 不做。依据是 SA1 Table 17 和 Table 2，以及 FP8 f32 累加只有 2 倍速率。
+
+## 6. v3.0.152 补充：工具链核对与 2b 的数值约束
+
+- **[实测] ptxas**（12-04 03:11，29 上 nice 编译，未上 GPU；cuda-12.8，sm_89）：`mma.sync.aligned.m16n8k32` 的 `.s32.s8.s8.s32`、`.f16.e4m3.e4m3.f16` 和 `.f32.e4m3.e4m3.f32` 分别生成 IMMA.16832.S8.S8、QMMA.16832.F16.E4M3.E4M3 和 QMMA.16832.F32.E4M3.E4M3。`cvt.rn.satfinite.e4m3x2.f32`、`cvt.rn.f16x2.e4m3x2` 和 `cvt.rn.satfinite.e4m3x2.f16x2` 各为一条 F2FP。29 上默认的 cuda-12.3 不用于构建，构建脚本用的是 `toolchains/cuda-12.8`。
+- **[读] SageAttention 的 f16 累加 FP8 PV**（`cd00653`）：
+  - sm89 默认 `pv_accum_dtype="fp32+fp16"`（`core.py:149`）。
+  - 这时 V 按通道量化，`scale_max = 2.25`（`core.py:805-807`）；P 借 exp2 的偏移 log₂448 放大到 ≤ 448（`attn_utils.cuh:30`、`:379`）。
+  - 一个 64-key tile 内 f16 累加的上界是 64 × 448 × 2.25 = 64,512，低于 65,504，这就是 2.25 的来历（推断）。
+  - cuda 低于 12.8 时退回 fp32+fp32（`core.py:733` 的注释）。
+- **[推] 本引擎的 2b**：
+  - **问题**：V cache 的 e4m3 值域到 448（scale = amax / 448）。若 P ≤ 448，f16 累加会溢出。
+  - **方案 A（选用）**：V tile 进 smem 时，每个字节先乘 2^-8，值域变为 ≤ 1.75，上界 64 × 448 × 1.75 = 50,176。
+    - 实现：cvt 成 f16x2，hmul2，再 cvt.satfinite 回 e4m3。
+    - 正规数只是指数减 8，转换精确；原值低于 4（行最大值的 0.9%）的变成次正规数，绝对误差最多为行最大值的约 0.11%。
+  - **不选：把 2^-8 放进 P**（P ≤ 1.75）：P 能表示的最小值会变为约 1.1e-3，长上下文中大量小权重的 key 被冲成零。SageAttention 让 P 用满 448 的值域，正是为了避免这一点。
+  - **备选：改 KV8 写入时 V 的 scale**（改为 amax / 1.75）：这会改变 decode 的数值，decode 和 T44 都要重测。
+  - **V 的 per-token scale**：落在 PV 的内轴，所以先乘进 P 的列（P × vs / tile 内 vs 最大值 × 448），tile 结果再乘回。
+  - **fragment 布局**：m16n8k32 的 A fragment 要求每线程有 4 个连续的 k，S 累加器给的是 2t、2t+1。按 SageAttention 的做法，在每 16 个 key 内置换 V 的 key 顺序。
+  - **V 的转置**：tile 内用 prmt 把 V 转成 dim-major 字节。
+- **[待验证]**：N4 与 2a 第 1 步的实测（决定 PV 的 MMA 是否还在关键路径上）；方案 A 的 128K KL。

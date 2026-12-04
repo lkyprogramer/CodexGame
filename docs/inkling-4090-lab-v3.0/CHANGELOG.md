@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.152 · 2026-12-04
+
+K22-A 2a 第 1 步（INT8 QKᵀ）的候选已构建，合同已冻结。queue c（第 0 步）的判定当时还没出来，只有判 GO_I8 才运行。
+
+- **候选**：fork `k22a2-i8` `e2f0f38`，二进制 `e0da7b6b…`。`ASTRAL_ATTN_QK=i8` 选中新 kernel `astral_ink_attn_prefill_kv8_hi8`，246 个寄存器、无溢出。已有的 4 个预填注意力 kernel 的 SASS 与 23b9c11 逐条相同。
+- **工具与排期**：`tools/k22/{a2_s1.sh,a2_s1_sum.py,test_a2_s1.py,k22a2_s1_contract.json}`，排在 queue f（e 之后）。
+- **核对**：ptxas（cuda-12.8 / sm_89）能生成 INT8 / FP8 的 m16n8k32 MMA。SageAttention 中 f16 累加 PV 用的 V scale 2.25 已对照源码确认。2b 的数值约束记在 `research/20261203/attn-lowprec.md` §6。
+- **queue a**：N2c 合入检查 PASS，G2 进行中。
+
 ## v3.0.151 · 2026-12-04
 
 K22-N3L 已合入：切换检查和 G2 都 PASS。
