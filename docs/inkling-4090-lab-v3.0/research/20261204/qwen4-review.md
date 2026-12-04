@@ -1,6 +1,6 @@
 # Qwen4-35B-A3B 接入评估与计划调整（v3.0.169）
 
-2026-12-04。依据：GPT 的 [集成与基础建设计划](https://github.com/lkyprogramer/CodexGame/blob/5179a2c/docs/Qwen4_4090_Integration_Foundation_Plan_20261204.md)（CodexGame \`5179a2c\`，以下称"计划"），fork main \`4a2d128\` 的源码审计，以及两份只读核查。核查一是外部事实：按固定 revision 读取 HF config、11 个 NVFP4 shard 的 safetensors header、transformers / SGLang / vLLM / NInfer / Strata 源码。核查二是计划引用的 8 篇论文与技术说明，其中 P01–P05 全文读完，P06–P08 读了计划引用的章节。
+2026-12-04。依据：GPT 的 [集成与基础建设计划](https://github.com/lkyprogramer/CodexGame/blob/5179a2c/docs/Qwen4_4090_Integration_Foundation_Plan_20261204.md)（CodexGame `5179a2c`，以下称"计划"），fork main `4a2d128` 的源码审计，以及两份只读核查。核查一是外部事实：按固定 revision 读取 HF config、11 个 NVFP4 shard 的 safetensors header、transformers / SGLang / vLLM / NInfer / Strata 源码。核查二是计划引用的 8 篇论文与技术说明，其中 P01–P05 全文读完，P06–P08 读了计划引用的章节。
 
 标记约定：**[事实]** 已读源码、配置或 header；**[推断]** 由事实推出，尚未实测；**[待验证]** 写明由哪个任务关闭。
 
@@ -8,23 +8,23 @@
 
 1. **计划主体成立，可作为 Qwen4 轨道的执行底稿。** 计划核心是 M0–M3、S/Q/K/X 四层参考、七项合同和 GPU 串行交接，这些与本项目 Inkling 阶段已验证的做法一致（冻结合同、负控、回执）。15 项外部事实中 12 项核实成立，3 项部分成立，没有被直接推翻的。需要修正或补充的有 14 处，见 §2；其中 4 处影响实现路径。
 2. **最大的硬约束是显存，比计划估计的更紧。** 按 header 实测，文本主干的 GPU 权重为 22.14 GiB：NVFP4 路由专家 18.12 GB，其余 BF16 张量 5.65 GB。这个数不含 MTP、视觉和 20.48 GB 的 PLE 主表。24 GiB 卡扣掉 CUDA context 后只剩约 1.4 GiB 给 KV、状态和工作区 [推断]。embedding 放主存可多出约 0.95 GiB。所以数值档要分级：M1 先用忠实档跑通 8K；要上 32K–200K，需要把非专家 dense 投影改为 Q8_0，再配合 FP8 或 NVFP4 KV（§4.3）。
-3. **引擎可复用的部分多，但"改配置即可"不成立。** 可复用：GDN chunk/recur kernel（\`qwen.cu\`）、ATTN_HD=256 的注意力、NVFP4 MoE 分组 kernel、Q8_0 mma4、PDL/graph、mem 预算、T63 回执、llama.cpp 对照工具。必须新增或改造：
-   - MoE 分组 kernel 不接受 256 个专家（\`n_expert > 255\` 直接拒绝，见 \`inkling.rs:1549/1572\`）。
+3. **引擎可复用的部分多，但"改配置即可"不成立。** 可复用：GDN chunk/recur kernel（`qwen.cu`）、ATTN_HD=256 的注意力、NVFP4 MoE 分组 kernel、Q8_0 mma4、PDL/graph、mem 预算、T63 回执、llama.cpp 对照工具。必须新增或改造：
+   - MoE 分组 kernel 不接受 256 个专家（`n_expert > 255` 直接拒绝，见 `inkling.rs:1549/1572`）。
    - 路由要从 sigmoid+bias 改成 softmax 再重新归一化。
    - GDN 输出门要加 sigmoid 入口。
    - QSA indexer 与按块读取。
    - HC/GR 四流残差与 PLE 哈希查表、dilation 卷积。
    - 多 shard 有界读取。
-   - tokenizer：官方是 tiktoken 自定义实现，引擎目前只有 HF \`tokenizers\`。
+   - tokenizer：官方是 tiktoken 自定义实现，引擎目前只有 HF `tokenizers`。
 4. **"两个模型用同一维度对比"要先建公共评测底座（XM），再做模型本身的接入。** 建议：
    - XM-00 先冻结一套与 tokenizer 无关的测量：bits-per-byte、按字节对齐的性能负载、QCB-4090 Normalized 赛道、长文检索、统一回执 schema。
    - XM-01 用现有 A1 二进制给 Inkling 建基线。
-   - XM-02 在自有 Qwen4 后端完成前，先用 NInfer \`cd09a904\` 加 Unsloth GGUF 给 Qwen4 建外部基线。这条基线同时作为 K 层交叉 oracle。
+   - XM-02 在自有 Qwen4 后端完成前，先用 NInfer `cd09a904` 加 Unsloth GGUF 给 Qwen4 建外部基线。这条基线同时作为 K 层交叉 oracle。
    - 这样 M1 完成时就有现成的对比面。LPW07 的 768 题确认集继续封存，不纳入 XM（§5.4）。
 5. **基础设施补三块"共享地基"，当前只给 Qwen4 接线，Inkling 热路径不动：**
-   - \`kvcache\`：StateLayout / StateTxn，统一描述 KV、GDN、PLE、indexer 和 draft 的状态与事务。
-   - \`obs\`：RunReceipt / StepMetrics 的 JSONL schema，两个后端输出同一格式。
-   - \`loader\`：多 shard 有界读取。
+   - `kvcache`：StateLayout / StateTxn，统一描述 KV、GDN、PLE、indexer 和 draft 的状态与事务。
+   - `obs`：RunReceipt / StepMetrics 的 JSONL schema，两个后端输出同一格式。
+   - `loader`：多 shard 有界读取。
 
    Inkling 只加一个只读的描述适配，以及 CLI 里由开关控制的回执输出，不改默认行为。
 6. **形式化验证只用在离散不变量上（Lean 4 core + omega，沿用 K20Layout 的做法）。** 覆盖 QSA 可见集与稠密等价边界、indexer 块的有效性与回滚、PLE 历史环和哈希表边界、StateTxn 提交语义、MemoryPlan 字节区间。浮点数值、推测采样的分布等价、CUDA 内存安全不用 Lean，各有更便宜的手段（§6）。
@@ -36,32 +36,32 @@
 
 | 项 | 结果与出处 |
 |---|---|
-| 主干结构 | hidden 2048，40 层（30 \`linear_attention\` + 10 \`full_attention\`），MTP 1 层独立存为 \`mtp.*\`；vocab 248,320；partial rotary 0.25（64 维），theta 1e7；embedding 与 head 不共享 |
-| MoE | 256 个专家，top-8，intermediate 512，共享专家 512，门控为 \`sigmoid(shared_expert_gate)\` |
-| QSA | Q/KV 头 16/2，head_dim 256。indexer 为 4/1 头、dim 128，Q 和 K 合在 \`index_qk_proj [640,2048]\` 里。每 4 个 token 压成一块，最多选 512 块，再加不足 4 个 token 的尾部；选择缓冲宽 2051 |
-| GDN | key/value 头 16/32，dim 128，conv 4，\`mamba_ssm_dtype\` float32，输出门 sigmoid（\`RMSNormGated\`，权重直接相乘） |
-| PLE | 3-gram，每种 gram 8 个头，dim 2048，128 份，每份 \`[1250028,128]\`。conv kernel 4、dilation 3，历史长度 9（transformers L924-925）。\`ple_layer_ids=[2]\` 从 1 计数，对应 \`layers.1.ple\` |
-| NVFP4 资产 | 专家权重 U8 packing，\`weight_scale\` 为 E4M3 \`[512,128]\`（每 16 个值一个），\`weight_scale_2\` 与 \`input_scale\` 都是 F32 标量，属于静态 W4A4；PLE 为 FP8 加一个标量 scale。共 46.86 GB 张量，KV 量化算法为 null |
-| DFlash2 草稿 | 5 层，taps [19,23,27,31,35]，mask 248077，395,158,784 参数，\`final_logit_softcapping\` null |
-| 引擎现状 | \`qwen35.rs\` 的层类型用 bool 分派；\`qwen.cu\` 的 gated norm 固定乘 SiLU；\`dflash2.rs\` 绑死 Inkling（4 taps、mask 200056、softcap）；\`add_frag\` 会额外复制 NVFP4 平面；\`GemvMatrix::bytes\` 不含 \`mat_scale\`；loader 只有单文件读取；quant 里 IQ4_XS 只有元数据；API 绑定 Inkling Session；\`kvcache\`、\`sched\`、\`obs\` 都是占位 |
+| 主干结构 | hidden 2048，40 层（30 `linear_attention` + 10 `full_attention`），MTP 1 层独立存为 `mtp.*`；vocab 248,320；partial rotary 0.25（64 维），theta 1e7；embedding 与 head 不共享 |
+| MoE | 256 个专家，top-8，intermediate 512，共享专家 512，门控为 `sigmoid(shared_expert_gate)` |
+| QSA | Q/KV 头 16/2，head_dim 256。indexer 为 4/1 头、dim 128，Q 和 K 合在 `index_qk_proj [640,2048]` 里。每 4 个 token 压成一块，最多选 512 块，再加不足 4 个 token 的尾部；选择缓冲宽 2051 |
+| GDN | key/value 头 16/32，dim 128，conv 4，`mamba_ssm_dtype` float32，输出门 sigmoid（`RMSNormGated`，权重直接相乘） |
+| PLE | 3-gram，每种 gram 8 个头，dim 2048，128 份，每份 `[1250028,128]`。conv kernel 4、dilation 3，历史长度 9（transformers L924-925）。`ple_layer_ids=[2]` 从 1 计数，对应 `layers.1.ple` |
+| NVFP4 资产 | 专家权重 U8 packing，`weight_scale` 为 E4M3 `[512,128]`（每 16 个值一个），`weight_scale_2` 与 `input_scale` 都是 F32 标量，属于静态 W4A4；PLE 为 FP8 加一个标量 scale。共 46.86 GB 张量，KV 量化算法为 null |
+| DFlash2 草稿 | 5 层，taps [19,23,27,31,35]，mask 248077，395,158,784 参数，`final_logit_softcapping` null |
+| 引擎现状 | `qwen35.rs` 的层类型用 bool 分派；`qwen.cu` 的 gated norm 固定乘 SiLU；`dflash2.rs` 绑死 Inkling（4 taps、mask 200056、softcap）；`add_frag` 会额外复制 NVFP4 平面；`GemvMatrix::bytes` 不含 `mat_scale`；loader 只有单文件读取；quant 里 IQ4_XS 只有元数据；API 绑定 Inkling Session；`kvcache`、`sched`、`obs` 都是占位 |
 
 ### 2.2 需要修正或补充
 
 | # | 计划原文或假设 | 核实结果 | 落点 |
 |---|---|---|---|
 | C1 | 7.5 节的显存只给专家下界 16.875 GiB | header 实测文本主干 GPU 权重 22.14 GiB（[分组附件](qwen4_tensor_groups.json)）：专家 18.12 GB，GDN 2.02，embed 1.02，lm_head 1.02，HC 0.69，QSA 0.57，共享专家 0.25，router 0.04，PLE 投影 0.04。另有 MTP 1.72、视觉 0.89，PLE 主表 20.48 GB | Q4-03 账本必须以 header 为准，数值档按 §4.3 分级 |
-| C2 | "HC 4 streams" | 论文 P02 称这一结构为 GR（gated residual），并说明它不是 HC：没有 H_res，替代 pre-norm。transformers 实现是：子层前对 4 条流分组 norm → 降维 → SiLU → 升维 → sigmoid 门 → **取均值**；注入为 \`2·sigmoid(block_inject/4)\` 乘子层输出，加到**未经 norm** 的流上；最后用 mixer 合流，**没有单独的 final RMSNorm**；embedding 复制 4 份作为初始流 | Q4-05 以 transformers 代码为准，不按通用 HC 论文实现 |
-| C3 | 范数约定没写 | \`hc_norm\`、q/k norm、indexer norm、PLE norm 都是 \`(1+w)\` 零中心 RMSNorm；只有 GDN 的 \`RMSNormGated\` 直接乘 w | ModelSpec 每个 norm 写明类型，加负例"w 与 1+w 互换" |
-| C4 | 路由归一化"独立核验" | FP32 下对 256 个专家做 softmax，取 top-8 后重新归一化（\`norm_topk_prob\` 未写，取默认 True）。现有 \`astral_ink_router_topk\` 是 sigmoid+bias | 新增 softmax 路由入口；共享专家门单独实现 |
-| C5 | 复用现有 MoE 算子 | \`moe_group\` 系列在 \`n_expert > 255\` 时直接拒绝：\`cur[255]\` 被拿来暂存总 item 数（\`inkling.cu\` 约 2407–2426）。Qwen4 恰好 256 个专家 | Q4-06/08 改成独立的计数变量，并加 n_expert=256 的 selftest；Inkling 128 专家的结果必须逐位不变 |
-| C6 | PLE 哈希的细节 | 3 个奇数乘子由 SplitMix64 派生，存于 checkpoint 的 \`layer_multipliers\` I64[3]。id = (token×乘子 按位 XOR) mod 各头素数 + offset；遇 \`eos_token_id\` 248044 重置上下文（不是 \`<\|im_end\|>\`） | Q4-05 直接读 checkpoint 常数，不在代码里重算；Lean 证明表边界（§6） |
-| C7 | 计划没提 mRoPE | \`mrope_interleaved\` true，\`mrope_section\` [11,11,10]。纯文本输入时退化为 1-D RoPE [推断] | Q4-01 用 reference 做一次等价测试 |
+| C2 | "HC 4 streams" | 论文 P02 称这一结构为 GR（gated residual），并说明它不是 HC：没有 H_res，替代 pre-norm。transformers 实现是：子层前对 4 条流分组 norm → 降维 → SiLU → 升维 → sigmoid 门 → **取均值**；注入为 `2·sigmoid(block_inject/4)` 乘子层输出，加到**未经 norm** 的流上；最后用 mixer 合流，**没有单独的 final RMSNorm**；embedding 复制 4 份作为初始流 | Q4-05 以 transformers 代码为准，不按通用 HC 论文实现 |
+| C3 | 范数约定没写 | `hc_norm`、q/k norm、indexer norm、PLE norm 都是 `(1+w)` 零中心 RMSNorm；只有 GDN 的 `RMSNormGated` 直接乘 w | ModelSpec 每个 norm 写明类型，加负例"w 与 1+w 互换" |
+| C4 | 路由归一化"独立核验" | FP32 下对 256 个专家做 softmax，取 top-8 后重新归一化（`norm_topk_prob` 未写，取默认 True）。现有 `astral_ink_router_topk` 是 sigmoid+bias | 新增 softmax 路由入口；共享专家门单独实现 |
+| C5 | 复用现有 MoE 算子 | `moe_group` 系列在 `n_expert > 255` 时直接拒绝：`cur[255]` 被拿来暂存总 item 数（`inkling.cu` 约 2407–2426）。Qwen4 恰好 256 个专家 | Q4-06/08 改成独立的计数变量，并加 n_expert=256 的 selftest；Inkling 128 专家的结果必须逐位不变 |
+| C6 | PLE 哈希的细节 | 3 个奇数乘子由 SplitMix64 派生，存于 checkpoint 的 `layer_multipliers` I64[3]。id = (token×乘子 按位 XOR) mod 各头素数 + offset；遇 `eos_token_id` 248044 重置上下文（不是 `<\|im_end\|>`） | Q4-05 直接读 checkpoint 常数，不在代码里重算；Lean 证明表边界（§6） |
+| C7 | 计划没提 mRoPE | `mrope_interleaved` true，`mrope_section` [11,11,10]。纯文本输入时退化为 1-D RoPE [推断] | Q4-01 用 reference 做一次等价测试 |
 | C8 | QSA 的测试长度 | 可见 token 不超过 2051 时，QSA 选中全部位置，等于稠密注意力。完整块数 ⌊(i+1)/4⌋ ≤ 512 ⇔ i ≤ 2050 | 数值验收集与 XM 长文集必须有 ≥4K、8K、32K 的 prompt；短测试不能代表 QSA |
 | C9 | KV 数值 | 模型按 **NVFP4 KV** 训练（vLLM 博客、NInfer #400）：post-norm、post-RoPE、E2M1 + 每 16 个值一个 E4M3 scale，没有全局 scale。transformers 参考用 BF16；vLLM 和 SGLang 的 indexer 用 FP8；SGLang 示例命令把 GDN state 设为 bf16，与 config 的 float32 不一致 | NumericsProfile 显式登记 KV、indexer 和 state 的精度；跨引擎比较必须先固定 KV 格式 |
-| C10 | tokenizer | 官方 \`Qwen4Tokenizer\` 基于 tiktoken，需要 \`trust_remote_code\`；\`tokenizer-compat/\` 下的 Jinja 只为兼容，"token IDs can be different"。模板默认插入一行"Reasoning effort is set to high."，effort 取 xhigh/high/low/off，\`preserve_thinking\` 默认 true；EOS 为 [248046, 248044]。NVFP4 仓库的 tokenizer 文件与官方大小不同 | 新增 Q4-TK：官方 Python tokenizer 作 oracle，Rust 实现做大语料 parity。M0/M1 的数值比较一律用固定 token ID 流 |
-| C11 | DFlash2 细节 | block_size 是 **8**，不是 16；另有 \`conv_kernel_size\` 2、group 16、\`has_embed_tokens\` false、\`sliding_window\` 2048、selector rank 256 / top16、草稿 KV 5,120 B/token。README 要求 \`radixark/sglang-day0-qwen4@e5465283\`，而 config 里记的 \`sglang_commit\` 是 c19e9c7d，两者不一致。上游 SGLang \`qwen4_exp.py\` 在非 idle 模式下会丢掉 aux hidden states，不能直接当 tap oracle。4 条 HC 流如何归约成 tap 尚未确认：Qwen3.8 的补丁是"完成层输出按流取均值、不做 norm" | Q4-11 读 e5465283 构建，或在 reference 中自行 dump；在此之前 M2 保持 BLOCKED |
+| C10 | tokenizer | 官方 `Qwen4Tokenizer` 基于 tiktoken，需要 `trust_remote_code`；`tokenizer-compat/` 下的 Jinja 只为兼容，"token IDs can be different"。模板默认插入一行"Reasoning effort is set to high."，effort 取 xhigh/high/low/off，`preserve_thinking` 默认 true；EOS 为 [248046, 248044]。NVFP4 仓库的 tokenizer 文件与官方大小不同 | 新增 Q4-TK：官方 Python tokenizer 作 oracle，Rust 实现做大语料 parity。M0/M1 的数值比较一律用固定 token ID 流 |
+| C11 | DFlash2 细节 | block_size 是 **8**，不是 16；另有 `conv_kernel_size` 2、group 16、`has_embed_tokens` false、`sliding_window` 2048、selector rank 256 / top16、草稿 KV 5,120 B/token。README 要求 `radixark/sglang-day0-qwen4@e5465283`，而 config 里记的 `sglang_commit` 是 c19e9c7d，两者不一致。上游 SGLang `qwen4_exp.py` 不填 aux hidden states，不能直接当 tap oracle。tap 的定义见 §2.4（v3.0.172）：公开实现有"下一层 attention 输入"和"完成层输出流均值"两种；RadixArk 草稿较可能是前者，即实际在 20/24/28/32/36 层取值 [推断] | Q4-11 按 §2.4 的流程，在固定 token 上对照两种特征与第一轮候选；在此之前 M2 保持 BLOCKED |
 | C12 | 计划要点 6："top-16 分数不能构成 q，无损 RS 还要另外的东西" | 被部分推翻。Leviathan 的证明对任意 q 都成立：只要真的从 q（selector 在给定前驱下的归一化分布，top-16 以外为 0）采样，并按位置记录 q，标准算法就是无损的。p 必须与目标采样器的处理完全一致（T、top-k 20、top-p 0.95） | Q4-14 改为"记录并从实际 q 采样"，不需要另一套算法 |
-| C13 | 参考引擎的状态 | NInfer #400 已合并（\`cd09a904\`），但"真实权重"是 Unsloth GGUF 在 A6000 上与 llama.cpp 对照，**Ada 只在 CI 中构建，没有运行**，也没有 NVFP4 KV。Strata #7774 仍未合并，head 已到 \`18d4670\`（计划固定的 \`ac85058\` 是旧 commit），只在 V100 上用 fp16 KV 测过 | XM-02 先在 4090 上验证 NInfer 能否运行；失败则换 Strata head |
+| C13 | 参考引擎的状态 | NInfer #400 已合并（`cd09a904`），但"真实权重"是 Unsloth GGUF 在 A6000 上与 llama.cpp 对照，**Ada 只在 CI 中构建，没有运行**，也没有 NVFP4 KV。Strata #7774 仍未合并，head 已到 `18d4670`（计划固定的 `ac85058` 是旧 commit），只在 V100 上用 fp16 KV 测过 | XM-02 先在 4090 上验证 NInfer 能否运行；失败则换 Strata head |
 | C14 | 资产路线 | 官方 FP8 checkpoint 共 60.2 GB，放不下。Unsloth GGUF 文本主干（含 MTP）：UD-Q4_K_M 23.66 GB，UD-IQ4_XS 20.52 GB；n-gram 表 IQ4_NL 11.52 GB，Q8_0 21.76 GB。NInfer 报告 UD-Q4_K_M 的 GPU 权重为 21.4 GiB | 自有后端仍以 NVFP4 为首选；GGUF 只用于 XM-02 外部基线和独立对照 |
 
 ### 2.3 文献层面的补充（不改路线，记入合同）
@@ -72,27 +72,73 @@
 - P06–P08 的循环与 KV 共享结论都要求按随机深度训练的模型。Qwen4 和 Inkling A1 都没有这样训练过，所以 QX-07 继续保持 DEFERRED。
 - DFlash 只在 4K 上训练的 drafter 到 32K 时 τ 从约 3.6 降到 2.1（P03 Table 4）。所以 Qwen4 的 DFlash2 长上下文收益要单独测，不能沿用短上下文的 τ。
 
+### 2.4 DFlash2 tap 的定义（v3.0.172，核实 GPT 反馈）
+
+GPT 的反馈有三点。第一，model card 的 19/23/27/31/35 不能直接当作采样层。第二，公开实现采的是 PLE（若有）之后、attention 之前的 HC 混合结果。第三，经继承来的 +1 偏移，实际采样层是 20/24/28/32/36（zero-based）。
+
+核实结论：**方向成立，但"公开 SGLang 代码就是这样采"不准确。** 公开代码里有两种互相冲突的定义，官方评测用的构建又不公开，所以只能当作较强的推断，由 Q4-11 实测决定。
+
+| 来源 | 内容 | 标记 |
+|---|---|---|
+| 草稿 config（`cb9d9b2`） | `dflash_config.target_layer_ids` 为 [19,23,27,31,35]，没有字段说明取哪个张量、如何归约。`specforge_artifact.sglang_commit` 为 c19e9c7d。header 中 `fc.weight` 为 [2048, 10240]，即每个 tap 已归约到 2048 宽，不是 4×2048 的原始流 | [事实] |
+| model card | 评测用 `radixark/sglang-day0-qwen4@e5465283`，并说明这个构建"must capture the Qwen4 DFlash taps"。该仓库在 GitHub 上不可见（API 404） | [事实]；构建内容未知 |
+| SGLang main `5e64d2e`（与 c19e9c7d 相同） | 没有 `qwen4_moe` 模型类型，`qwen4_exp.py` 只服务 Qwen3.8-Flash-Next。层的 forward 把 `captured_last_layer_outputs` 收进 `**kwargs` 后不再使用，aux 列表始终为空。继承的 `Qwen3VLForConditionalGeneration.set_dflash_layers_to_capture` 会给 id 加 1（`qwen3_vl.py` 1674 行） | [事实]：main 不能当 tap oracle |
+| [SGLang #38642](https://github.com/sgl-project/sglang/pull/38642)（draft，已关闭，head `b5c3d189`） | 在第 i 层运行前采样，i 是加 1 后的 id。用第 i 层自己的 `attn_hyper_connection.mix(x)[0]` 归约，得到的就是第 k+1 层的 attention 输入。它在 PLE 加入之前采样，但 Qwen4 的 PLE 只在第 1 层（`ple_layer_ids` [2] 为 1-based），对 20–36 没有影响 | [事实] |
+| 同一 PR 的硬件对照（Flash-Next + PixelML 草稿，6,413 个位置） | 与参考 tap 相比，学习的 mix 的 cos 均值为 0.966–0.991，流均值为 0.697–0.877，后者没有一个位置达到 0.99。但换成 mix 后接受长度仍是 1.03，说明还有别的问题（作者疑为 anchor 布局） | [事实]，针对另一个模型和另一个草稿 |
+| [SGLang #45142](https://github.com/sgl-project/sglang/pull/45142)（open，待 GPU 验证，head `c98b5d20`） | 相反的定义：第 k 层完成后按流取均值（`hc_contract`），不加 1。理由是 incoai 的 Flash-Next DFlash2 按均值训练，incoai 自带的补丁也是这样采样 | [事实] |
+| [Strata #7774](https://github.com/Niko1221/Strata/pull/7774)（open，head `18d4670`） | 引擎提供 `--draft-tap output\|block-input` 两种取法。`output` 是第 k 层输出的流均值，也是 incoai pack 的默认值。`block-input` 是第 k+1 层经 HC mix 和逐流 norm 后、进入 attention 前的张量，取自第 k+1 层的 `mixed` 缓冲。PR 称 RadixArk Qwen4 DFlash2 与 SGLang 的 DFLASH tap 都按 block-input 训练，vLLM 在 layer+1 采样 | [事实]（这是它的说法）；它引用的 `qwen4_dflash2_taps.diff` 我们没看到 |
+| SpecForge `TargetFeatureSpec` | 原文为 "Tap k is decoder layer k's output before the final norm, read as layer k+1's input"。要求 id 严格递增，且不能包含最后一层 | [事实]；对 HC 模型没有说明归约方式 |
+| transformers `4906c77` | `output_hidden_states` 记录每层的 4 流输出（8192 宽），没有归约 | [事实] |
+
+判断：
+
+- [事实] 同一目标家族的两个草稿已经按两种不同定义训练（incoai 用输出流均值；PixelML 用 mix，RadixArk 据 Strata 的说法也用 mix）。所以 tap 定义属于草稿，不属于目标模型，不能写死。
+- [推断，较强] RadixArk Qwen4 DFlash2 的定义是"下一层 attention 输入"，实际采样层为 20/24/28/32/36，张量就是这些层 attention 的输入。依据有三：#38642 的代码、Strata #7774 的说法、SpecForge 的 "read as layer k+1's input"。官方构建 e5465283 看不到，因此未证实。
+- 不能据此认为 model card 写错了，也不能认为官方评测采错了层。19/23/27/31/35 是草稿 config 里的编号，"实际在哪一层取张量"是另一回事，要单独记录。
+- 对引擎的影响 [推断]：
+  - 若是下一层 attention 输入，tap 就是第 k+1 层已经算好的 attention 输入，只需在 FFN mix 覆盖缓冲前复制一份，没有额外计算。
+  - 若是输出流均值，每个 tap 要多做一次 4 流求均值。
+
+落点：
+
+- **fork `q4-m0` 的 `ExecutionPlan`**（已修改，构建和单测在非计时窗口跑）：
+  - `DraftTaps{config_layer_ids, style}` 与解析出的采样层分开记录。`TapStyle` 取 `NextAttnInput` 或 `OutputStreamMean`。
+  - 每个 visit 的阶段顺序固定为：PleAdd → AttnMix → [Tap] → Mixer → AttnInject → FfnMix → Moe → FfnInject → [Tap]。
+  - `tap_writes` 给出每个 slot 由哪个 visit 写入，以及它独占的列区间。
+  - CPU 测试锁住以下几点：
+    - 两种风格的映射（20/24/28/32/36 与 19/23/27/31/35）；
+    - slot 的写入顺序；
+    - 各 slot 的列区间互不相交且覆盖整行；
+    - tap 位于 PLE 和 mix 之后、FFN mix 之前；
+    - 两种风格的指纹不同；
+    - 非法 id 被拒绝。
+- **Q4-11 的验收顺序（修改）**：
+  1. 在固定 token 流上导出两种定义各自的 5 路特征。
+  2. 分别喂给草稿，比较第一轮草稿候选与目标贪心 token 的一致数。差距明显的一方就是训练时的定义，然后再定默认值。拿不到 e5465283 时，这是唯一可行的判定方法。
+  3. 两者都低时，检查 anchor 布局（#38642 的硬件对照里，tap 修正后接受长度仍未改善）。
+- 这项工作不插队 4090 队列，也不动 Inkling 主线。
+
 ## 3. 引擎接入方式评估
 
-### 3.1 复用与新增 [事实，fork \`4a2d128\`]
+### 3.1 复用与新增 [事实，fork `4a2d128`]
 
 | 组件 | 现状 | Qwen4 的处理 |
 |---|---|---|
-| GDN kernel | \`qwen.cu\`：\`astral_qw_gdn_prep\`、\`astral_qw_gdn_recur\`、chunk 版 \`astral_qw_gdn_chunk\`（C=64，WY 形式），dk=dv=128 写死；value 头与 key 头的比例可配 | 直接复用（16/32 头可用）；gated norm 加 \`GateKind::{Silu,Sigmoid}\` 显式参数，旧入口默认 SiLU 不变 |
-| 注意力 | \`qwen.rs\` 的 \`ATTN_HD=256\`，支持 partial RoPE 和任意 GQA 比例；Inkling 的注意力要求 hd=128 | QSA 的稠密部分（≤2051）可从 Qwen 注意力 kernel 起步；稀疏块读取与 indexer 新写 |
-| MoE | NVFP4 分组 / items / mma kernel，n_expert ≤ 255；GemvMatrix 带 per-matrix \`mat_scale\` | 修复 256 专家的限制（C5）；ModelOpt 的 \`weight_scale_2\` 映射到 \`mat_scale\`，E4M3 每 16 值 scale 的布局要转换（Q4-03 用 CPU 小 fixture 验证）[推断：结构上对得上，尚未验证] |
+| GDN kernel | `qwen.cu`：`astral_qw_gdn_prep`、`astral_qw_gdn_recur`、chunk 版 `astral_qw_gdn_chunk`（C=64，WY 形式），dk=dv=128 写死；value 头与 key 头的比例可配 | 直接复用（16/32 头可用）；gated norm 加 `GateKind::{Silu,Sigmoid}` 显式参数，旧入口默认 SiLU 不变 |
+| 注意力 | `qwen.rs` 的 `ATTN_HD=256`，支持 partial RoPE 和任意 GQA 比例；Inkling 的注意力要求 hd=128 | QSA 的稠密部分（≤2051）可从 Qwen 注意力 kernel 起步；稀疏块读取与 indexer 新写 |
+| MoE | NVFP4 分组 / items / mma kernel，n_expert ≤ 255；GemvMatrix 带 per-matrix `mat_scale` | 修复 256 专家的限制（C5）；ModelOpt 的 `weight_scale_2` 映射到 `mat_scale`，E4M3 每 16 值 scale 的布局要转换（Q4-03 用 CPU 小 fixture 验证）[推断：结构上对得上，尚未验证] |
 | 路由 | sigmoid+bias top-k，n_expert ≤ 256，k ≤ 32 | 新增 softmax 加重新归一化的变体（C4） |
 | Q8_0 dense | mma4 及 K22-P 的分组启动（Inkling 实测有收益） | 作为容量档 P1 的非专家投影实现（§4.3） |
 | PDL、graph、mem 预算 | 已有 | 复用；graph key 加入 Qwen4 plan fingerprint |
-| loader | 单文件 positioned read，\`read_f32\` 展开成 \`Vec<f32>\` | 新建 \`safetensors_set\`：多 shard 索引 + 有界范围读，PLE 按行取 |
-| tokenizer / 模板 | \`tokenizers 0.21\`（HF JSON），\`chat.rs\` 写死 Inkling 模板 | Q4-TK（C10）；模板放在 Qwen4 专属模块 |
-| DFlash2 | 绑定 \`inkling::Weights\` | 计划里的 TargetAdapter 方案成立，但要按 C11 修正参数 |
+| loader | 单文件 positioned read，`read_f32` 展开成 `Vec<f32>` | 新建 `safetensors_set`：多 shard 索引 + 有界范围读，PLE 按行取 |
+| tokenizer / 模板 | `tokenizers 0.21`（HF JSON），`chat.rs` 写死 Inkling 模板 | Q4-TK（C10）；模板放在 Qwen4 专属模块 |
+| DFlash2 | 绑定 `inkling::Weights` | 计划里的 TargetAdapter 方案成立，但要按 C11 修正参数，tap 定义按 §2.4 作为草稿参数传入 |
 | API | 每个请求 reset，绑定 Inkling Session | M3 才加薄 backend 选择；之前只用 CLI |
-| 评测工具 | \`bench/llamacpp_compare\`（\`kld_compare\`、\`paired_stats\`、\`teacher_forced_verdicts\`、\`tokenizer_parity\`、\`stream_bench\`）；Lab 侧 T63 \`lab.py\`、W1/W2、T59/T60；QCB-4090（48 题，含 Normalized 与 Optimized 两条赛道，配对 bootstrap、McNemar、Holm 校正） | 全部复用，统一接到 XM（§5） |
+| 评测工具 | `bench/llamacpp_compare`（`kld_compare`、`paired_stats`、`teacher_forced_verdicts`、`tokenizer_parity`、`stream_bench`）；Lab 侧 T63 `lab.py`、W1/W2、T59/T60；QCB-4090（48 题，含 Normalized 与 Optimized 两条赛道，配对 bootstrap、McNemar、Holm 校正） | 全部复用，统一接到 XM（§5） |
 
 ### 3.2 接入形态的判断
 
-计划主张"独立的 \`crates/model/src/qwen4/\` 后端，暂不抽取共享 crate"。这是对的：Inkling 热路径仍在优化，过早抽象会同时拖慢两边。我补充的一点是：**三个已经是占位的 crate（\`kvcache\`、\`obs\`、loader 的多 shard）正好用来承载跨模型的公共类型。** 现在填进去，不涉及 Inkling 重构，又能保证 XM 和后续融合用的是同一套状态与度量语言。
+计划主张"独立的 `crates/model/src/qwen4/` 后端，暂不抽取共享 crate"。这是对的：Inkling 热路径仍在优化，过早抽象会同时拖慢两边。我补充的一点是：**三个已经是占位的 crate（`kvcache`、`obs`、loader 的多 shard）正好用来承载跨模型的公共类型。** 现在填进去，不涉及 Inkling 重构，又能保证 XM 和后续融合用的是同一套状态与度量语言。
 
 ## 4. 基础框架：要先打好的地基
 
@@ -100,15 +146,15 @@
 
 | 合同 | 位置 | 先做到什么程度 |
 |---|---|---|
-| ModelSpec | \`qwen4/config.rs\` | 读取发布 config；字段缺失或标签未知一律报错。必须记录 transformers 默认值与发布值不一致的地方（\`hc_lowrank\` 320 对 256、\`indexer_head_dim\` 256 对 128、\`split_ngram_parts\` 512 对 128），一律以 config.json 为准 |
-| TensorCatalog | \`loader/safetensors_set.rs\` + \`qwen4/weights.rs\` | 用已抓取的 11 个 header 生成 fixture，CPU 单测覆盖缺 tensor、重复、shape 错、scale 缺失、41 层误判 |
-| NumericsProfile | \`qwen4/precision.rs\` | 列出每个算子的权重、激活、累加、输出精度，以及 KV、indexer、state 的精度；dispatch 时检查实际命中的 kernel 是否符合当前档位 |
-| ExecutionPlan | \`qwen4/plan.rs\` | 40 条 visit 记录，含 PLE 注入位置（layers.1）和 tap 位置；MTP 单独一个 plan |
-| StateTxn | **\`kvcache\` crate**（§4.2） | CPU oracle 先行 |
-| MemoryPlan | \`mem\` + \`qwen4/memory.rs\` | 按 header 字节实算，分 device、host、pinned、staging 四类记账；用设备峰值做校核 |
-| RunReceipt | **\`obs\` crate** + Lab T63 配方 | 两个后端用同一 schema（§5.3） |
+| ModelSpec | `qwen4/config.rs` | 读取发布 config；字段缺失或标签未知一律报错。必须记录 transformers 默认值与发布值不一致的地方（`hc_lowrank` 320 对 256、`indexer_head_dim` 256 对 128、`split_ngram_parts` 512 对 128），一律以 config.json 为准 |
+| TensorCatalog | `loader/safetensors_set.rs` + `qwen4/weights.rs` | 用已抓取的 11 个 header 生成 fixture，CPU 单测覆盖缺 tensor、重复、shape 错、scale 缺失、41 层误判 |
+| NumericsProfile | `qwen4/precision.rs` | 列出每个算子的权重、激活、累加、输出精度，以及 KV、indexer、state 的精度；dispatch 时检查实际命中的 kernel 是否符合当前档位 |
+| ExecutionPlan | `qwen4/plan.rs` | 40 条 visit 记录，含 PLE 注入位置（layers.1）和 tap 位置；MTP 单独一个 plan |
+| StateTxn | **`kvcache` crate**（§4.2） | CPU oracle 先行 |
+| MemoryPlan | `mem` + `qwen4/memory.rs` | 按 header 字节实算，分 device、host、pinned、staging 四类记账；用设备峰值做校核 |
+| RunReceipt | **`obs` crate** + Lab T63 配方 | 两个后端用同一 schema（§5.3） |
 
-### 4.2 KV cache 与状态事务（\`kvcache\` crate）
+### 4.2 KV cache 与状态事务（`kvcache` crate）
 
 Qwen4 的跨 token 状态（容量 C，按 BF16 参考档计）[事实来自 config，字节数为推算]：
 
@@ -122,28 +168,28 @@ Qwen4 的跨 token 状态（容量 C，按 BF16 参考档计）[事实来自 con
 | PLE 历史 | 前 2 个 token id，加 9 行 × 2048 的 conv 历史 | <0.1 MiB | 同左 | 同左 |
 | DFlash2 草稿 KV | 5,120 B/token，sliding 2048 | 10 MiB | 10 MiB | 10 MiB |
 
-设计：\`StateLayout\` 列出每个组件的 dtype、行数、字节、所属模块和回滚方式；\`StateTxn\` 提供 \`begin(anchor)\`、\`provisional_write\`、\`commit(n_accept)\`、\`rollback\` 四个操作。各组件的回滚方式：
-- **QSA K/V：** 截断有效长度即可，物理行保留，可见性由 \`committed_len\` 决定。
+设计：`StateLayout` 列出每个组件的 dtype、行数、字节、所属模块和回滚方式；`StateTxn` 提供 `begin(anchor)`、`provisional_write`、`commit(n_accept)`、`rollback` 四个操作。各组件的回滚方式：
+- **QSA K/V：** 截断有效长度即可，物理行保留，可见性由 `committed_len` 决定。
 - **indexer：** 最后一个跨越回滚点的块作废，从原始 key 重算。
 - **GDN：** 原地覆盖写，基线方案是"verify 前快照（63 MiB 拷贝）+ 重放已接受的 token"。每步都存 state 需要 k×60 MiB，24 GiB 卡上不现实。
 - **PLE：** token 历史与 conv 历史用环形缓冲，容量 ≥ 9 + k_max，回滚时移动指针。
 
-Inkling 现有的 KV ring 和 KV8 **不迁移**，只补一个只读的 \`StateLayout\` 描述，用于统一显存账本和回执。等 Qwen4 的事务在 M2 通过后，再评估前缀缓存（QX-04）和两模型共用调度（QX-10）是否值得做。
+Inkling 现有的 KV ring 和 KV8 **不迁移**，只补一个只读的 `StateLayout` 描述，用于统一显存账本和回执。等 Qwen4 的事务在 M2 通过后，再评估前缀缓存（QX-04）和两模型共用调度（QX-10）是否值得做。
 
 ### 4.3 数值档阶梯（细化计划 7.3）
 
 | 档位 | 内容 | 权重显存 [推断] | 用途 |
 |---|---|---:|---|
-| **P0 \`Q4-W4A16-REF\`** | 专家 NVFP4 只做权重反量化（A16，FP32 累加，不用 \`input_scale\`）；非专家保持发布的 BF16；embedding 放主存，按行 gather；QSA KV BF16；GDN state FP32 | 约 21.2 GiB | M1 正确性基线，目标 8K |
-| **P1 \`Q4-W4A16-Q8D\`** | P0 基础上把非专家 dense 投影（GDN、QSA、HC 的 down/up、共享专家、lm_head）改为 Q8_0，走现有 mma4 路径（Inkling 已证明有收益） | 约 19.2 GiB | 容量与速度档，32K–128K；Q 层对 P0 设 KL 门 |
+| **P0 `Q4-W4A16-REF`** | 专家 NVFP4 只做权重反量化（A16，FP32 累加，不用 `input_scale`）；非专家保持发布的 BF16；embedding 放主存，按行 gather；QSA KV BF16；GDN state FP32 | 约 21.2 GiB | M1 正确性基线，目标 8K |
+| **P1 `Q4-W4A16-Q8D`** | P0 基础上把非专家 dense 投影（GDN、QSA、HC 的 down/up、共享专家、lm_head）改为 Q8_0，走现有 mma4 路径（Inkling 已证明有收益） | 约 19.2 GiB | 容量与速度档，32K–128K；Q 层对 P0 设 KL 门 |
 | **P2 KV 档** | 在 P1 上把 QSA KV 改为 FP8（复用 Inkling KV8 的经验）或 NVFP4（模型训练时用的格式，vLLM 有 SM89 软件路径）；indexer 用 FP8 | 同 P1 | 200K；用长文任务和 Q 层对照决定，倾向 NVFP4，因为这是训练格式 [待验证] |
-| \`Q4-W4A4-*\` | 官方静态 W4A4 语义 | — | 研究用；SM89 没有 FP4 tensor core，不作为首选 |
+| `Q4-W4A4-*` | 官方静态 W4A4 语义 | — | 研究用；SM89 没有 FP4 tensor core，不作为首选 |
 
 预算不够时的处理顺序沿用计划 7.6：先消除重复权重和大临时区，再缩小 prefill chunk，然后才考虑 P1、P2，最后才是 offload。另外，打分模式不能一次性算整段 prefill 的 logits：2048×248,320×4 B ≈ 1.9 GiB，必须按 256 token 分块。
 
-### 4.4 metric 收集与验证（\`obs\` crate + T63）
+### 4.4 metric 收集与验证（`obs` crate + T63）
 
-- **引擎侧：** \`obs\` 定义 \`RunReceipt\` 和 \`StepMetrics\` 两种类型和一个 JSONL writer。
+- **引擎侧：** `obs` 定义 `RunReceipt` 和 `StepMetrics` 两种类型和一个 JSONL writer。
   - 身份：engine sha、binary sha、模型与资产 manifest、numerics profile、tokenizer 与模板 hash、采样、effort。
   - 负载：suite/case、prompt 字节数、prompt token 数、输出 token 数。
   - 时间：按阶段的 CUDA event，包括 prefill、TTFT、decode 分位数。
@@ -151,8 +197,8 @@ Inkling 现有的 KV ring 和 KV8 **不迁移**，只补一个只读的 \`StateL
   - 推测：每轮 k、接受数（含 bonus）、τ。
   - 质量：nll 总和、字节数、logprob dump 的 hash。
 
-  只有传了 \`--receipt\` 才输出，不改默认行为。现有 \`request_log.rs\` 保留，服务侧字段并入同一 schema。
-- **Lab 侧：** T63 \`lab.py\` 增加 \`xm_*\` 和 \`q4_*\` 配方，复用现有 \`verify\` 检查（缺用例、重复用例、负控未失败、hash 不符）。配对统计用 \`tools/paired_stats.py\` 和 QCB 自带的 bootstrap / McNemar。
+  只有传了 `--receipt` 才输出，不改默认行为。现有 `request_log.rs` 保留，服务侧字段并入同一 schema。
+- **Lab 侧：** T63 `lab.py` 增加 `xm_*` 和 `q4_*` 配方，复用现有 `verify` 检查（缺用例、重复用例、负控未失败、hash 不符）。配对统计用 `tools/paired_stats.py` 和 QCB 自带的 bootstrap / McNemar。
 - **验证：** 每个配方都要带错误对照（错 tokenizer、截断语料、KV 格式标错），配方必须能检出它们，否则不算通过。
 
 ## 5. 两个模型的公共评测底座（XM）
@@ -168,7 +214,7 @@ Inkling 现有的 KV ring 和 KV8 **不迁移**，只补一个只读的 \`StateL
 
 | 维度 | 内容 | 两个模型的实现方式 |
 |---|---|---|
-| E1 内在质量 | bpb：英文长文（沿用 T17/W1 语料）、中文、Java、Python 各若干文档，外加 4K / 8K / 32K 的长窗口（用来覆盖 QSA） | Inkling 用 \`astral score / dump-logits\`；Qwen4 先用外部引擎，M1 后用自有后端 |
+| E1 内在质量 | bpb：英文长文（沿用 T17/W1 语料）、中文、Java、Python 各若干文档，外加 4K / 8K / 32K 的长窗口（用来覆盖 QSA） | Inkling 用 `astral score / dump-logits`；Qwen4 先用外部引擎，M1 后用自有后端 |
 | E2 实现保真 | 各模型对自己的参考：KL、top-1 一致率、按位置的 margin | 各模型自己的链路，不做跨模型比较 |
 | E3 性能 | 字节对齐的 prompt（1K/8K/32K/128K 字节档，另报各自的 token 数）；decode 256 token；prefill、TTFT、decode tok/s、byte/s、峰值显存、功耗；有推测解码时加报 τ 和墙钟加速 | 同一个 runner，按 obs 回执输出 |
 | E4 任务 | QCB-4090 Normalized 赛道的 12 题套件做 smoke，27/48 题做深比；T60 tiny 8 题闭环；中文 4 题、数学 4 题（计划 10.4）；T17 长文检索 16K–128K | 同一 OpenAI 兼容端点和客户端；greedy 赛道加推荐采样赛道（≥3 个种子） |
@@ -179,7 +225,7 @@ E5 正是融合的依据。如果并集上界明显高于单个模型，路由�
 ### 5.3 身份、拆分与统计
 
 - **数据拆分：** 开发集（可以反复看）、验收集（里程碑前冻结）、确认集（只在采用决策时跑一次）。来源与许可写进 manifest。
-- **身份：** 每次运行写一份 \`RunReceipt\`。缺少身份字段的结果不进表。
+- **身份：** 每次运行写一份 `RunReceipt`。缺少身份字段的结果不进表。
 - **统计：** 配对设计，失败和超时都计入分母，报告置信区间；采用门沿用 STRATEGY §4 的预注册方式。
 
 ### 5.4 LPW07 确认集
@@ -217,7 +263,7 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
 1. m（LPW07 训练）已经 **QUEUE_DONE**，6 臂全部 PASS（14:57Z）→ o（K22-A3，14:58Z 开始）→ q（K22-P）→ r（LPW07 评测，约 9.5 h）→ s（K22-T 第 0 步）。预计 12-05 04:00Z 前后跑完 [推断]。
 2. s 之后：A3、P、T 中判为 KEEP 的做 G2 和合入，按原规则执行。
 3. **XM-01** Inkling 基线（A1 现行主二进制）：E1、E3，加 E4 的 smoke。
-4. **XM-02** Qwen4 外部基线：NInfer \`cd09a904\`，资产为 UD-Q4_K_M 与 Q8_0 n-gram 表。构建和下载放在 r 期间做（r 是评测，不计时；构建用 nice；下载必须在 s 开始前完成或暂停）。如果 NInfer 在 Ada 上跑不起来，记 BLOCKED，改用 Strata \`18d4670\`。
+4. **XM-02** Qwen4 外部基线：NInfer `cd09a904`，资产为 UD-Q4_K_M 与 Q8_0 n-gram 表。构建和下载放在 r 期间做（r 是评测，不计时；构建用 nice；下载必须在 s 开始前完成或暂停）。如果 NInfer 在 Ada 上跑不起来，记 BLOCKED，改用 Strata `18d4670`。
 5. **Q4 WQ-A**：前提是 M0 的 CPU 部分完成。计划的 14 GPU·h 预算（WQ-A 到 F）保留，Qwen4 自用，不占 LPW07 的额度。
 6. 暂停与后移：Inkling 新的 K 线探索在 A3/P/T 结案后暂停；T38、T60 R02、JU01 排到 Q4 M1 之后；K22-T 如果 GO，第 1 步排到 XM-02 之后。
 
@@ -225,14 +271,14 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
 
 | 任务 | 内容 | 先后 |
 |---|---|---|
-| Q4-00 | 新分支 \`q4-m0\`（从 main \`4a2d128\` 起）与独立 worktree；ADR；资源隔离（独立 \`CARGO_TARGET_DIR\`、模型目录 \`models/qwen4/<repo>@<rev>\`） | 第 1 步 |
-| Q4-01 | ModelSpec 与 reference 清单：按 §2.2 修正；transformers \`4906c77\` 加官方 tokenizer 作为 S 层 oracle；冻结 gate_contract 流程 | Q4-00 之后 |
+| Q4-00 | 新分支 `q4-m0`（从 main `4a2d128` 起）与独立 worktree；ADR；资源隔离（独立 `CARGO_TARGET_DIR`、模型目录 `models/qwen4/<repo>@<rev>`） | 第 1 步 |
+| Q4-01 | ModelSpec 与 reference 清单：按 §2.2 修正；transformers `4906c77` 加官方 tokenizer 作为 S 层 oracle；冻结 gate_contract 流程 | Q4-00 之后 |
 | Q4-02 | 多 shard catalog 和 inspect，用已抓取的 header 做 fixture | 与 Q4-01 并行 |
 | Q4-03 | 量化 adapter（ModelOpt → 引擎 NVFP4 布局）的 CPU 小 fixture；按 header 实算 MemoryPlan，给出 P0、P1、P2 三档的分项账本 | Q4-02 之后 |
-| Q4-04 | ExecutionPlan、StateTxn 的 CPU oracle（\`kvcache\` crate） | 与 Q4-02/03 并行 |
-| Q4-TK | tokenizer：官方 Python 实现作 oracle，Rust 实现做 parity；先在 4090 的 CPU 上建 venv（新目录，\`-I\` 运行） | 与 Q4-01 并行 |
+| Q4-04 | ExecutionPlan、StateTxn 的 CPU oracle（`kvcache` crate） | 与 Q4-02/03 并行 |
+| Q4-TK | tokenizer：官方 Python 实现作 oracle，Rust 实现做 parity；先在 4090 的 CPU 上建 venv（新目录，`-I` 运行） | 与 Q4-01 并行 |
 | Q4-LN | Lean L1–L6 | Q4-04 之后 |
-| XM-00 | 冻结 XM 合同：数据、配方、\`RunReceipt\` schema、错误对照；\`obs\` crate 最小实现，Inkling CLI 加开关控制的回执输出 | 立即 |
+| XM-00 | 冻结 XM 合同：数据、配方、`RunReceipt` schema、错误对照；`obs` crate 最小实现，Inkling CLI 加开关控制的回执输出 | 立即 |
 
 本机只有 2 核 1G，只用来编辑代码和做轻量检查。Rust 构建与单测在 4090 上用 nice 运行，且只在非计时阶段（r 期间或各队列之间）。4090 有 234 GB 可用磁盘和 57 GB 可用内存，足够容纳 NVFP4 资产（46.9 GB）、草稿（约 0.8 GB）和 XM-02 用的 GGUF（约 45 GB）。下载放在 r 期间。
 
@@ -246,11 +292,11 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
 
 | 项 | 由谁关闭 |
 |---|---|
-| ModelOpt E4M3 scale 布局能否无损转换到引擎的 NVFP4 kernel（含 \`mat_scale\` 映射） | Q4-03 |
+| ModelOpt E4M3 scale 布局能否无损转换到引擎的 NVFP4 kernel（含 `mat_scale` 映射） | Q4-03 |
 | P0 档在 8K 下的实际峰值显存（含 CUDA context、工作区和 graph） | WQ-A |
 | mRoPE 在纯文本时与 1-D RoPE 等价 | Q4-01 |
-| DFlash2 tap 的 HC 归约方式（流均值？取哪条流？） | Q4-11（e5465283 或自行 dump） |
-| NInfer \`cd09a904\` 能否在 4090 上运行 Qwen4 UD-Q4_K_M | XM-02 |
+| DFlash2 tap 的定义：下一层 attention 输入（实际在 20/24/28/32/36 取值），还是第 k 层输出的流均值（19/…/35）（§2.4） | Q4-11（在固定 token 上对照两种特征和第一轮草稿候选） |
+| NInfer `cd09a904` 能否在 4090 上运行 Qwen4 UD-Q4_K_M | XM-02 |
 | NVFP4 KV 与 FP8 KV 在长文任务上的差异 | QX-01 |
 | GDN state 用 FP32 还是 BF16 对输出的影响（config 与 SGLang 命令不一致） | Q4-01 的 Q 层 |
 | 官方 tiktoken tokenizer 与 Rust 实现的 parity | Q4-TK |

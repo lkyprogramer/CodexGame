@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.172 · 2026-12-04
+
+核实 GPT 关于 DFlash2 tap 的反馈，并补进 Qwen4 评估。
+
+- **结论**：方向成立。草稿 config 的 19/23/27/31/35 不能直接当作采样层，较可能的实际取值是第 20/24/28/32/36 层的 attention 输入（推断，未证实）。三份公开材料（SGLang #38642、Strata #7774、SpecForge `TargetFeatureSpec`）都指向"下一层输入"。但 SGLang #45142 和 incoai 的补丁对另一个草稿用的是"本层输出按流取均值"，SGLang main 对 Qwen4 根本不采 tap，官方评测构建 `e5465283` 也不公开。所以 tap 定义作为草稿参数记录，由 Q4-11 在固定 token 上对照两种特征与第一轮草稿候选后决定。草稿 `fc.weight` 为 [2048, 10240]，说明每个 tap 已归约到 2048 宽。详见评估 §2.4，C11 与 §8 同步更新。
+- **fork `q4-m0`**（未提交，构建与单测等非计时窗口）：`ExecutionPlan` 改为接收 `DraftTaps{config_layer_ids, style}`，`TapStyle` 取 NextAttnInput 或 OutputStreamMean。visit 内的阶段顺序和各 tap 的列区间都固定下来，CPU 测试锁住映射、写入顺序、列区间不重叠以及 tap 相对 PLE / mix / FFN mix 的位置。
+- 修正 `research/20261204/qwen4-review.md` 中被转义的反引号（v3.0.169 写入时引入，代码格式未渲染）。
+
 ## v3.0.171 · 2026-12-04
 
 XM-00 合同冻结；Q4-TK 第 0 步。
