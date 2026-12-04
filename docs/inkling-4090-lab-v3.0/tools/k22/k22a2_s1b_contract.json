@@ -33,5 +33,26 @@
  "after": "PASS: step 2 as K22-N3L's route (decision v3.0.138): a default-switch commit on k22a2-i8 (int8 Q K^T on by default on FP8 K/V, an opt-out value), its flip check, one G2 as the build check, then the merge; the T44 KL check of steps 1 and 1b stands in for num-4L. FAIL: 2a closes; 2b (FP8 P V) is designed on its own evidence",
  "stop": "exit 3 anywhere (driver guard): stop and notify the user",
  "budget": "about 25 min GPU (44 dumps, each with a model load); queue h after queue g",
- "expected": "inference only: pooled i8 / kv8 KL mean 0.95-1.10 as in step 1; b - c small against its limit"
+ "expected": "inference only: pooled i8 / kv8 KL mean 0.95-1.10 as in step 1; b - c small against its limit",
+ "default_switch_v3_0_160": {
+  "frozen": "2026-12-04 07:21Z, after step 1b's PASS and before any run of the default-switch binary",
+  "commit": "fork branch k22a2-default 4a2d128 (e2f0f38 + one commit): attn_qk_i8 is on unless ASTRAL_ATTN_QK=0; the i8 kernel still runs only where K22-N3L's f16 P V kernel runs (FP8 global K/V, ASTRAL_ATTN_F16ACC not 0)",
+  "binary": {
+   "path": "runs/k22/astral-k22a2d-4a2d128",
+   "sha256": "79c59dbd34ff4fed15cb5bbb79f4ad5ad4cf13f82e4958266e2b36e829e81459",
+   "note": "built in scratch/t58; release build, rustfmt clean, model and cli host tests pass, clippy 52 warnings as before (none on the changed lines)"
+  },
+  "steps": [
+   "a2_flip.sh BASE (runs/k22/astral-k22n2cd-23b9c11, 565e136c, main) CAND (runs/k22/astral-k22a2i8-e2f0f38, e0da7b6b) FLIP: prefill logits on the k22a_s1 manifests (f16 4 files, kv8 3 files) of base (default), hold (CAND, ASTRAL_ATTN_QK=i8), flip (default) and flip0 (FLIP, ASTRAL_ATTN_QK=0); selftest and t45_sha of FLIP; a2_flip_sum.py",
+   "flip check PASS only: G2 of FLIP in the default environment (g2_candidate.sh), the build check",
+   "G2 exit 0 only: fast-forward $LAB/src/astral 23b9c11 -> 4a2d128 and swap the main binary to FLIP (565e136c kept as astral.pre-main-4a2d128-565e136c), only if main is still 23b9c11 with binary 565e136c and no G2 / num-4L run is active; then the fork's main is fast-forwarded (never forced)"
+  ],
+  "gates": {
+   "PASS": "pairs default (hold vs flip) and optout (base vs flip0) byte-identical in all 7 files; selftest 117 / 117 with 2 f16acc GEMM cases; t45_sha exit 0",
+   "FAIL": "any of those not met (no merge)",
+   "INVALID": "a dump with rc != 0, a missing pair or file count, incomplete checks"
+  },
+  "why_no_num4l": "as K22-N3L (decision v3.0.138): G2 and num-4L never use FP8 K/V; the flip check proves the f16 manifest byte-identical; the T44 KL checks of steps 1 and 1b cover the KV8 path",
+  "queue": "i, about 1 h 20 min GPU (flip check about 15 min, G2 about 70 min)"
+ }
 }

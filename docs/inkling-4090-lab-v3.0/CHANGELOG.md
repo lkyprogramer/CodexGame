@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.160 · 2026-12-04
+
+K22-A 2a 第 1b 步 PASS，默认切换已构建，排在 queue i。
+
+- **1b**：8192（8 个窗口）上 i8 / kv8 的 KL 均值比 1.06，配对翻转 b = 4、c = 2（上限 4.90）；130,944（3 个窗口）上为 0.97，b = 2、c = 1（上限 3.46）。receipts：`tools/k22/results/a2s1b_20261204T064208Z`。
+- **默认切换**：fork `k22a2-default` `4a2d128`，FP8 全局 K/V 上默认用 int8 QKᵀ，`ASTRAL_ATTN_QK=0` 可关闭；二进制 `79c59dbd…`。合同新增 `default_switch_v3_0_160`；新增 `a2_flip.sh` / `a2_flip_sum.py`（附测试）。queue i：切换检查 → G2 → 合入。
+
 ## v3.0.159 · 2026-12-04
 
 T58 重跑有效：LoopCD-Hidden FAIL，早退 HOLD。
