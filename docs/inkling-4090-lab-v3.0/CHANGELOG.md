@@ -1,5 +1,18 @@
 # 版本变更
 
+## v3.0.175 · 2026-12-04
+
+XM-01 运行安排（运行前提交）与 XM-02 准备。
+
+- **queue t**：排在 s 之后。对 K22-A3 候选 `2231cb1`（`d94cf6f9…`）跑 G2；退出码为 0，且 main 仍是 `4a2d128`、二进制仍是 `79c59dbd…` 时，ff 合入并换上二进制。
+- **XM-01**：
+  - 新增 `tools/xm/xm01_run.sh`，在运行前提交。它先确认打分二进制与主二进制的预填 logits 逐字节一致，再跑 E1（kv8、f16）和 E3（各 5 轮）。
+  - 打分二进制有两份：`q4-m0` `4475c943` 和 `q4-m0-a3` `a7beca7f`（同 6 个提交在 `2231cb1` 上，新分支，未改写已推送的历史）。queue u 按 main 的实际 HEAD 选用。
+- **XM-02 准备**（r 期间完成，不用 GPU）：
+  - Strata v0.2.26 的工具链经导入闭包审读后，生成了 UD-Q4_K_M 的 trunk 视图和 pack（302 个张量按 BF16 取整，专家与 PLE 字节不变）。
+  - NInfer 核实为 `Neroued/ninfer` `cd09a904`：Qwen4 需要它自己的 artifact，矩阵块与 GGUF 逐字节相同。已按固定 revision 和 sha256 下载发布的 UD-Q4_K_M artifact 与 IQ4_NL 表；因 4090 缺 gcc-13 等工具，改用预编译镜像。
+  - A6000 参照：perplexity 6.586407，GPU 权重 21.4 GiB 加 workspace 2.38 GiB，4090 上大概率要把专家放到主机内存 [推断]。
+
 ## v3.0.174 · 2026-12-04
 
 Qwen4 真实 checkpoint 的 header 检查与显存实算。

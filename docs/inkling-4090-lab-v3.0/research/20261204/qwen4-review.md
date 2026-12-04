@@ -306,6 +306,18 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
    - E3（计时）用 Strata 主二进制跑 UD-Q4_K_M，与 NInfer 用同一份资产。
    - E1 的精确 nll 由 NInfer 给出；Strata 主二进制确认能逐 token 打分后再补。
    - `.strata` 档位需要比较时，在 XM-00c 新增 profile，用 q4-lite 的 `--jobs --top <词表大小>` 打分。
+
+   **NInfer 核实（v3.0.175，[`docs/qwen4-35b-a3b.md`](https://github.com/Neroued/ninfer/blob/cd09a904/docs/qwen4-35b-a3b.md)）**：仓库是 `Neroued/ninfer`，`cd09a904` 是合并 #400（`iamwavecut/dev/qwen4-dense`）的提交。
+
+   - **资产**：之前写的"与 Strata 用同一份 UD-Q4_K_M"需要补充：NInfer 要把 GGUF 转成自己的 artifact。矩阵块逐字节保留，只有 HC 矩阵统一成 Q8_0 行；n-gram 表即 Unsloth 的第 2 个 shard。
+   - **A6000 上的官方核对**：
+     - perplexity 为 6.586407，与 llama.cpp `1579b02` 的 NLL 相差 0.35%；
+     - decode 115 tok/s，MTP（3 个草稿）143 tok/s，接受率 50.5%；
+     - GPU 权重 21.4 GiB，workspace 2.38 GiB。
+   - **对 XM-02 的影响**：
+     - `ninfer-perplexity` 可以给出 E1 式的 teacher-forced NLL，逐 token 输出格式待查 [待验证]。
+     - 4090 只有 23.99 GiB，大概率要用 `--expert-residency host` [推断]，所以 NInfer 的 E3 不能当作全部在卡上的速度。
+     - llama.cpp 主线（`1579b02`）也已支持 Qwen4 GGUF，可作为第三个数值参照。
 5. **Q4 WQ-A**：前提是 M0 的 CPU 部分完成。计划的 14 GPU·h 预算（WQ-A 到 F）保留，Qwen4 自用，不占 LPW07 的额度。
 6. 暂停与后移：Inkling 新的 K 线探索在 A3/P/T 结案后暂停；T38、T60 R02、JU01 排到 Q4 M1 之后；K22-T 如果 GO，第 1 步排到 XM-02 之后。
 

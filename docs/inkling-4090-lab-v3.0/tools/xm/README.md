@@ -19,6 +19,11 @@ python3 -IB tools/xm/xm.py selftest "$TMP"
 - **XM-00b**（v3.0.173，在任何 E1 / E3 运行之前）：
   - 引擎对 `ASTRAL_KV8` 只看是否设置（`inkling.rs` 的 `kv8()`），`=0` 也会开 KV8。所以 `inkling/A1/f16` 改为要求不设 `ASTRAL_KV8`，原来是"不设或为 0"。selftest 新增负对照"NC3 KV8=0 labelled f16"。
   - 新增 profile `qwen4/strata/ud-q4km`（Strata 0.2.26 的 Qwen4 引擎，与 NInfer 用同一份 UD-Q4_K_M）。
+- **XM-01 运行**（[xm01_run.sh](xm01_run.sh)，v3.0.175 运行前提交）：
+  ```bash
+  bash tools/xm/xm01_run.sh MAIN SCORER COMMIT
+  ```
+  先比较 MAIN 与 SCORER 的预填 logits（K22 的 f16 与 kv8 manifest），必须逐字节一致；然后 E1 kv8、f16，E3 kv8、f16 各 5 轮。结果在 `runs/xm/xm01_*`。
 - **XM-00c**：E4 的 QCB 套件 hash、中文和数学各 4 题、T17 检索长度，在第一次跑 E4 之前以修订形式冻结。
 - **XM-01 runner**（[xm_run.py](xm_run.py)，需要 `tokenizers`，在 4090 的 venv 里用 `-I` 运行）：
   ```bash
