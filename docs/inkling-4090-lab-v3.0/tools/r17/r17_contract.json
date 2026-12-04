@@ -1,0 +1,59 @@
+{
+  "task": "R17 step 1",
+  "frozen": "v3.0.150, 2026-12-04, before any R17 run",
+  "binary": {
+    "branch": "r17-pp",
+    "commit": "4348ea4",
+    "base": "23b9c11 via t58-ls a2855bc",
+    "path": "runs/r17/astral-r17-4348ea4",
+    "sha256": "112245f4511b89b33d567de2153ab01be448721892f846a1aaca036a2696cde4",
+    "note": "ASTRAL_PREFILL_PASSES=k: the prompt runs k passes; later passes take pass k's K/V and conv state; unset, the binary behaves as a2855bc"
+  },
+  "method": "dump-logits serving path (ASTRAL_DUMP_PREFILL=1, ASTRAL_DUMP_FIRST = L - 1024) on the first L tokens of the T17 corpus; KL by t25_kld.py over the last 1023 positions; arms ref (default), r2 (ASTRAL_PREFILL_PASSES=2), t1k (ASTRAL_TMAX=1024, the noise reference, as T44 kl128)",
+  "runs": [
+    [
+      "a1",
+      8192
+    ],
+    [
+      "a1",
+      32768
+    ],
+    [
+      "a1",
+      130944
+    ],
+    [
+      "a4",
+      8192
+    ],
+    [
+      "a4",
+      32768
+    ]
+  ],
+  "gate": {
+    "models": [
+      "a1"
+    ],
+    "per_length": "kl_mean(ref, r2) <= max(2 * kl_mean(ref, t1k), 0.005) and kl_p99(ref, r2) <= max(2 * kl_p99(ref, t1k), 0.05) (the G2 / V4 form)",
+    "verdict": "GO if every A1 length passes, else NO_GO; A4 is diagnostic (no deployment path while A1 + DSpark is the target)",
+    "next_if_go": "G2, num-4L and needle on the r2 binary, then paired prefill timing at 32,768 / 130,944 (separate contract)"
+  },
+  "step0": {
+    "result": "PASS",
+    "upper_bound": "about 25% of prefill time at every length: the prompt skips 12 of 48 visits, 2 of the 8 global and 10 of the 40 sliding-window ones, so each kernel class loses a quarter (arithmetic, not measured)"
+  },
+  "diagnostics": [
+    "prefill time ref / r2 from the dump-logits log (one run each, graph capture included; not a gate)",
+    "top-1 agreement and flips at reference margin >= 0.5"
+  ],
+  "validity": {
+    "positions": 1023,
+    "invalid_if": [
+      "an A1 dump or KL file missing",
+      "positions != 1023",
+      "an A1 run rc != 0"
+    ]
+  }
+}

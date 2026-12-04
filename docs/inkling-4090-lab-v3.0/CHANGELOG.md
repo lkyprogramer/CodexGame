@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.150 · 2026-12-04
+
+R17（降深 prefill）第 0 步 PASS，第 1 步合同已冻结，排在 queue e（d 之后）。
+
+- **第 0 步**：prompt 跳过第 3 遍，即 48 个 visit 中的 12 个。全局和滑窗 visit 都少四分之一，所以 prefill 的上界约为 25%（算术推断）。
+- **第 1 步**：fork `r17-pp` `4348ea4`（二进制 `112245f4…`）新增 `ASTRAL_PREFILL_PASSES=k`，prefill 结束后第 3 遍沿用第 2 遍的 K/V 和 conv。按 T44 kl128 的方法比较 decode 段，噪声参考为 `ASTRAL_TMAX=1024`。A1 在 8K / 32K / 128K 都要过 G2 形式的门；A4 只作诊断。
+- **工具**：`tools/r17/`；测试 `tests/test_r17.py` 共 8 项。
+
 ## v3.0.149 · 2026-12-04
 
 T58 的合同已冻结，二进制已构建，排在 queue d（c 之后）。
