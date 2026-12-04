@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.147 · 2026-12-04
+
+- **K22-N2c num-4L PASS**：set E 共 6 个文档，serve / step 的 mean 比值为 0.93–1.02，负对照符合预期。G2 与 num-4L 都已通过，等 queue o 合入 N3L 后由 queue a 做合入检查。回执在 `tools/k22/results/n2c_20261203T204254Z/num4l/`。
+
 ## v3.0.146 · 2026-12-03
 
 - **K22-A 第 2a 步第 0 步合同（运行前冻结）**：trace 探针新增 `ASTRAL_TRACE_QK`（fork `k22a2-qksim` `eca061b`，只读），在全局层把 kv8、INT8、INT8 + smoothing、e4m3 四种 QKᵀ 与精确注意力比较，并统计 K 的通道离群程度。`a2_s0.sh` 在 32K / 64K / 128K 各探测一个位置；判定 `a2_s0_sum.py`：INT8 的平均 KL 和输出误差不超过 KV8 的 1.25 倍为 GO。queue c 排在 b 之后。
