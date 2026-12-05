@@ -13,12 +13,18 @@ for G7 also gpu_r.*, gpu_s.*, gpu_old.* of the G7 layers.
      tokens with different kept blocks). Missing files: G7 is null (pending).
 Report only: delta_rel per 512-token segment (does the error grow along the sequence?).
 The last line is the verdict: PASS, INCOMPLETE (a gate pending, none failed) or FAIL.
+v3.0.193: G6 is required on every QSA layer (q4_kept.is_qsa), on both kept files, each with exactly one legal entry
+per token (q4_kept.load). A missing kept file leaves G6 pending (INCOMPLETE); an illegal one fails it.
 """
 import array, hashlib, json, math, os, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import q4_kept  # noqa: E402
+
 D, LAYERS = sys.argv[1], [int(x) for x in sys.argv[2].split(",")]
 G7_LAYERS = [int(x) for x in (sys.argv[3] if len(sys.argv) > 3 else "3,39").split(",")]
-SH, C, K = 4 * 2048, 4, 512
+SH, C = int(os.environ.get("Q4_09B_ROW", 4 * 2048)), 4  # values per token; the variable is for the unit test only
+K = int(os.environ.get("Q4_09B_KB", 512))  # blocks kept per token at most; the variable is for the unit test only
 G5, G6_SAME, G6_DIFF = 1e-2, 0.97, 4
 CH = 1 << 20
 
@@ -107,19 +113,22 @@ for l in LAYERS:
     row.update({"delta_rel": dr, "delta_rel_per_512": seg, "g5": dr <= G5})
     del xi, g, r
     kg, kr = os.path.join(D, "gpu.L%d.kept.u32" % l), os.path.join(D, "ref.L%d.kept.u32" % l)
-    if os.path.exists(kg) or os.path.exists(kr):
-        a, b = kept(kg), kept(kr)
-        assert len(a) == len(b) == n, (l, len(a), len(b), n)
-        diff = [len(x ^ y) for x, y in zip(a, b)]
-        same = sum(d == 0 for d in diff) / n
-        active = sum(1 for p, x in enumerate(a) if len(x) < (p + 1) // C)
-        row.update({"kept_same_fraction": same, "kept_max_symdiff": max(diff), "tokens_with_diff": sum(d > 0 for d in diff),
-                    "first_diff_positions": [p for p, d in enumerate(diff) if d][:20], "selection_active_tokens": active,
-                    "g6": same >= G6_SAME and max(diff) <= G6_DIFF and active > 0})
-    row["pass"] = row["g5"] and row.get("g6", True)
-    ok &= row["pass"]
+    if q4_kept.is_qsa(l):
+        a, pa = q4_kept.load(kg, n, C, K)
+        b, pb = q4_kept.load(kr, n, C, K)
+        if a is None or b is None:
+            st = ["ok" if s is not None else ("missing" if p and p[0].startswith("missing") else "illegal") for s, p in ((a, pa), (b, pb))]
+            row.update({"g6": False if "illegal" in st else None, "kept_state": {"gpu": st[0], "ref": st[1]}, "kept_problems": {"gpu": pa, "ref": pb}})
+        else:
+            cmpk = q4_kept.compare(a, b, G6_SAME, G6_DIFF)
+            cmpk.pop("_diff")
+            row.update({"g6": cmpk.pop("pass"), **cmpk})
+    gates = [row["g5"]] + ([row["g6"]] if q4_kept.is_qsa(l) else [])
+    row["pass"] = False if False in gates else (None if None in gates else True)
+    pending |= row["pass"] is None
+    ok &= row["pass"] is not False
     res["layers"][l] = row
-    print("layer", l, "delta_rel %.3g" % dr, "kept same %.4f maxdiff %s active %s" % (row["kept_same_fraction"], row["kept_max_symdiff"], row["selection_active_tokens"]) if "g6" in row else "", "pass", row["pass"])
+    print("layer", l, "delta_rel %.3g" % dr, "kept same %.4f maxdiff %s active %s" % (row["kept_same_fraction"], row["kept_max_symdiff"], row["selection_active_tokens"]) if "kept_same_fraction" in row else ("G6 %s" % row.get("g6") if q4_kept.is_qsa(l) else ""), "pass", row["pass"])
 
 # G7
 def run_files(name):
@@ -155,7 +164,7 @@ else:
     g7.update({"pass": p7, "mode": mode, "runs": runs})
 res["g7"] = g7
 print("G7", g7.get("pass"), g7.get("mode", g7.get("why")), json.dumps(g7.get("runs", {})))
-pending = g7["pass"] is None
+pending |= g7["pass"] is None
 ok &= g7["pass"] is not False
 res["verdict"] = ("INCOMPLETE" if pending else "PASS") if ok else "FAIL"
 json.dump(res, open(os.path.join(D, "cmp.json"), "w"), indent=1)

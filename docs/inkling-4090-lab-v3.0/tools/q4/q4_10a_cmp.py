@@ -15,15 +15,23 @@ tokens sit in the first 4 tokens of a launch of T (against the share expected if
 largest G3 value, and, with a Q4-09b dir, B against that run's gpu.L<l> files (same ids, launches of 128, the build
 before --tmax).
 A missing or empty arm makes the verdict INCOMPLETE (a gate pending, none failed); the last line is the verdict.
+v3.0.193: every dumped QSA layer (q4_kept.is_qsa) needs the kept files of the base and of every arm; each file must
+hold exactly one legal entry per token (q4_kept.load: count = min(512, visible complete blocks), ids visible and
+distinct). A missing kept file leaves G4 pending (INCOMPLETE), an illegal one fails it, and PASS needs every
+(arm, layer) row present and passing, with G4 explicitly true on every QSA layer.
 """
 import hashlib, json, os, sys
 
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import q4_kept  # noqa: E402
+
 D, LAYERS = sys.argv[1], [int(x) for x in sys.argv[2].split(",")]
 BASE, ARMS = int(sys.argv[3]), [int(x) for x in sys.argv[4].split(",")]
 R9B = sys.argv[5] if len(sys.argv) > 5 else None
 SH, C = int(os.environ.get("Q4_10A_ROW", 4 * 2048)), 4  # values per token; the variable is for the unit test only
+KB = int(os.environ.get("Q4_10A_KB", q4_kept.K))  # blocks kept per token at most; the variable is for the unit test only
 G2, G3, G4_SAME, G4_DIFF = 1e-2, 0.1, 0.995, 2
 BORDER = (2040, 2072)
 
@@ -39,16 +47,6 @@ def sha(p):
 def load(p):
     a = np.fromfile(p, dtype="<f4")
     return a.reshape(-1, SH) if a.size % SH == 0 else None
-
-
-def kept(p):
-    a = np.fromfile(p, dtype="<u4").tolist()
-    out, i = [], 0
-    while i < len(a):
-        n = a[i]
-        out.append(frozenset(a[i + 1:i + 1 + n]))
-        i += 1 + n
-    return out
 
 
 def path(t, l, e):
@@ -74,10 +72,18 @@ for l in LAYERS:
     n = xin.shape[0]
     upd = np.linalg.norm((xout.astype(np.float64) - xin), axis=1)
     den_t, rms_u = float((upd ** 2).sum()), float(np.sqrt((upd ** 2).mean()))
-    kb = kept(path(BASE, l, "kept.u32")) if os.path.exists(path(BASE, l, "kept.u32")) else None
-    if kb is not None:
-        assert len(kb) == n, (l, len(kb), n)
-        active = sum(1 for p, x in enumerate(kb) if len(x) < (p + 1) // C)
+    qsa = q4_kept.is_qsa(l)
+    kb, kb_state = None, None
+    if qsa:
+        kb, kprob = q4_kept.load(path(BASE, l, "kept.u32"), n, C, KB)
+        kb_state = "ok" if kb is not None else ("missing" if not os.path.exists(path(BASE, l, "kept.u32")) else "illegal")
+        res["arms"]["base.L%d.kept" % l] = {"state": kb_state, "problems": kprob, "selection_active_tokens": q4_kept.active(kb) if kb else None}
+        if kb_state == "illegal":
+            ok = False
+            print("layer", l, "base kept illegal:", kprob[:3])
+        elif kb_state == "missing":
+            pending = True
+            print("layer", l, "base kept missing")
     if R9B:
         q = os.path.join(R9B, "gpu.L%d.out.f32" % l)
         if os.path.exists(q):
@@ -112,24 +118,37 @@ for l in LAYERS:
                     "border_e_max": float(e[a:min(b, n)].max()) if n > a else None, "g3": bool(e.max() <= G3),
                     "bitwise_out": bool(np.array_equal(yo, xout))})
         del yi, yo, d, e
-        if kb is not None:
-            kt = kept(path(t, l, "kept.u32"))
-            assert len(kt) == n, (key, len(kt), n)
-            diff = [len(x ^ y) for x, y in zip(kb, kt)]
-            same = sum(v == 0 for v in diff) / n
-            row.update({"kept_same_fraction": same, "kept_max_symdiff": max(diff), "tokens_with_diff": sum(v > 0 for v in diff),
-                        "first_diff_positions": [p for p, v in enumerate(diff) if v][:20],
-                        "border_same": "%d/%d" % (sum(v == 0 for v in diff[a:b]), len(diff[a:b])), "selection_active_tokens": active,
-                        "launch_edge_diff_tokens": sum(1 for p, v in enumerate(diff) if v and p % t < 4) if t > 1 else None,
-                        "launch_edge_share_expected": min(4, t) / t if t > 1 else None,
-                        "g4": same >= G4_SAME and max(diff) <= G4_DIFF and active > 0})
-        row["pass"] = bool(row["g2"] and row["g3"] and row.get("g4", True))
-        ok &= row["pass"]
+        if qsa:
+            kt, kprob = q4_kept.load(path(t, l, "kept.u32"), n, C, KB) if kb is not None else (None, [])
+            if kb is None:
+                row.update({"g4": None if kb_state == "missing" else False, "g4_why": "base kept " + kb_state})
+            elif kt is None:
+                miss = not os.path.exists(path(t, l, "kept.u32"))
+                row.update({"g4": None if miss else False, "g4_why": "arm kept " + ("missing" if miss else "illegal"), "kept_problems": kprob})
+            else:
+                cmpk = q4_kept.compare(kb, kt, G4_SAME, G4_DIFF)
+                diff = cmpk.pop("_diff")
+                row.update(cmpk)
+                row.pop("pass")
+                row.update({"border_same": "%d/%d" % (sum(v == 0 for v in diff[a:b]), len(diff[a:b])),
+                            "launch_edge_diff_tokens": sum(1 for p, v in enumerate(diff) if v and p % t < 4) if t > 1 else None,
+                            "launch_edge_share_expected": min(4, t) / t if t > 1 else None, "g4": cmpk["pass"]})
+        gates = [row["g2"], row["g3"]] + ([row["g4"]] if qsa else [])
+        row["pass"] = False if False in gates else (None if None in gates else True)
+        if row["pass"] is None:
+            pending = True
+        ok &= row["pass"] is not False
         res["arms"][key] = row
         print(key, "delta_rel %.3g e_max %.3g at %d border %.3g" % (dr, row["e_max"], row["e_argmax"], row["border_e_max"] or 0),
-              "kept same %.4f maxdiff %d border %s" % (row["kept_same_fraction"], row["kept_max_symdiff"], row["border_same"]) if "g4" in row else "",
+              "kept same %.4f maxdiff %d border %s" % (row["kept_same_fraction"], row["kept_max_symdiff"], row["border_same"]) if row.get("g4") is not None and "kept_same_fraction" in row else "G4 %s (%s)" % (row.get("g4"), row.get("g4_why", "not QSA")),
               "pass", row["pass"])
     del xin, xout
+expected = ["t%d.L%d" % (t, l) for l in LAYERS for t in ARMS]
+complete = all(res["arms"].get(k, {}).get("pass") is True for k in expected) and all(
+    res["arms"][k].get("g4") is True for k in expected if q4_kept.is_qsa(int(k.split(".L")[1])))
+res["expected_rows"], res["rows_passed"] = len(expected), sum(1 for k in expected if res["arms"].get(k, {}).get("pass") is True)
+if ok and not pending and not complete:
+    pending = True  # defensive: a row or an explicit G4 is missing
 res["verdict"] = ("INCOMPLETE" if pending else "PASS") if ok else "FAIL"
 json.dump(res, open(os.path.join(D, "cmp.json"), "w"), indent=1)
 print("verdict", res["verdict"])

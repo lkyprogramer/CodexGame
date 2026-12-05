@@ -45,6 +45,11 @@
 - **LQ-R00（v3.0.192，见 07 的 LQ 行）**：
   - [lq_r00_assets.py](lq_r00_assets.py)：纯 Python（不用 numpy）扫描 safetensors。逐个张量记录 dtype、形状、0 的个数、非有限值、absmax、rms、均值；汇总 LoRA B 是否全零，以及门、gamma、norm 的范围；输出文件 sha256。一次只读一个张量，控制机 1 GB 内存可用。
   - [results/lq_r00_7b08957d](results/lq_r00_7b08957d/summary.txt)：`sliderforthewin/Looped-Qwen4-35B-A3B` @ `7b08957d` 的 `ckpt_best`、sushi T2 / T3、mlx T3 的扫描结果。
+- **v3.0.193：kept 证据与 M1 收口**：
+  - [q4_kept.py](q4_kept.py)：kept 文件的解析与合法性检查，`q4_10a_cmp.py`、`q4_09b_cmp.py` 和复核脚本共用。每个 token 的计数必须等于 min(512, 可见完整块数)，块号可见、不重复，长度正确；QSA 层为 l mod 4 = 3。测试：[test_q4_kept](../../tests/test_q4_kept.py)、[test_q4_09b](../../tests/test_q4_09b.py)、[test_q4_10a](../../tests/test_q4_10a.py)（含缺文件、计数全 0、块号非法三个反例）。
+  - [q4_kept_recheck.py](q4_kept_recheck.py)：对 v3.0.193 之前判过的运行复核 kept 证据。`q410a` 模式检查退出码、kept 合法性、8 个 G4，以及 `cmp.json` 中输入、输出的 sha256 是否与基线相同；`q409b` 模式检查合法性并重算 G6，与原记录比较。结果在 [results/kept_recheck_20261205](results/kept_recheck_20261205/)。
+  - [q4_10b.py](q4_10b.py)、[q4_10b_run.sh](q4_10b_run.sh)：Q4-10b 长上下文。用 `band` 选出 16K 以上的 job，CAP 依次试 57,344、49,152、40,960，再跑 E1、37-token 不变性、E3，最后比较；G4 要求逐位相同。
+  - [q4_05e_queue.sh](q4_05e_queue.sh)：即 queue 2026-12-05e。等 2026-12-05d 通过后，先做 Q4-10c：用 merge-tree 合并（不提交、不需要 git 身份），构建，跑 selftest，比较 f16 / KV8 logits 字节；再跑 Q4-10b。最后一行为 `RESULT`。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。

@@ -14,7 +14,7 @@ except ImportError:  # the control machine has no numpy
     np = None
 
 CMP = Path(__file__).resolve().parents[1] / "tools" / "q4" / "q4_10a_cmp.py"
-ROW, N, LAYERS, ARMS = 16, 1024, (3, 39), (1, 171)
+ROW, N, LAYERS, ARMS, KB = 16, 1024, (3, 39), (1, 171), 8
 
 
 def kept_bytes(sets):
@@ -33,8 +33,8 @@ class Q410a(unittest.TestCase):
         rng = np.random.default_rng(7)
         self.inp = {l: rng.standard_normal((N, ROW)).astype("<f4") for l in LAYERS}
         self.out = {l: (self.inp[l] + rng.standard_normal((N, ROW))).astype("<f4") for l in LAYERS}
-        # a selection that is active: from token 40 on, block 0 is dropped
-        self.kept = [set(range((p + 1) // 4)) - ({0} if p >= 40 else set()) for p in range(N)]
+        # a legal, active selection (KB = 8 blocks at most): once more are visible, blocks 0 .. 6 and the newest
+        self.kept = [set(range((p + 1) // 4)) if (p + 1) // 4 <= KB else set(range(KB - 1)) | {(p + 1) // 4 - 1} for p in range(N)]
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -48,7 +48,7 @@ class Q410a(unittest.TestCase):
             (self.d / ("t%d.L%d.kept.u32" % (t, l))).write_bytes(kept_bytes(kept or self.kept))
 
     def run_cmp(self):
-        env = dict(os.environ, Q4_10A_ROW=str(ROW))
+        env = dict(os.environ, Q4_10A_ROW=str(ROW), Q4_10A_KB=str(KB))
         r = subprocess.run([sys.executable, "-I", str(CMP), str(self.d), "3,39", "128", ",".join(map(str, ARMS))],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -82,19 +82,19 @@ class Q410a(unittest.TestCase):
         self.write(128)
         self.write(1)
         k = [set(s) for s in self.kept]
-        k[45] = k[45] | {0}  # one swap-sized difference: allowed
+        k[45] = (k[45] - {10}) | {9}  # one swap (token 45 keeps 0 .. 6 and 10 of blocks 0 .. 10): allowed
         self.write(171, kept=k)
         r = self.run_cmp()
         self.assertEqual(r["verdict"], "PASS", r)
         self.assertEqual(r["arms"]["t171.L3"]["first_diff_positions"], [45])
-        k[46] = k[46] - {1, 2, 3}  # a symmetric difference of 3 at one token
+        k[46] = (k[46] - {1, 2}) | {7, 8}  # two swaps at one token: a symmetric difference of 4
         self.write(171, kept=k)
         r = self.run_cmp()
         self.assertEqual(r["verdict"], "FAIL")
         self.assertFalse(r["arms"]["t171.L3"]["g4"])
         k[46] = set(self.kept[46])
         for p in range(171, 171 + 6):  # 6 differing tokens at a launch edge of 171: 0.6% of 1,024 tokens
-            k[p] = k[p] | {0}
+            k[p] = (k[p] - {0}) | {7}
         self.write(171, kept=k)
         r = self.run_cmp()
         self.assertEqual(r["verdict"], "FAIL")
@@ -113,6 +113,44 @@ class Q410a(unittest.TestCase):
         (self.d / "t171.L3.out.f32").unlink()
         self.out[3].tofile(self.d / "t171.L3.out.f32")
         self.assertEqual(self.run_cmp()["verdict"], "INCOMPLETE")
+
+
+    def test_missing_base_kept_is_incomplete(self):
+        # counterexample 1 (v3.0.193): without the base's kept file G4 used to be skipped and the verdict was PASS
+        self.write(128)
+        self.write(1)
+        self.write(171)
+        (self.d / "t128.L3.kept.u32").unlink()
+        r = self.run_cmp()
+        self.assertEqual(r["verdict"], "INCOMPLETE", r)
+        self.assertIsNone(r["arms"]["t1.L3"]["g4"])
+        self.assertTrue(r["arms"]["t1.L39"]["g4"])
+        self.assertEqual(r["rows_passed"], 2)
+
+    def test_all_zero_counts_fail(self):
+        # counterexample 2 (v3.0.193): every kept count 0 in every run used to pass G4 (same sets, "active")
+        zero = [set() for _ in range(N)]
+        for t in (128,) + ARMS:
+            self.write(t, kept=zero)
+        r = self.run_cmp()
+        self.assertEqual(r["verdict"], "FAIL", r)
+        self.assertEqual(r["arms"]["base.L3.kept"]["state"], "illegal")
+        self.assertFalse(r["arms"]["t171.L39"]["g4"])
+
+    def test_illegal_or_missing_arm_kept(self):
+        self.write(128)
+        self.write(1)
+        k = [set(s) for s in self.kept]
+        k[300] = k[300] | {(300 + 1) // 4}  # a block that is not complete yet, and one too many
+        self.write(171, kept=k)
+        r = self.run_cmp()
+        self.assertEqual(r["verdict"], "FAIL", r)
+        self.assertFalse(r["arms"]["t171.L3"]["g4"])
+        self.write(171)
+        (self.d / "t171.L39.kept.u32").unlink()
+        r = self.run_cmp()
+        self.assertEqual(r["verdict"], "INCOMPLETE", r)
+        self.assertIsNone(r["arms"]["t171.L39"]["g4"])
 
 
 if __name__ == "__main__":
