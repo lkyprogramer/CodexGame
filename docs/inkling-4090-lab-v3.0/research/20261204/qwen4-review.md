@@ -88,14 +88,15 @@ GPT 的反馈有三点。第一，model card 的 19/23/27/31/35 不能直接当�
 | [SGLang #45142](https://github.com/sgl-project/sglang/pull/45142)（open，待 GPU 验证，head `c98b5d20`） | 相反的定义：第 k 层完成后按流取均值（`hc_contract`），不加 1。理由是 incoai 的 Flash-Next DFlash2 按均值训练，incoai 自带的补丁也是这样采样 | [事实] |
 | [Strata #7774](https://github.com/Niko1221/Strata/pull/7774)（open，head `18d4670`） | 引擎提供 `--draft-tap output\|block-input` 两种取法。`output` 是第 k 层输出的流均值，也是 incoai pack 的默认值。`block-input` 是第 k+1 层经 HC mix 和逐流 norm 后、进入 attention 前的张量，取自第 k+1 层的 `mixed` 缓冲。PR 称 RadixArk Qwen4 DFlash2 与 SGLang 的 DFLASH tap 都按 block-input 训练，vLLM 在 layer+1 采样 | [事实]（这是它的说法）；它引用的 `qwen4_dflash2_taps.diff` 我们没看到 |
 | Strata 0.2.26 正式发布（2026-12-04，v3.0.173 补充） | `--draft-tap` 已进入发布包里的 `strata` 二进制，帮助原文为 "block-input: the next layer's input after its hyper-connection mix and per-stream norm, before attention - the RadixArk/Qwen4-DFlash2 tap"。tag 中的 `docs/QWEN4_35B.md` §13 写明取第 target+1 层 verifier 的 `mixed` 缓冲，形状 [tokens, 2048]。RadixArk 草稿可用 `dflash2_pack.py` 打包（81 个张量，539.4 MB），但 `Dflash2Drafter::load` 写死 NH 32、NKV 8、HD 128、N 2560，Qwen4 草稿（16 头、2 个 KV 头、hidden 2048）会被拒，Strata 里 Qwen4 的 DFlash2 仍不能运行 | [事实]：发布二进制的 strings 与 v0.2.26 tag 的文档 |
+| TandemEngine v0.20.0（`fce433f5`，2026-12-04 发布，v3.0.187 补充） | 用同一个 RadixArk 草稿跑通了 Qwen4 的 DFlash2。tap 取第 k 层完成后、进入第 k+1 层之前的 4 流残差，按流求均值（`describe.py` 2584 行注明对齐 #45142；`Qwen4Tap` 只有 `hc_mean` / `stream0` / `stream_sum` 三种，默认 `hc_mean`，发布 profile 也是它），没有 block-input。报告 AL 3.10（math）/ 2.82（code），贪心 128 个 token 与 plain 0 处差异，但没有不同定义之间的 AL 对照。它的通用 DFlash2（Qwen3.8）约定又是"进入第 L 层的残差"（第 L−1 层输出），与它 Qwen4 的约定差一层 | [事实]：源码与发布文档；AL 是它在 GB10 上的测量，我们未复现 |
 | transformers `4906c77` 的 `Qwen4MoeTextGatedResidual.forward`（1406–1412 行，v3.0.173 补充） | 先对 4×2048 的输入做 `hc_norm`（`group_size=hidden`，乘 1 + w 的逐流 RMSNorm），再用 sigmoid 权重对 4 个已归一化的流求平均。attention 前没有另外的 input norm | [事实]：Strata 说的"mix 加逐流 norm"、#38642 的 `mix(x)[0]` 和 GPT 说的"HC mix 之后"是同一个张量，不存在 norm 前、norm 后两个候选 |
 | SpecForge `TargetFeatureSpec` | 原文为 "Tap k is decoder layer k's output before the final norm, read as layer k+1's input"。要求 id 严格递增，且不能包含最后一层 | [事实]；对 HC 模型没有说明归约方式 |
 | transformers `4906c77` | `output_hidden_states` 记录每层的 4 流输出（8192 宽），没有归约 | [事实] |
 
 判断：
 
-- [事实] 同一目标家族的两个草稿已经按两种不同定义训练（incoai 用输出流均值；PixelML 用 mix，RadixArk 据 Strata 的说法也用 mix）。所以 tap 定义属于草稿，不属于目标模型，不能写死。
-- [推断，较强] RadixArk Qwen4 DFlash2 的定义是"下一层 attention 输入"，实际采样层为 20/24/28/32/36，张量就是这些层 attention 的输入。依据有三：#38642 的代码、Strata #7774 的说法、SpecForge 的 "read as layer k+1's input"。官方构建 e5465283 看不到，因此未证实。v3.0.173 补充：Strata 0.2.26 正式发布已把 block-input 当作 RadixArk/Qwen4 的 tap 写进帮助和文档。transformers 的 mix 本身就含逐流 norm，所以各方说的"下一层 attention 输入"是同一个张量。结论仍是推断，由 Q4-11 实测判定。
+- [事实] 同一目标家族的两个草稿已经按两种不同定义训练（incoai 用输出流均值；PixelML 用 mix，RadixArk 据 Strata 的说法也用 mix，TandemEngine 则按输出流均值运行它）。所以 tap 定义属于草稿，不属于目标模型，不能写死。
+- [推断，v3.0.187 起减弱为待定] RadixArk Qwen4 DFlash2 的定义是"下一层 attention 输入"，实际采样层为 20/24/28/32/36，张量就是这些层 attention 的输入。依据有三：#38642 的代码、Strata #7774 的说法、SpecForge 的 "read as layer k+1's input"。官方构建 e5465283 看不到，因此未证实。v3.0.173 补充：Strata 0.2.26 正式发布已把 block-input 当作 RadixArk/Qwen4 的 tap 写进帮助和文档。transformers 的 mix 本身就含逐流 norm，所以各方说的"下一层 attention 输入"是同一个张量。结论仍是推断，由 Q4-11 实测判定。v3.0.187 补充：TandemEngine v0.20.0 在同一个草稿上用输出流均值，并报告 AL 3.10 / 2.82，但两方都没有发布同一草稿上两种定义的对照，所以这一条降为待定，仍由 Q4-11 判定。Q4-11 的两种定义中，被选中的那种第一轮一致数要与它的 AL 量级相符，否则先查 anchor 布局。
 - 不能据此认为 model card 写错了，也不能认为官方评测采错了层。19/23/27/31/35 是草稿 config 里的编号，"实际在哪一层取张量"是另一回事，要单独记录。
 - 对引擎的影响 [推断]：
   - 若是下一层 attention 输入，tap 就是第 k+1 层已经算好的 attention 输入，只需在 FFN mix 覆盖缓冲前复制一份，没有额外计算。
@@ -119,6 +120,75 @@ GPT 的反馈有三点。第一，model card 的 19/23/27/31/35 不能直接当�
   2. 分别喂给草稿，比较第一轮草稿候选与目标贪心 token 的一致数。差距明显的一方就是训练时的定义，然后再定默认值。拿不到 e5465283 时，这是唯一可行的判定方法。
   3. 两者都低时，检查 anchor 布局（#38642 的硬件对照里，tap 修正后接受长度仍未改善）。
 - 这项工作不插队 4090 队列，也不动 Inkling 主线。
+
+### 2.5 TandemEngine v0.20.0 的 Qwen4 实现（v3.0.187）
+
+**来源**：
+- TandemLLM/TandemEngine tag v0.20.0（`fce433f5`，2026-12-04 发布）。许可证是 AGPL-3.0，只参考机制，不复制代码。
+- 已读的部分：release notes、`docs/qwen4-35b-a3b.md`、`models/qwen4-35b-a3b/measurements/`、`ops/profiles/*qwen4*`、`ops/prices/qwen4-35b-a3b/`。
+- `engine/models/qwen4_moe/` 下的 Python 和 `qwen4_sm121.cu` 由子代理逐项对照我们 fork `67b537b4` 的 CPU 参考和 kernel，关键行号已抽查。
+
+**硬件不同**：DGX Spark 是 GB10、sm_121a，128 GB 统一内存，带宽约 273 GB/s。下面的速度数字都只作参照。
+
+**同一份权重** [事实]：
+- 它的默认 profile 用 `RadixArk/Qwen4-35B-A3B-NVFP4@7d83fac3`，与我们的 NVFP4 资产是同一个 revision。
+- 草稿也是 `RadixArk/Qwen4-35B-A3B-Dflash2`（我们本地是 `cb9d9b2`）。
+
+**语义对照** [事实]：
+
+| 部分 | 结论 |
+|---|---|
+| QSA indexer | 相同。打分为 Σ_h relu(q_h·k_blk)/√128，没有逐头权重。块 key = raw key 均值 → (1+w) RMSNorm → 在块首位置做 RoPE。只有完整块参与 top-k，未满块的尾部总是保留；同分取块号小的。完整块 ≤ 512 时等同 dense。第一个稀疏位置是可见长度 2,052（0 基位置 2,051），与我们 Q4-LN L1 的 i ≤ 2050 一致 |
+| QSA 注意力 | 语义相同：q 与 gate 逐头交错，(1+w) QK norm，scale 为 D^-0.5，输出 o × sigmoid(gate)。数值上有两处不同：它的 K/V 是 BF16，我们是 f16；它的 cos/sin 表是 BF16，我们按 f32 现算 |
+| HC、PLE、GDN | 相同。splitmix64 哈希，遇 EOS 重置段，扩张卷积距离 9/6/3/0。GDN 的 gated norm 用 w，不是 1 + w。g = −exp(A_log)·softplus(a + dt_bias) |
+| MoE 路由 | 相同。它在 f32 下做 softmax、top-k 和归一化，然后把权重舍入回 BF16；我们保留 f32 |
+| 每 token 状态 | 它是 25,600 B：每层 K 1,024 + V 1,024 + raw indexer key 256 + 块 key 256，raw key 保留全部位置。我们 P0 约 21,760 B：K/V 20,480 + f32 块 key 1,280，raw key 放在环形缓冲里 |
+
+**可借鉴并已落到计划的**（§8 和 07 按编号引用）：
+
+1. **P1 不量化 HC 混合器、GDN 的 a/b 投影和 shared_expert_gate** [事实 + 推断]。
+   - **它的实测**：96 个位置，参照是 BF16 稠密。
+     - 稠密投影和 lm_head 用逐通道 FP8：KL 0.0208，top-1 96.9%。GB10 上 plain decode 从 33.8 tok/s 提到 52.5 tok/s。
+     - 再把 81 个 HC 混合器量化成 int8（每 64 个值一组）：KL 升到 0.0777，约为 3.7 倍；code 的 DFlash2 接受长度减半。所以它的发布版不量化 HC。
+     - router、shared_expert_gate 和 GDN 的 `ab` 也设了 `quant_ok=False`。
+   - **我们原来的 P1**：把 HC、GDN、shared expert 的二维矩阵全部转成 Q8_0（`memory.rs` 第 10–11 行）。
+   - **修改**：
+     - P1 默认让 HC、GDN a/b、shared_expert_gate 和 router 保持发布的 BF16。
+     - HC 转 Q8_0 只作为单独的 P1-HC 变体，对 P0 过了 KL 门才用。Q8_0 每 32 个值一组，比它的 64 细，损失可能小一些，未测。
+   - **显存代价** [推断，账本算术，代码未改]：
+     - HC 二维矩阵 BF16 共 686 MB，转 Q8_0 能省约 307 MiB；GDN a/b 约省 3.5 MiB。
+     - 按 v3.0.183 的账本，P1 在 128K 的余量：chunk 1024 时从 299.5 MiB 变成约 −10 MiB，chunk 128 时从 544 MiB 变成约 234 MiB。
+     - 所以 P1 要上 128K，得配小 chunk，或者等 Q4-10 实测工作区。实现 P1 时一起改账本代码。
+2. **QSA 稀疏边界的回归测试**。
+   - **它的做法**：加载时的自检覆盖到 L = 2,060（第 515 块的边界，比预算多 3 块）；多行 verify 和回滚之后，结果逐位一致。
+   - **我们的现状**：Q4-09b 的 G6 只要求"选择确实生效"。
+   - **补充**：Q4-10 的 chunk 测试加一组跨过第一个稀疏点的长度：2,051、2,052、2,055、2,056、2,060；再加 chunk 边界正好落在 2,048 和 2,052 的切法。kept 块和 logits 都与整段 prefill 对照。这些具体长度是我们自己选的。
+3. **Q4-10 / P1 的 prefill 性能候选**。这些机制都能用 sm_89 的 BF16 / FP16 mma.sync 实现；收益是推断，没在 4090 上测过。
+   - **indexer 打分改用 tensor core**：64 个块 key 放进共享内存，在寄存器里对各头求和，因果区之外直接跳过，不写出 [M, 头, 块] 的中间结果。这样也就不需要 v3.0.183 引入的 32 MiB 打分缓冲。
+   - **top-512**：用 11 位直方图做两遍 radix，同分的候选再排序，输出升序。
+   - **稀疏 prefill 注意力按 L2 切分**：每个 KV 头的 K/V 由 8 个 query 头共用；切分数让每份活跃 KV ≤ 16 MiB。这个阈值是按 GB10 的 24 MiB L2 调的，4090 的 L2 是 72 MB，要重调。我们现在每个 key 由一个 warp 做标量计算，推断这是长上下文 prefill 的主要瓶颈之一。
+   - **GDN chunk prefill**：用 16×16 对角块求逆的 WY 形式；状态更新用 bf16x3，即三次 BF16 MMA 模拟 f32，约 16 位尾数。精度接近我们 P0 的 f32 口径，但不逐位一致，要按有损改动过 KL 门。
+   - **融合投影**：qkv 与 index_qk 合并，router 与 shared gate 合并。
+4. **DFlash2 tap**：见 §2.4 的表。它报告了 AL，但没有不同定义之间的对照，所以 Q4-11 的 A/B 不变，它的 AL 只记作参照。它自己两条管线的约定就差一层，可见 tap 层号必须由草稿合同给出，不能沿用别的模型的管线。
+5. **MTP（M2 的对照组）**：它实现了 1 层 MTP，但默认 depth 为 0，没有 AL 数据。我们实现 k = 1 对照组时按以下结构核对，尤其是 norm 的分组：
+   - 输入是最终 mixer 之前的 4 流 h。
+   - `pre_fc_norm_hidden` 对整行 8,192 维做 (1+w) RMSNorm，不按 2,048 分组。
+   - 之后是一层 QSA + MoE 的 HC 层，共用目标模型的 lm_head。
+6. **M3（Q4-15）**：
+   - chat template 的思考强度只接受 `off`、`low`、`high`、`xhigh`，传 `medium` 会报错；它把 `medium` 映射成 `high`。
+   - 工具调用用 Qwen XML 格式。
+   - `tool_choice="required"` 时，在 `<think>` 未关闭期间屏蔽 EOS 和工具调用的起始 token（`ban_in_think`）。
+7. **它的速度**（GB10，只作参照）：
+   - 冷 prefill：8K 5,282 tok/s，32K 5,148 tok/s，128K 4,735–4,868 tok/s。
+   - 单流 plain decode：L = 256 时 52 tok/s，128K 时 49 tok/s。DFlash2 84–89 tok/s。
+   - verify 成本：一次验 8 个 token 30.3 ms，plain 一步 19.2 ms（价格表在 `ops/prices/qwen4-35b-a3b/`）。
+
+**不借鉴的**：
+- 把 19 GB 的 PLE 表放进显存：只有统一内存才可行，4090 继续放主存。
+- FP32 ViT：我们只做文本。
+- FP8 KV：它自己也没有发布和测量。
+
+**需要自查的差异**（记入 §8）：我们的 K/V 是 f16，上限 65,504。K 经过 QK norm，风险低；V 没有 norm。溢出会被 G0 的非有限门拦下，Q4-10 另外记录各层的 max|K| 和 max|V|。
 
 ## 3. 引擎接入方式评估
 
@@ -183,7 +253,7 @@ Inkling 现有的 KV ring 和 KV8 **不迁移**，只补一个只读的 `StateLa
 | 档位 | 内容 | 权重显存 [推断] | 用途 |
 |---|---|---:|---|
 | **P0 `Q4-W4A16-REF`** | 专家 NVFP4 只做权重反量化（A16，FP32 累加，不用 `input_scale`）；非专家保持发布的 BF16；embedding 放主存，按行 gather；QSA KV BF16；GDN state FP32 | 约 21.2 GiB | M1 正确性基线，目标 8K |
-| **P1 `Q4-W4A16-Q8D`** | P0 基础上把非专家 dense 投影（GDN、QSA、HC 的 down/up、共享专家、lm_head）改为 Q8_0，走现有 mma4 路径（Inkling 已证明有收益） | 约 19.2 GiB | 容量与速度档，32K–128K；Q 层对 P0 设 KL 门 |
+| **P1 `Q4-W4A16-Q8D`** | P0 基础上把非专家 dense 投影（GDN 的 qkvz / out、QSA、共享专家的 gate_up / down、PLE 投影、lm_head）改为 Q8_0；v3.0.187 起 HC 混合器、GDN a/b、shared_expert_gate 和 router 保持 BF16，HC 转 Q8_0 另作变体（§2.5 第 1 条），走现有 mma4 路径（Inkling 已证明有收益） | 约 19.2 GiB | 容量与速度档，32K–128K；Q 层对 P0 设 KL 门 |
 | **P2 KV 档** | 在 P1 上把 QSA KV 改为 FP8（复用 Inkling KV8 的经验）或 NVFP4（模型训练时用的格式，vLLM 有 SM89 软件路径）；indexer 用 FP8 | 同 P1 | 200K；用长文任务和 Q 层对照决定，倾向 NVFP4，因为这是训练格式 [待验证] |
 | `Q4-W4A4-*` | 官方静态 W4A4 语义 | — | 研究用；SM89 没有 FP4 tensor core，不作为首选 |
 
@@ -201,6 +271,7 @@ Inkling 现有的 KV ring 和 KV8 **不迁移**，只补一个只读的 `StateLa
 - **结论**：
   - P0 只到 32K，P1 到 128K。
   - 200K 用 FP8 KV 就装得下，不需要靠 4-bit KV 换容量。NVFP4 KV 是否更好，只当作质量问题，由 Q 层对照决定。
+  - v3.0.187：P1 不再量化 HC（§2.5 第 1 条），各 P1 / P2 列约少 307 MiB，P1 128K 在 chunk 1024 时不够，要用更小的 chunk。上表和 v3.0.183 的账本在实现 P1 时重算。
 
 预算不够时的处理顺序沿用计划 7.6：先消除重复权重和大临时区，再缩小 prefill chunk，然后才考虑 P1、P2，最后才是 offload。另外，打分模式不能一次性算整段 prefill 的 logits：2048×248,320×4 B ≈ 1.9 GiB，必须按 256 token 分块。
 
@@ -356,13 +427,16 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
 | ModelOpt E4M3 scale 布局能否无损转换到引擎的 NVFP4 kernel（含 `mat_scale` 映射）。v3.0.181 的 `qwen4-ref` 已在真实权重上印证反量化的语义（低半字节是第 2i 个值，e2m1 × E4M3 × `weight_scale_2`），与 llama.cpp 的逐 token NLL 差均值不超过 0.11；kernel 侧的布局转换仍待验证 | Q4-03 |
 | P0 档在 8K 下的实际峰值显存（含 CUDA context、工作区和 graph） | WQ-A |
 | ~~mRoPE 在纯文本时与 1-D RoPE 等价~~ **已关闭（v3.0.179）**：纯文本时 4 行 position_ids 相同，`recomposition_frequencies` 从相同的行取频率，结果与 mrope_section 无关；QSA 夹具用 1-D RoPE 的参考实现逐值对上 | Q4-07 |
-| QSA top-k 的同分顺序：transformers 不规定，参考实现取编号小的块；SGLang 和 vLLM 的 kernel 怎么处理同分，长上下文里切点落在 relu 后为 0 的分数上是否常见 | Q4-07 的 GPU 部分（在真实权重上统计切点处的同分） |
+| QSA top-k 的同分顺序：transformers 不规定，参考实现取编号小的块（v3.0.187：TandemEngine 的 CPU 参考与 GPU kernel 也取编号小的块）；SGLang 和 vLLM 的 kernel 怎么处理同分，长上下文里切点落在 relu 后为 0 的分数上是否常见 | Q4-07 的 GPU 部分（在真实权重上统计切点处的同分） |
 | RoPE 角度的舍入：transformers 用 f32(位置) × f32(inv_freq) 计算，200K 位置上约有 0.01 rad 的相位舍入；GPU kernel 是否照此舍入 | Q4-07 的 GPU 部分 |
-| DFlash2 tap 的定义：下一层 attention 输入（实际在 20/24/28/32/36 取值），还是第 k 层输出的流均值（19/…/35）（§2.4） | Q4-11（在固定 token 上对照两种特征和第一轮草稿候选） |
+| DFlash2 tap 的定义：下一层 attention 输入（实际在 20/24/28/32/36 取值），还是第 k 层输出的流均值（19/…/35）（§2.4） | Q4-11（在固定 token 上对照两种特征和第一轮草稿候选）。v3.0.187：TandemEngine 按输出流均值运行，AL 3.10 / 2.82，没有对照 |
 | Strata 0.2.26 包里的 `strata` 主二进制能否在 4090 上运行 UD-Q4_K_M（先用仓库脚本切出 trunk 视图并打包）；它的 `ppl` 模式能否给 qwen4exp 逐 token 打分（`strata-q4-lite --jobs` 只吃 `.strata` 档位） | XM-02 |
 | NInfer `cd09a904` 能否在 4090 上运行 Qwen4 UD-Q4_K_M | XM-02 |
 | NVFP4 KV 与 FP8 KV 在长文任务上的差异 | QX-01 |
 | QSA indexer 的实测显存与账本之差。v3.0.183 起原始 key 为环形缓冲，打分缓冲上限 32 MiB，账本按实现计数（修复前 200K 时有约 1.2 GiB 未计入，见 07 的 Q4 M1 行） | Q4-09（16K 峰值）、Q4-10（32K 以上） |
 | 社区的 MTP 数据（GPT 反馈转述，v3.0.183）：单 4090、llama.cpp、UD-Q4_K_XL、配置 32K，单 token MTP 把解码从 127.6 提到 149.6 tok/s，更深的草稿没有更快。原始链接没有随反馈给出，standard 检索也没找到，检到的只有 Qwen3.6-35B-A3B 在 4090 上不开 MTP 约 120 tok/s 的数据。release 带 1 层 MTP（`mtp_num_hidden_layers` = 1，`mtp.*` 共 1.72 GB）。处理：M2 把 k = 1 的 MTP 留在对照组，与 DFlash2 同口径测量；这组数字只作参照，不作为本引擎的目标，也不代表真实 32K 输入下的速度 | M2（Q4-11 前后的投机对照） |
+| P1-HC：HC 混合器转 Q8_0 后对 P0 的 KL 和草稿接受长度（TandemEngine 的 int8、每 64 值一组使 KL 约为 3.7 倍，code 的接受长度减半；§2.5 第 1 条） | P1 的 Q 层 |
+| QSA K/V 用 f16 的范围：各 QSA 层 K、V 的最大绝对值（TandemEngine 用 BF16） | Q4-10 |
+| §2.5 第 3 条的 prefill 性能候选在 sm_89 上的实际收益 | Q4-10、QX-02 |
 | GDN state 用 FP32 还是 BF16 对输出的影响（config 与 SGLang 命令不一致） | Q4-01 的 Q 层 |
 | 官方 tiktoken tokenizer 与 Rust 实现的 parity | Q4-TK |

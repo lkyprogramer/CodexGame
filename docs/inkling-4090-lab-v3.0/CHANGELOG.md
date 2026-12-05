@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.187 · 2026-12-05
+
+对照 TandemEngine v0.20.0（`fce433f5`）的 Qwen4 实现。它用的 NVFP4 权重与我们同一 revision（`7d83fac`）。详见 Qwen4 评估 §2.5，来源登记为 S71。
+
+- **语义**：QSA indexer、HC、PLE、GDN、路由与我们的实现一致，Q4-08 / 09 / 09b 的合同不改。
+- **P1 范围**：HC 混合器、GDN a/b、shared_expert_gate 和 router 保持 BF16，HC 转 Q8_0 改为单独的变体。依据是它的实测：HC 转 int8 后 KL 从 0.0208 升到 0.0777，code 的草稿接受长度减半。代价约 307 MiB，P1 上 128K 要配更小的 chunk。
+- **Q4-10**：加入跨第一个稀疏点（2,051–2,060）的边界测试，并记录 K、V 的最大绝对值；登记 4 个 prefill 性能候选：tensor core 打分、两遍 radix top-512、按 L2 切分的稀疏注意力、GDN 分块 WY 加 bf16x3。
+- **Q4-11**：TandemEngine 按输出流均值取 tap，AL 3.10 / 2.82，但没有不同定义之间的对照；§2.4 里"block-input 证据较强"降为待定。
+
 ## v3.0.186 · 2026-12-05
 
 - **K22-A3 已合入**：queue t 的 G2 PASS（V4 KL 均值 0.00198，p99 0.0258；num-3 的 D 组 prefill 是 main 上已知的 FAIL，不参与判定），4090 的 `src/astral` 与 GitHub fork main 都快进到 `2231cb1`，主二进制 `d94cf6f9…`。回执见 `tools/k22/results/g2_k22a3_20261205T010950Z/`。
