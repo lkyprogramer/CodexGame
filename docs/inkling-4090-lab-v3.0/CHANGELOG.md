@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.190 · 2026-12-05
+
+- **Q4-11 草稿语义**（Qwen4 评估新增 §2.6，来源 S72）：按 SpecForge `9d585d67` 和 SGLang PR #55182 整理 RadixArk DFlash2 的前向，共 12 条，并列出与 Inkling DFlash2 的差异。移植要改两处 kernel：GQA 组上限从 4 提到 8，块内注意力从非因果改为因果。另要改加载器：5 路 tap、原始嵌入、无 softcap。实现顺序为 CPU 参考 → tap A/B → GPU → verify 循环。
+- **tap 定义**：PR #55182 把 config 层号加 1，在第 k+1 层的 PLE 与 attention HC mix 之后采样（已抽查），所以 §2.4 的判断从待定上调为强推断。e5465283 仍不公开，TandemEngine 按另一种运行，A/B 保留，默认先接 `NextAttnInput`。
+- **P1 账本代码**：fork `a7a1e155` 让 HC 与 GDN a/b 保持 BF16。P1 相对 P0 省 1,741.4 MiB（原为 2,048.7 MiB）；128K 在 chunk 1024 时余量 −7.8 MiB，chunk 128 时 236.7 MiB。queue 2026-12-05b 改用这个提交重新登记，构建时顺带跑账本单测，Q4-10a 合同不变。
+- **参照数字**：记录 SGLang cookbook 的 RTX 5090 数据（NVFP4，NEXTN 3/1/4，c = 1，248.7 tok/s，TPOT 2.25 ms，27.72 GiB）。另记 16 GB 专家分页实验档，作为 4090 换 200K 容量的未判断选项，列入 §8。
+
 ## v3.0.189 · 2026-12-05
 
 - queue 2026-12-05b（Q4-10a）提前：不再等 2026-12-05a 整体结束，在 Q4-09b 的 GPU 导出完成后就开始，与 Q4-09b 的 CPU 参考并行，最多省下约 12 h 的 GPU 空闲。前提是 Q4-09 不为 FAIL、Q4-09b 主导出 rc=0。门不变；Q4-10a 的结论仍要等 Q4-09b PASS 才采信。旧的等待中的 05b 已停掉，按新脚本重新登记。
