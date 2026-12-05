@@ -1,5 +1,22 @@
 # 版本变更
 
+## v3.0.192 · 2026-12-05
+
+- **M1 结果**：Q4-08 PASS（G1 ≤ 2.4e-4，G3 ≤ 3.2e-4）；Q4-09 PASS（各组 bpb 与 llama.cpp 之差在 −0.0019～+0.0026 之间，28K 比 4K 多出 0.0008 bpb）；Q4-09b PASS（L3 / L39 delta_rel 0.00237 / 0.00227，kept 99.97% / 99.98%，G7 逐位相同）。
+- **Q4-10a**：
+  - 首轮 FAIL：T = 1 时 L39 的 kept 只有 34.7% 相同。
+  - 诊断（`tools/q4/q4_10a_diag.py`）：`Gemv::raw` 在 `n × slots < 2048` 时换成每行一个 block 的 kernel，求和次序不同；1e-7 量级的差经 40 层、MoE 路由和 GDN 递推放大。
+  - 修复：fork `129614c7` 新增 `Gemv::set_launch_invariant`，Qwen4 Session 打开它，Inkling 保持默认；selftest 新增对应用例，118 / 118 通过。
+  - 复测 PASS（queue 2026-12-05d，`tools/q4/q4_05d_queue.sh`）：5 种 launch 长度逐位相同，T = 128 与修复前也逐位相同。
+- **XM-01**：Inkling 的 E1、E3 完成，kv8 与 f16 相差 ≤ 0.0012 bpb；128K decode 119.8（f16）/ 128.3（kv8）tok/s。
+- **XM-02**：llama.cpp 的 E1、E3 完成，Qwen4 与 Inkling 的 E1 基本持平，只有 py、java 的区间不含 0（Qwen4 差约 0.004 bpb）。Strata BLOCKED：runner 缺 IQ native pack 需要的参数。
+- **GPT 20261205 Loop 方案**：核实后采纳，见 `research/20261205/qwen4-loop-plan-review.md`。
+  - 子代理只读核对公开实现的 10 条说法：9 条成立，其中几条带限定；SUSHI 文档说 GDN 用 SiLU 门，有误，config 写的是 sigmoid。
+  - 调整：F01 的回归门改为逐位相同；F04 用已有证据做首批 3 条合同；R02 的门以循环改变量为分母；T2 / T3 先在 8K–16K 的 P0 上做；M2 不等 L1。
+  - 07 新增 LQ 行。
+- **LQ-R00 资产检查**（`tools/q4/lq_r00_assets.py`，固定 revision `7b08957d`）：`ckpt_best` sha256 一致，202 个 LoRA B 全为 0，pass / rem 表只有前 2 个槽非零，sushi T3 有 36 个张量且按 T 折叠，norm 零中心。
+- **待用户决定**：Q4-11 第 1b 步要运行 SpecForge 代码，被权限检查拦下；推荐批准，理由见评估 §5。
+
 ## v3.0.191 · 2026-12-05
 
 - **Q4-11 第 1 步**（07 新增 Q4-11 行）：fork `9f424161` 新增草稿的 CPU 参考 `qwen4/draft_ref.rs`，照 SpecForge `9d585d67` 转写，带 7 项结构单测；`DraftSpec` 拒收未实现的选项，`Draft::open` 核对 81 个张量。rustfmt 检查已过，尚未编译。

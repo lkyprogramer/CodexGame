@@ -38,6 +38,13 @@
     - 缺某个 launch 长度的结果时判 INCOMPLETE。
   - [q4_05b_queue.sh](q4_05b_queue.sh)：即 queue 2026-12-05b。v3.0.189 起，Q4-09b 的 GPU 导出完成后就开始，前提是 Q4-09 不为 FAIL、Q4-09b 的主导出 rc=0；若 2026-12-05a 先结束，则按它的 RESULT 行判断。除 2026-12-05a 外没有其他 queue 运行时，从 bundle 构建 fork 提交、跑 qwen4 单测，再运行 Q4-10a。
   - [q4_05b2_queue.sh](q4_05b2_queue.sh)：即 queue 2026-12-05b2（v3.0.191）。等 2026-12-05b 结束、且除 2026-12-05a 外没有别的 queue 时，检出 fork 提交，跑 `cargo fmt --check` 和 qwen4 单测（含 Q4-11 的 `draft_ref`），nice，只用 CPU。
+  - **v3.0.192**：
+    - [q4_10a_diag.py](q4_10a_diag.py)：首轮 FAIL 的诊断，纯 Python。对一个 launch 长度与基线，逐 token 计算输入、输出、更新量的相对差，记录第一次超过 1e-7 / 1e-5 / 1e-3 / 0.1 的 token，以及每 512 个 token 的中位数和最大值、kept 不同的 token 数，写 `diag.json`。用法：`q4_10a_diag.py <dir> <arm> <base> <layers>`。
+    - [q4_10a_diag.sh](q4_10a_diag.sh)：即 queue 2026-12-05c，只用 CPU。跑诊断，再用 `qwen4-ref --layer` 以 T = 1 自己的输入重算第 3、39 层，按 Q4-09b 的 G5 / G6 比较；G7 不适用，只报告。
+    - [q4_05d_queue.sh](q4_05d_queue.sh)：即 queue 2026-12-05d。从 bundle 构建修复提交，跑 fmt、qwen4 单测、selftest（含 launch 不变用例），再用冻结的脚本和门重跑 Q4-10a。比较 T = 128 的文件与失败那次的 sha256，然后在新二进制上重跑 Q4-08、Q4-09。T = 128 有变化时才重跑 Q4-09b。最后一行为 `RESULT`。
+- **LQ-R00（v3.0.192，见 07 的 LQ 行）**：
+  - [lq_r00_assets.py](lq_r00_assets.py)：纯 Python（不用 numpy）扫描 safetensors。逐个张量记录 dtype、形状、0 的个数、非有限值、absmax、rms、均值；汇总 LoRA B 是否全零，以及门、gamma、norm 的范围；输出文件 sha256。一次只读一个张量，控制机 1 GB 内存可用。
+  - [results/lq_r00_7b08957d](results/lq_r00_7b08957d/summary.txt)：`sliderforthewin/Looped-Qwen4-35B-A3B` @ `7b08957d` 的 `ckpt_best`、sushi T2 / T3、mlx T3 的扫描结果。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。
