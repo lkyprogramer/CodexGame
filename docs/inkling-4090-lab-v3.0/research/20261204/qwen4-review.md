@@ -362,5 +362,7 @@ LPW07 的结论出来后，如果确实需要在同一批题上比较 Qwen4，�
 | Strata 0.2.26 包里的 `strata` 主二进制能否在 4090 上运行 UD-Q4_K_M（先用仓库脚本切出 trunk 视图并打包）；它的 `ppl` 模式能否给 qwen4exp 逐 token 打分（`strata-q4-lite --jobs` 只吃 `.strata` 档位） | XM-02 |
 | NInfer `cd09a904` 能否在 4090 上运行 Qwen4 UD-Q4_K_M | XM-02 |
 | NVFP4 KV 与 FP8 KV 在长文任务上的差异 | QX-01 |
+| QSA indexer 的实测显存与账本之差。v3.0.183 起原始 key 为环形缓冲，打分缓冲上限 32 MiB，账本按实现计数（修复前 200K 时有约 1.2 GiB 未计入，见 07 的 Q4 M1 行） | Q4-09（16K 峰值）、Q4-10（32K 以上） |
+| 社区的 MTP 数据（GPT 反馈转述，v3.0.183）：单 4090、llama.cpp、UD-Q4_K_XL、配置 32K，单 token MTP 把解码从 127.6 提到 149.6 tok/s，更深的草稿没有更快。原始链接没有随反馈给出，standard 检索也没找到，检到的只有 Qwen3.6-35B-A3B 在 4090 上不开 MTP 约 120 tok/s 的数据。release 带 1 层 MTP（`mtp_num_hidden_layers` = 1，`mtp.*` 共 1.72 GB）。处理：M2 把 k = 1 的 MTP 留在对照组，与 DFlash2 同口径测量；这组数字只作参照，不作为本引擎的目标，也不代表真实 32K 输入下的速度 | M2（Q4-11 前后的投机对照） |
 | GDN state 用 FP32 还是 BF16 对输出的影响（config 与 SGLang 命令不一致） | Q4-01 的 Q 层 |
 | 官方 tiktoken tokenizer 与 Rust 实现的 parity | Q4-TK |

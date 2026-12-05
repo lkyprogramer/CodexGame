@@ -1,5 +1,24 @@
 # 版本变更
 
+## v3.0.183 · 2026-12-05
+
+核实 GPT 对 Qwen4 M1 的反馈：4 项成立，均已修复；Q4-09 / Q4-09b 合同冻结。
+
+- **fork `q4-m0`**：
+  - `1ea39c97`：`xm-score` 的 Qwen4 P0 打分器（`ASTRAL_Q4_PROFILE`）；
+  - `f39b7c24`：sm_89 的 GDN（动态共享内存按设备上限设置，放不下时走 recurrent）、逐层导出；
+  - `67b537b4`：NaN / Inf 门禁（测试 helper、`qwen4-ref`、`qwen4-gpu`，逐 token logits 落盘）；QSA indexer 的原始 key 改为环形缓冲，打分缓冲上限 32 MiB；显存账本按实现计数；
+  - 4090 上构建、fmt、32 个 qwen4 单测通过。
+- **核实结论**（详见 07 的 Q4 M1 行）：
+  - `f64::max` / `f32::max` 会跳过 NaN，G3 只存摘要：已改为先数非有限值，再从原始值比较；
+  - 比较器 FAIL 时 queue x 也会写 QUEUE_DONE：新增 `RESULT` 行，queue x 用新二进制重新登记；
+  - Q4-08 的提示只有 8–26 个 token，capacity 8192 不等于跑过 8K，也没有覆盖稀疏 QSA：表述已改，稀疏选择由 Q4-09b 的 G6 验证；
+  - indexer 在 200K、每次 1024 行时有约 1.2 GiB 未计入账本，P0 / P1 块 key 也少记一半：已修，对比见 07。
+- **复核**：v3.0.181 的 CPU 参考在新门禁下 gate PASS，数字不变。
+- **合同**：Q4-09（G1–G4）、Q4-09b（G0、G5–G7），在运行前冻结。
+- **工具**：`q4_09_run.sh`、`q4_09.py`、`q4_09b_run.sh`、`q4_09b_cmp.py`、`q4_05a_queue.sh`；`q4gpu_cmp.py`、`q4ref_cmp.py`、`q4gpu_queue.sh` 已更新。
+- **评估 §8**：新增 indexer 实测显存和社区 MTP 数据两项（后者未找到原始来源，M2 把 k = 1 留在对照组）。
+
 ## v3.0.182 · 2026-12-04
 
 Qwen4 M1：GPU Session（P0，eager）已构建，Q4-08 的 GPU 对照合同已冻结。
