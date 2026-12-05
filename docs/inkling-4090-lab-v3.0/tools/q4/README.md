@@ -36,7 +36,7 @@
     - kept 差异超过 2 块或超过 0.5% 的 token 时判 FAIL；
     - 出现 NaN 判 FAIL；
     - 缺某个 launch 长度的结果时判 INCOMPLETE。
-  - [q4_05b_queue.sh](q4_05b_queue.sh)：即 queue 2026-12-05b。等 2026-12-05a 结束，要求 Q4-09b PASS 且 Q4-09 不是 FAIL；没有其他 queue 运行时，从 bundle 构建 fork 提交并跑 qwen4 单测，再运行 Q4-10a。
+  - [q4_05b_queue.sh](q4_05b_queue.sh)：即 queue 2026-12-05b。v3.0.189 起，Q4-09b 的 GPU 导出完成后就开始，前提是 Q4-09 不为 FAIL、Q4-09b 的主导出 rc=0；若 2026-12-05a 先结束，则按它的 RESULT 行判断。除 2026-12-05a 外没有其他 queue 运行时，从 bundle 构建 fork 提交、跑 qwen4 单测，再运行 Q4-10a。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。
