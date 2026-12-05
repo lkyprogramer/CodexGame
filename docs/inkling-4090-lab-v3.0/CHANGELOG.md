@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.191 · 2026-12-05
+
+- **Q4-11 第 1 步**（07 新增 Q4-11 行）：fork `9f424161` 新增草稿的 CPU 参考 `qwen4/draft_ref.rs`，照 SpecForge `9d585d67` 转写，带 7 项结构单测；`DraftSpec` 拒收未实现的选项，`Draft::open` 核对 81 个张量。rustfmt 检查已过，尚未编译。
+- **queue 2026-12-05b2**（`tools/q4/q4_05b2_queue.sh`）：在 2026-12-05b 之后编译并跑 qwen4 单测，nice，只用 CPU。
+- 下一步：SpecForge 夹具（第 1b 步）和 tap 的 A/B（第 2 步）。
+
 ## v3.0.190 · 2026-12-05
 
 - **Q4-11 草稿语义**（Qwen4 评估新增 §2.6，来源 S72）：按 SpecForge `9d585d67` 和 SGLang PR #55182 整理 RadixArk DFlash2 的前向，共 12 条，并列出与 Inkling DFlash2 的差异。移植要改两处 kernel：GQA 组上限从 4 提到 8，块内注意力从非因果改为因果。另要改加载器：5 路 tap、原始嵌入、无 softcap。实现顺序为 CPU 参考 → tap A/B → GPU → verify 循环。
