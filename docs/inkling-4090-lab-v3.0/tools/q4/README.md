@@ -28,6 +28,15 @@
   - [q4_09b_cmp.py](q4_09b_cmp.py)：G0、G5、G6、G7。合成数据测过 PASS、NaN、G7 不逐位、非确定性下的有界差和缺文件五种情况。
   - [q4_05a_queue.sh](q4_05a_queue.sh)：即 queue 2026-12-05a。等 queue x 写出 `RESULT PASS` 后，依次运行 Q4-09 和 Q4-09b，工具取自解包后的本包。
   - [results/inspect_67b537b4](results/inspect_67b537b4/)：修复后的显存账本（chunk 1024 与 128），含 `indexer_raw_ring` 与 `indexer_scores` 两项。
+- **Q4-10a（v3.0.188，合同见 07 的 Q4-10 行）**：
+  - [q4_10a_run.sh](q4_10a_run.sh)：用 Q4-09b 的同一 prompt，按 launch 长度 128、1、171、1000、1026 各跑一次 `qwen4-gpu --dump-layers 3,39 --tmax T`，然后比较；PASS 后删除层文件。
+  - [q4_10a_cmp.py](q4_10a_cmp.py)：G0、G2、G3、G4，用 4090 venv 里的 numpy。[测试](../../tests/test_q4_10a.py) 4 项在 4090 CPU 上通过，覆盖这些情况：
+    - 相同输入和微小噪声判 PASS；
+    - 单个 token 少了 1/5 的更新量时，G2 通过而 G3 失败；
+    - kept 差异超过 2 块或超过 0.5% 的 token 时判 FAIL；
+    - 出现 NaN 判 FAIL；
+    - 缺某个 launch 长度的结果时判 INCOMPLETE。
+  - [q4_05b_queue.sh](q4_05b_queue.sh)：即 queue 2026-12-05b。等 2026-12-05a 结束，要求 Q4-09b PASS 且 Q4-09 不是 FAIL；没有其他 queue 运行时，从 bundle 构建 fork 提交并跑 qwen4 单测，再运行 Q4-10a。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。

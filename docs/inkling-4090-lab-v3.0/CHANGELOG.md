@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.188 · 2026-12-05
+
+- **Q4-10a 合同冻结**：验证 chunk 与稀疏边界的不变性。用 Q4-09b 的同一 prompt（6,144 个 token），launch 长度取 1、171、1000、1026，分别与 128 对照，比较第 3、39 层的输出和 kept 块。门如下：
+  - G2：聚合误差 ≤ 1e-2；
+  - G3：单 token 误差 ≤ 0.1，用来抓只坏在 launch 边界上的故障；
+  - G4：kept 块相同的 token ≥ 99.5%，每个 token 的对称差 ≤ 2。
+- **代码与工具**：fork `q4-m0` `afaa8f78` 只给 `qwen4-gpu` 的 dump 模式加 `--tmax`，默认值不变。新增工具 `tools/q4/q4_10a_run.sh`、`q4_10a_cmp.py`、`q4_05b_queue.sh`。`tests/test_q4_10a.py` 的 4 项在 4090 CPU 上通过。
+- **排期**：queue 2026-12-05b 排在 2026-12-05a 之后，Q4-09b PASS 且 Q4-09 不为 FAIL 时才构建并运行。
+- **Q4-10 行**：静态评审 q4-m0 的共享改动，没有改到 Inkling 的模型或 kernel 文件，与 main `2231cb1` 合并无冲突。M1 锁定时的 Inkling 回归定为 selftest 加 7 个 logits 文件逐字节对照。
+
 ## v3.0.187 · 2026-12-05
 
 对照 TandemEngine v0.20.0（`fce433f5`）的 Qwen4 实现。它用的 NVFP4 权重与我们同一 revision（`7d83fac`）。详见 Qwen4 评估 §2.5，来源登记为 S71。
