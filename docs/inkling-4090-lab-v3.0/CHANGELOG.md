@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.195 · 2026-12-05
+
+- **Q4-11 第 1b 步 PASS**：用户批准后，在 4090 的 CPU 上运行 SpecForge `9d585d67` 的 `DFlash2DraftModel`，用 `tools/q4/q4_draft_oracle.py` 生成夹具。fork `34027b22` 的 `matches_specforge_fixture` 要求：最终 hidden 和 top-k logit 在 float32 误差内一致，候选和贪心路径相同，每个张量都被参考读到。qwen4 单测 41 / 41。两个变异（窗口下界错一位、卷积分组改为交错）都会让测试失败。
+
 ## v3.0.194 · 2026-12-05
 
 - **LQ-F01 visit executor**（fork `230f5adc`）：Session 按 `ExecutionPlan` 的 visit 执行，状态按 GDN / QSA state slot 和 PLE visit 分配。新增 `ExecutionPlan::check`，每个状态槽只能属于一个 visit。构建和 fmt 通过，qwen4 单测 40 / 40。

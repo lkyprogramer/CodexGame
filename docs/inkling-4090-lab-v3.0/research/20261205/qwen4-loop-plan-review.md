@@ -24,7 +24,7 @@
 | Q4-10a launch 长度不变 | 首轮 **FAIL**（T = 1 漂移）→ 修复 `129614c7` → **PASS**，5 种 launch 长度逐位相同 | `runs/q4/q410a_20261205T071212Z` |
 | Q4-08 / 09 在修复后二进制上的回归 | RUNNING（queue 2026-12-05d） | — |
 | Q4-10b 32K、Inkling 回归 | NOT_RUN | 07 的 Q4-10 行 |
-| Q4-11 草稿 CPU 参考 | 第 1 步完成；第 1b 步等用户决定 | §5 |
+| Q4-11 草稿 CPU 参考 | 第 1 步完成；第 1b 步 PASS（v3.0.195，用户已批准） | §5 |
 | XM-01 / XM-02 | Inkling 与 llama.cpp 的 E1 / E3 完成；Strata BLOCKED（runner 参数缺失） | 07 的 XM-01、XM-02 行 |
 
 Q4-10a 的修复改了共享文件 `kernels/src/ops.rs`：新增 `launch_invariant` 字段，默认 false，此时 `raw()` 的条件不变。Inkling 不打开这个开关。M1 的 Inkling 回归（合并后跑 selftest，再比对 f16 / KV8 logits 字节）需要把这个文件加进审查清单。
@@ -138,3 +138,5 @@ XM-02 的 Strata runner 修复（`--native`、`--spec`、`--prefill`）插在阶
 - **不批准的替代**：Q4-11 的 A/B 只比较两种 tap 定义的接受率，草稿“忠实”一项记为待验。
 
 在决定之前，Q4-11 先做不依赖这个夹具的第 2 步。
+
+**v3.0.195 更新**：用户已批准并运行。第 1b 步 PASS，结果见 07 的 Q4-11 行。
