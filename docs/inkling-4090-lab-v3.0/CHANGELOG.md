@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.186 · 2026-12-05
+
+- **K22-A3 已合入**：queue t 的 G2 PASS（V4 KL 均值 0.00198，p99 0.0258；num-3 的 D 组 prefill 是 main 上已知的 FAIL，不参与判定），4090 的 `src/astral` 与 GitHub fork main 都快进到 `2231cb1`，主二进制 `d94cf6f9…`。回执见 `tools/k22/results/g2_k22a3_20261205T010950Z/`。
+- queue u（XM-01）02:24Z 开始，用 main `2231cb1`。
+
 ## v3.0.185 · 2026-12-05
 
 记录 queue r、s 的结果。
