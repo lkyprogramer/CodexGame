@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.194 · 2026-12-05
+
+- **LQ-F01 visit executor**（fork `230f5adc`）：Session 按 `ExecutionPlan` 的 visit 执行，状态按 GDN / QSA state slot 和 PLE visit 分配。新增 `ExecutionPlan::check`，每个状态槽只能属于一个 visit。构建和 fmt 通过，qwen4 单测 40 / 40。
+- **F01 合同冻结**：与父提交 `129614c7` 的输出逐位相同，覆盖 Q4-08 三条提示的 4 种输出文件，以及 6,144 token 提示在第 1、3、39 层、T = 128 和 T = 1 下的导出；plan fingerprint 必须为 `76204551c81776dc`。queue 2026-12-05f（`tools/q4/q4_05f_queue.sh`）排在 e 之后。
+
 ## v3.0.193 · 2026-12-05
 
 - **比较器漏洞（用户转来的巡检，已核实并修复）**：`q4_10a_cmp.py` 在基线 kept 文件缺失、计数全为 0，或 arm 的 kept 不合法时仍判 PASS；用原版比较器跑新测试，3 种情况都复现了。`q4_09b_cmp.py` 的 G6 有同样的问题，`q4_10a_run.sh` 删层文件前不看退出码。

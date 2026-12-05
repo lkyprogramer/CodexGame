@@ -50,6 +50,7 @@
   - [q4_kept_recheck.py](q4_kept_recheck.py)：对 v3.0.193 之前判过的运行复核 kept 证据。`q410a` 模式检查退出码、kept 合法性、8 个 G4，以及 `cmp.json` 中输入、输出的 sha256 是否与基线相同；`q409b` 模式检查合法性并重算 G6，与原记录比较。结果在 [results/kept_recheck_20261205](results/kept_recheck_20261205/)。
   - [q4_10b.py](q4_10b.py)、[q4_10b_run.sh](q4_10b_run.sh)：Q4-10b 长上下文。用 `band` 选出 16K 以上的 job，CAP 依次试 57,344、49,152、40,960，再跑 E1、37-token 不变性、E3，最后比较；G4 要求逐位相同。
   - [q4_05e_queue.sh](q4_05e_queue.sh)：即 queue 2026-12-05e。等 2026-12-05d 通过后，先做 Q4-10c：用 merge-tree 合并（不提交、不需要 git 身份），构建，跑 selftest，比较 f16 / KV8 logits 字节；再跑 Q4-10b。最后一行为 `RESULT`。
+- **LQ-F01（v3.0.194，见 07 的 LQ 行）**：[q4_05f_queue.sh](q4_05f_queue.sh)，即 queue 2026-12-05f。新二进制（按 visit 执行）与父提交逐位比较：Q4-08 三条提示的 4 种输出文件和 json；6,144 token 提示在第 1、3、39 层、T = 128 和 T = 1 下的导出；以及 plan fingerprint。PASS 后删除导出的 f32，sha256 留在 `f01.json`。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。
