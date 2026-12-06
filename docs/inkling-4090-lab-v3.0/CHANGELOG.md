@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.218 · 2026-12-06
+
+- **LQ-R02b PASS**（queue 2026-12-06l，`tools/q4/results/lq_r02b_20261206/`）：
+  - 45 次运行 rc=0，B / N / C 的 sha256 与 R01、R02、R00 的回执相同。
+  - p1–p3 × T2 / T3 的 6 个臂都通过 S5b。teacher 强制运行的 router 最大误差 ≤ 5.7e-4，截断窗内自由运行 ≤ 1.2e-3（门限 3e-3）。
+  - 集合差异只出现在 p1 t2（第 37 层，分差 4.1e-5）和 p2 t2（第 19 层，分差 2.1e-5），之后的跳变都在因果锥内；其余 4 个臂没有集合差异和跳变。
+  - R02 的 30 个故障臂全部判成未解释偏离（a、b 各 30 个，c 27 个）。
+  - 结论：R01 / R02 的路由例外有了硬证据。[已标注] unfolded / rem 的 teacher router 误差只是门限的 1.3–2 倍，它们同时被 b、c 查出。
+
 ## v3.0.217 · 2026-12-06
 
 - **LQ-PW05 state-only commit**（fork `89ad01cc`，默认仍是回放）：verify 时记录每个 GDN 访问的 qkvz、a / b 行和每个 PLE 访问的卷积输入行（lmax 8 时 12.1 MB）。部分接受时恢复快照，只重做被接受行的状态更新，不再回放整个网络。开关是 `ASTRAL_STATE_COMMIT=1` 或 `qwen4-txn --state-commit`。新增故障臂 `overrun`、`hist`；账本新增 `txn_record`。草稿 ingest 失败时会话进入 poisoned。

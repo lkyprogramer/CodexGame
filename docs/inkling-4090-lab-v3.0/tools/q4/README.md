@@ -77,7 +77,7 @@
   - 判定只来自这个检查；PASS 且回执落盘后才删除 R 的 f32。测试为 [test_lq_pw04_check.py](../../tests/test_lq_pw04_check.py)，其中包括队列尾部在 bash 里实跑。v3.0.215 PASS，结果在 [results/lq_pw04_20261206](results/lq_pw04_20261206/pw04.json)。
 - **LQ-R02b 路由例外的硬证据（v3.0.216，见 07 的 LQ 行）**：[lq_r02b_queue.sh](lq_r02b_queue.sh)，即 queue 2026-12-06l。
   - [lq_r02b_check.py](lq_r02b_check.py) 先用 sha256 确认 B、N 是 R01 / R02 判过的文件、C 是 R00 的 oracle，再用两边的 router logits 重判 S5（S5b：同一输入的 router 误差、截断窗、因果锥、循环效果）。每个故障臂必须判成未解释偏离。
-  - 判定只来自这个检查；PASS 且 `r02b.json` 落盘后才删除 f32 / f64。测试为 [test_lq_r02b_check.py](../../tests/test_lq_r02b_check.py)。
+  - 判定只来自这个检查；PASS 且 `r02b.json` 落盘后才删除 f32 / f64。测试为 [test_lq_r02b_check.py](../../tests/test_lq_r02b_check.py)。v3.0.218 PASS，结果在 [results/lq_r02b_20261206](results/lq_r02b_20261206/r02b.json)。
 - **LQ-PW05 state-only commit（v3.0.217，见 07 的 LQ 行）**：[lq_pw05_queue.sh](lq_pw05_queue.sh)，即 queue 2026-12-06m。
   - [lq_pw05_check.py](lq_pw05_check.py) 用 [q4_12_check.py](q4_12_check.py) 的逐提示检查（尾部 64 步）判 state-only 事务和各故障臂，核对回放对照的行文件与之逐字节相同；再用 [lq_pw04_check.py](lq_pw04_check.py) 的方式核对 spec 输出与 Q4-13 相同，并按 C0 门判速度。
   - 判定只来自这个检查；PASS 且 `pw05.json` 落盘后才删除 f32。测试为 [test_lq_pw05_check.py](../../tests/test_lq_pw05_check.py)。
