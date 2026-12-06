@@ -76,6 +76,11 @@
   - [kernel_contract_queue.sh](kernel_contract_queue.sh)：即 queue 2026-12-06f；
   - 测试为 [test_kernel_contract_check.py](../../tests/test_kernel_contract_check.py)；
   - 结果见 [results/kc_20261206](results/kc_20261206/)（v3.0.205，PASS）。
+- **LQ-R00 真实权重结果（v3.0.206）**：[results/lq_r00_20261206](results/lq_r00_20261206/)：queue 2026-12-06b 的 STATUS 和 r00.json（PASS）。
+- **LQ-R01 固定 T 的 GPU 循环（v3.0.206，见 07 的 LQ 行）**：
+  - [lq_r01_check.py](lq_r01_check.py)：严格检查，短提示的 S0–S5 和长上下文的 L0–L4；
+  - [lq_r01_queue.sh](lq_r01_queue.sh)：即 queue 2026-12-06g；
+  - 测试为 [test_lq_r01_check.py](../../tests/test_lq_r01_check.py)。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。

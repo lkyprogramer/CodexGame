@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.206 · 2026-12-06
+
+- **LQ-R00 数学参考 PASS**（queue 2026-12-06b，`tools/q4/results/lq_r00_20261206/`）：
+  - R1–R3、N 在 3 条提示上都通过；
+  - CPU trunk 与 refd 逐字节相同；
+  - 循环效应至少是 Q4-08 P0 GPU 误差的 400 倍（|ΔNLL|）。
+- **LQ-R01 合同冻结**：`tools/q4/lq_r01_check.py`、`tools/q4/lq_r01_queue.sh`（queue 2026-12-06g）、`tests/test_lq_r01_check.py`（14 项）。
+  - 短提示：S0–S5，对 CPU 参考，包括 T1 旁路、逐次访问隔离、launch 不变和循环效应。
+  - 16K：L0–L4，包括 T1 旁路、前段不变、tmax 1 / 171 逐字节不变，以及 CPU 单层的新状态校验。
+
 ## v3.0.205 · 2026-12-06
 
 - **LQ-F04 KC-01–03 PASS**（queue 2026-12-06f，`tools/q4/results/kc_20261206/`）：
