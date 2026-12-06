@@ -1,5 +1,18 @@
 # 版本变更
 
+## v3.0.226 · 2026-12-06
+
+- **Q4-14b PASS**（queue 2026-12-06p，`tools/q4/results/q4_14b_20261206/`）：
+  - 50 次运行与已有回执逐位、逐 token 相同。
+  - spec 每个返回 token 快 2.9 / 2.6 / 2.9 / 2.5%（a1 / a2 / a3 / l），verify 快约 3%，plain 不变。a1 的 spec 为 318 tok/s。
+  - 默认二进制改为 `astral-q4-f0aa87cf`。
+- **Q4-14c 实现、合同冻结**（fork `daa294e4`，queue 2026-12-06q）：多于 8 个 token 的 launch 先在设备上按专家排序路由槽，再由 sorted 内核按专家计算，输出逐位不变。
+  - selftest 159 / 159。
+  - 冒烟：l、e3_8k、e3_12k 的 prefill 快约 15%（[推断] 估计为 35%），decode 不变。
+  - 门：prefill 增益中位数 ≥ 10%（登记时已定），decode ≥ −1%。
+  - 新增 `tools/q4/q4_14c_check.py`、`q4_14c_queue.sh`、`q4_14c_prompts.py` 和 `tests/test_q4_14c_check.py`（9 项）。
+- 冒烟发现：P0 下 DFlash2 spec 在 54K 提示上 OOM（峰值约 24.0 GB），记入 07 对照卡的显存边界。
+
 ## v3.0.225 · 2026-12-06
 
 - **Q4-14a PASS**（queue 2026-12-06o，`tools/q4/results/q4_14a_20261206/`）：
