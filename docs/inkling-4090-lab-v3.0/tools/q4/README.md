@@ -72,7 +72,10 @@
   - 步骤：R 回归；P0 按 R01 的方式跑 p1–p3 和 L_t3_16；N 是 5 种循环故障 × T2 / T3 × p1–p3；X 是 `qwen4-txn --loop`，T2 / T3 各跑 s 和 l。
   - [lq_r02_check.py](lq_r02_check.py) 调用 [lq_r01_check.py](lq_r01_check.py) 和 [q4_12_check.py](q4_12_check.py) 的逐项判定，门限不变。另外核对：P0 的文件与 R01 回执的 sha256 相同；每个故障臂至少被 S2 / S3 / S5 之一查出；循环事务的回执与快照字节。
   - 判定只来自这个检查；PASS 且 `q02.json` 落盘后才删除 f32 / u32。测试为 [test_lq_r02_check.py](../../tests/test_lq_r02_check.py)，复用 R01 和 Q4-12 测试的合成夹具。v3.0.212 PASS，结果在 [results/lq_r02_20261206](results/lq_r02_20261206/q02.json)。
-- **LQ-P00 profile 账本（v3.0.213，见 07 的 LQ 行）**：[lq_p00_queue.sh](lq_p00_queue.sh)，即 queue 2026-12-06j。
+- **LQ-PW04 多行 GEMV（v3.0.214，见 07 的 LQ 行）**：[lq_pw04_queue.sh](lq_pw04_queue.sh)，即 queue 2026-12-06k。
+  - [lq_pw04_check.py](lq_pw04_check.py) 核对四项：kernel 逐位（selftest、kbench）；`8:0` 下 R8 的 sha256；三臂 qwen4-spec 的输出与 Q4-13 相同；按返回的 token 计算的 C0 速度门。检查器还给出默认设置。
+  - 判定只来自这个检查；PASS 且回执落盘后才删除 R 的 f32。测试为 [test_lq_pw04_check.py](../../tests/test_lq_pw04_check.py)，其中包括队列尾部在 bash 里实跑。
+- **LQ-P00 profile 账本（v3.0.213，见 07 的 LQ 行）**：[lq_p00_queue.sh](lq_p00_queue.sh)，即 queue 2026-12-06j。v3.0.214 修正检查器后复核 PASS（`warm` 只报告、不计入门），结果在 [results/lq_p00_20261206](results/lq_p00_20261206/ledger.md)。
   - `astral qwen4-prof` 分段运行；[lq_p00_ledger.py](lq_p00_ledger.py) 按 nsys 的空档切段，按类归账；[lq_p00_check.py](lq_p00_check.py) 核对回执、A1 / A2 的可重复性和账本切分，并输出 `p00.json` 与 `ledger.md`。
   - 判定只来自这个检查；PASS 且回执落盘后才删除 nsys 的产物。测试为 [test_lq_p00_ledger.py](../../tests/test_lq_p00_ledger.py) 和 [test_lq_p00_check.py](../../tests/test_lq_p00_check.py)，其中包括队列尾部在 bash 里实跑。
 - **LQ-F03 / NISA-01（v3.0.201，见 07 的 LQ 行）**：

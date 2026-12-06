@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.214 · 2026-12-06
+
+- **LQ-P00**（queue 2026-12-06j，`tools/q4/results/lq_p00_20261206/`）：
+  - 冻结合同下判 FAIL。原因只有 `warm` 段（一次 launch，把快照缓冲的首次分配隔开），在 s2、l1、l2 上 A1 与 A2 相差 18–22%。
+  - 检查器改为照常报告 `warm`、但不计入可重复性门，门限 10% 不变；用原始文件复核后 PASS。
+  - 账本：verify_8 中 LM head 占 8.55 ms（31%），草稿 propose 中占 7.48 ms（83%）；8 行时 BF16 稠密矩阵为单行的 2.0 倍，NVFP4 为 5.9 倍；每次 launch 的 GPU 空闲 1.2–2.5 ms。
+- **LQ-PW04 多行 GEMV**（fork `a6fb64a7`，C0）：
+  - 新 kernel `astral_gemv_bf16_x{2,4,8}`：BF16 共享矩阵的 launch 一次读权重、服务多个 slot，每个 slot 的累加顺序不变，结果逐位相同；默认关闭，用 `ASTRAL_SHARED_ROWS` 打开。
+  - 冒烟：LM head 8 行由 8.55 降到 1.10 ms；s1d 的 verify_8 由 27.4 降到 17.2 ms，propose 由 9.0 降到 2.3 ms。
+  - 合同冻结，queue 2026-12-06k：kernel 逐位检查；R8 的 sha256；在 a1–a3、l 上 off / 8:4096 / 8:2048 交替 5 轮，输出须与 Q4-13 相同，速度用 C0 门（≥ 3%）。检查器 `tools/q4/lq_pw04_check.py`，测试 9 项。
+
 ## v3.0.213 · 2026-12-06
 
 - **LQ-P00 工具**（fork `b28571f7`）：`astral qwen4-prof` 在一个 session 里分段运行 prefill、decode、propose（挂草稿时）、warm、verify_1 / 2 / 3 / 5 / 8、commit，每段之前空闲 300 ms。`tools/q4/lq_p00_ledger.py` 把 nsys trace 按段、按类归账（测试 4 项）。

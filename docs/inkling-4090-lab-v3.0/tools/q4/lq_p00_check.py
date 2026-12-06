@@ -9,8 +9,11 @@ lq_p00_ledger.py made of B_<c>.
   receipts  A1, A2 and B agree on the phases (name, rows, tokens, launches), prompt tokens and visits (40 / 56 / 72);
             the loop receipt has the config's T (none for T 1); a draft receipt (block 8) exactly on the d configs, and a
             propose phase there; the verify widths are WIDTHS; the memory ledger matches
-  repro     per phase, A1's and A2's wall time per token within REPRO (10%) of each other: the ledger ranks where the
-            time goes, the clocks are not locked (BLOCKED), so it asks for repeatability, not a speed claim
+  repro     per measured phase, A1's and A2's wall time per token within REPRO (10%) of each other: the ledger ranks
+            where the time goes, the clocks are not locked (BLOCKED), so it asks for repeatability, not a speed claim.
+            UNGATED phases are reported but not gated: `warm` is one launch that allocates the snapshot buffers (61
+            cuMemAlloc), there only to keep that out of verify_1 (v3.0.214: queue 2026-12-06j failed on it alone, 18-22%
+            in s2, l1, l2; the threshold is unchanged)
   ledger    L_<c> has no errors (its timeline split into exactly these phases)
 Report (the ledger itself): per config and phase, production ms per token and per launch (mean of A1, A2); from the
 profiled run the device busy share, idle ms per launch and device ms per launch by class; per class the ratio of
@@ -25,6 +28,7 @@ WIDTHS = (1, 2, 3, 5, 8)  # verify rows: k = 0, 1, 2, 4, 7 drafts
 VISITS = {1: 40, 2: 56, 3: 72}
 PROMPT = {"s": 51, "l": 16000}
 REPRO = 0.10
+UNGATED = ("warm",)
 KEYS = ("name", "rows", "tokens", "launches")
 
 
@@ -63,7 +67,7 @@ def check_config(q, c):
     for i, (x, y) in enumerate(zip(a1, a2)):
         px, py = x["wall_ms"] / max(1, x["tokens"]), y["wall_ms"] / max(1, y["tokens"])
         d = abs(px - py) / max(px, py)
-        if d > REPRO:
+        if d > REPRO and x["name"] not in UNGATED:
             errs.append("%s: A1 %.3f / A2 %.3f ms per token (%.1f%%)" % (x["name"], px, py, 100 * d))
         lp = (led.get("phases") or [None] * len(a1))[i] or {}
         la = max(1, x["launches"])

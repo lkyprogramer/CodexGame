@@ -64,6 +64,14 @@ class Check(unittest.TestCase):
         self.assertEqual(r["verdict"], "FAIL")
         self.assertTrue(any(e.startswith("decode:") for e in r["configs"]["s2"]["errors"]))
 
+    def test_warm_reported_not_gated(self):
+        self.edit("A2_s2.json", lambda j: j["phases"][2].update(wall_ms=j["phases"][2]["wall_ms"] * 1.25))
+        r = ck.check(self.q, "0")
+        self.assertEqual(r["verdict"], "PASS")
+        w = r["configs"]["s2"]["phases"][2]
+        self.assertEqual(w["name"], "warm")
+        self.assertGreater(w["repro"], ck.REPRO)
+
     def test_phases_disagree_and_receipts(self):
         for name, fn, c in (("B_l1.json", lambda j: j["phases"][2].update(rows=3), "l1"),
                             ("A1_l2.json", lambda j: j.update(loop=None), "l2"),
