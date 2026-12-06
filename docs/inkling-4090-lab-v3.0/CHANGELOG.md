@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.219 · 2026-12-06
+
+- **LQ-PW05 PASS**（queue 2026-12-06m，`tools/q4/results/lq_pw05_20261206/`）：
+  - 56 次运行 rc=0；state-only 事务在 trunk 和 T2 / T3 上逐字节等于逐 token 参考，与完整回放的行文件 sha256 相同，6 个故障臂全部查出；R 与 R8 相同；S 的输出与 Q4-13 逐 token、逐轮相同。
+  - 每个返回 token 快 16.1% / 24.2% / 28.1% / 27.2%（a1 / a2 / a3 / l，门限 3%），spec / plain 为 2.49 / 1.94 / 1.50 / 1.81。部分接受时 commit 中位数由 8.9–10.0 ms 降到 0.69–0.72 ms；verify 多 0.08–0.12 ms，显存峰值多 12–14 MiB。
+  - 默认改为 state-only（fork `ccdbc53e`，`ASTRAL_STATE_COMMIT=0` 退回）；`qwen4-txn` 显式设定模式。[未验证] 切换后的二进制未重跑 S 段，由 Q4-13M 的 DFlash2 臂顺带覆盖。
+
 ## v3.0.218 · 2026-12-06
 
 - **LQ-R02b PASS**（queue 2026-12-06l，`tools/q4/results/lq_r02b_20261206/`）：
