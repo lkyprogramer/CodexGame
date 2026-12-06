@@ -75,6 +75,9 @@
 - **LQ-PW04 多行 GEMV（v3.0.214，见 07 的 LQ 行）**：[lq_pw04_queue.sh](lq_pw04_queue.sh)，即 queue 2026-12-06k。
   - [lq_pw04_check.py](lq_pw04_check.py) 核对四项：kernel 逐位（selftest、kbench）；`8:0` 下 R8 的 sha256；三臂 qwen4-spec 的输出与 Q4-13 相同；按返回的 token 计算的 C0 速度门。检查器还给出默认设置。
   - 判定只来自这个检查；PASS 且回执落盘后才删除 R 的 f32。测试为 [test_lq_pw04_check.py](../../tests/test_lq_pw04_check.py)，其中包括队列尾部在 bash 里实跑。v3.0.215 PASS，结果在 [results/lq_pw04_20261206](results/lq_pw04_20261206/pw04.json)。
+- **LQ-R02b 路由例外的硬证据（v3.0.216，见 07 的 LQ 行）**：[lq_r02b_queue.sh](lq_r02b_queue.sh)，即 queue 2026-12-06l。
+  - [lq_r02b_check.py](lq_r02b_check.py) 先用 sha256 确认 B、N 是 R01 / R02 判过的文件、C 是 R00 的 oracle，再用两边的 router logits 重判 S5（S5b：同一输入的 router 误差、截断窗、因果锥、循环效果）。每个故障臂必须判成未解释偏离。
+  - 判定只来自这个检查；PASS 且 `r02b.json` 落盘后才删除 f32 / f64。测试为 [test_lq_r02b_check.py](../../tests/test_lq_r02b_check.py)。
 - **LQ-P00 profile 账本（v3.0.213，见 07 的 LQ 行）**：[lq_p00_queue.sh](lq_p00_queue.sh)，即 queue 2026-12-06j。v3.0.214 修正检查器后复核 PASS（`warm` 只报告、不计入门），结果在 [results/lq_p00_20261206](results/lq_p00_20261206/ledger.md)。
   - `astral qwen4-prof` 分段运行；[lq_p00_ledger.py](lq_p00_ledger.py) 按 nsys 的空档切段，按类归账；[lq_p00_check.py](lq_p00_check.py) 核对回执、A1 / A2 的可重复性和账本切分，并输出 `p00.json` 与 `ledger.md`。
   - 判定只来自这个检查；PASS 且回执落盘后才删除 nsys 的产物。测试为 [test_lq_p00_ledger.py](../../tests/test_lq_p00_ledger.py) 和 [test_lq_p00_check.py](../../tests/test_lq_p00_check.py)，其中包括队列尾部在 bash 里实跑。

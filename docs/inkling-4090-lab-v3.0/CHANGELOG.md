@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.216 · 2026-12-06
+
+- **LQ-R02b 工具**（fork `73272ae6`）：`qwen4-gpu --router` 导出自由运行与 teacher 强制运行中每个访问、每个 token 的 router logits；`qwen4-loop-ref --router` 让 CPU 参考同样导出（f64）。计算不变。
+- **冒烟**（p3 T2，探索）：GPU 文件与 R01 回执、CPU 文件与 R00 oracle 的 sha256 都相同；专家集合处处一致；router 逐行最大误差，自由运行最大 4.0e-4，teacher 强制运行最大 5.6e-4（QSA 访问）。
+- **合同冻结**（queue 2026-12-06l，检查器 `tools/q4/lq_r02b_check.py`，测试 16 项）：用 router 证据重判 R01 的 S5（S5b）。同一输入的 router 误差 ≤ 3e-3；截断窗内自由运行的 router 误差 ≤ 3e-3，第一个集合差异两边分差 ≤ 6e-3；每个跳变的因果过去里必须有集合差异；截断前至少 4 个位置，循环效果 ≤ 0.1。R02 的 30 个故障臂都必须判成未解释偏离。
+
 ## v3.0.215 · 2026-12-06
 
 - **LQ-PW04 PASS**（queue 2026-12-06k，`tools/q4/results/lq_pw04_20261206/`）：
