@@ -67,7 +67,7 @@
     - S：在 a1–a3、l 上运行 `qwen4-spec`，plain 与投机各 192 个 token；
     - W：`qwen4-spec --sweep`，a1–a3 用 Q4-11 的 token 流，l 用 S 的 plain 流。
   - [q4_13_check.py](q4_13_check.py) 从 token 列表重算：spec 是否等于 plain、是否等于 Q4-11、轮次的位置 / 接受数 / bonus、轮次与 sweep 是否一致、GPU 与 CPU 路径的比较（逐锚点用近同分解释差异）、覆盖，以及 R 的 sha256。
-  - 判定只来自这个检查；PASS 且 `q13.json` 落盘后才删除 R 的 f32。测试为 [test_q4_13_check.py](../../tests/test_q4_13_check.py)，其中包括队列尾部在 bash 里实跑。
+  - 判定只来自这个检查；PASS 且 `q13.json` 落盘后才删除 R 的 f32。测试为 [test_q4_13_check.py](../../tests/test_q4_13_check.py)，其中包括队列尾部在 bash 里实跑。v3.0.210 PASS，结果在 [results/q4_13_20261206](results/q4_13_20261206/q13.json)。
 - **LQ-F03 / NISA-01（v3.0.201，见 07 的 LQ 行）**：
   - [nisa01_manifest.py](nisa01_manifest.py)：binary → fatbin → sm_89 cubin → symbol 与资源用量，launcher 请求的 symbol 必须都在；
   - [nisa01_hits.py](nisa01_hits.py)：nsys CUDA trace 中启动的 kernel 必须都在 manifest 里；
