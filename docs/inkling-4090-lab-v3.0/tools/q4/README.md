@@ -83,7 +83,7 @@
   - 判定只来自这个检查；PASS 且 `pw05.json` 落盘后才删除 f32。测试为 [test_lq_pw05_check.py](../../tests/test_lq_pw05_check.py)。v3.0.219 PASS，结果在 [results/lq_pw05_20261206](results/lq_pw05_20261206/pw05.json)。
 - **Q4-13M 原生 MTP（v3.0.220，见 07 的 Q4 行）**：[q4_13m_queue.sh](q4_13m_queue.sh)，即 queue 2026-12-06n。
   - [q4_13m_check.py](q4_13m_check.py) 由原始 logits 重算 A 段 GPU 与 CPU 参考的相对误差；核对 C / S 的 token、各轮和 fresh check（逐位）；按预先登记的规则给出 MTP 和 hnorm 的默认建议。它复用 [lq_pw04_check.py](lq_pw04_check.py) 的读取函数。
-  - 判定只来自这个检查；PASS 且 `q13m.json` 落盘后才删除 f32 / f64。测试为 [test_q4_13m_check.py](../../tests/test_q4_13m_check.py)。
+  - 判定只来自这个检查；PASS 且 `q13m.json` 落盘后才删除 f32 / f64。测试为 [test_q4_13m_check.py](../../tests/test_q4_13m_check.py)。v3.0.222 PASS，结果在 [results/q4_13m_20261206](results/q4_13m_20261206/q13m.json)。
 - **LQ-P00 profile 账本（v3.0.213，见 07 的 LQ 行）**：[lq_p00_queue.sh](lq_p00_queue.sh)，即 queue 2026-12-06j。v3.0.214 修正检查器后复核 PASS（`warm` 只报告、不计入门），结果在 [results/lq_p00_20261206](results/lq_p00_20261206/ledger.md)。
   - `astral qwen4-prof` 分段运行；[lq_p00_ledger.py](lq_p00_ledger.py) 按 nsys 的空档切段，按类归账；[lq_p00_check.py](lq_p00_check.py) 核对回执、A1 / A2 的可重复性和账本切分，并输出 `p00.json` 与 `ledger.md`。
   - 判定只来自这个检查；PASS 且回执落盘后才删除 nsys 的产物。测试为 [test_lq_p00_ledger.py](../../tests/test_lq_p00_ledger.py) 和 [test_lq_p00_check.py](../../tests/test_lq_p00_check.py)，其中包括队列尾部在 bash 里实跑。

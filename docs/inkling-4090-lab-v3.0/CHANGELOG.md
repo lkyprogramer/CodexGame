@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.222 · 2026-12-06
+
+- **Q4-13M PASS**（queue 2026-12-06n，`tools/q4/results/q4_13m_20261206/`）：
+  - 46 次运行 rc=0；GPU 与 CPU nvfp4 参考的相对误差 ≤ 5.3e-4（门限 3e-3）；4 个提示 × 10 个配置都等于 plain，fresh check 全部逐位相同。
+  - MTP / DFlash2 每 token 耗时的几何平均最好为 1.364（深度 2），按预先登记的规则 MTP 不改默认，保持可选；按流 hnorm 0 / 4 胜，默认仍为全局。l 上 DFlash2 仍快 19%。
+- **k 筛选按 state-only 重算** [推断]：最好的固定 k 只比 k = 7 快 0–6.7%，动态 k 的上限约 5%。
+- **Q4-14 改序**：Q4-14a GPU 贪心与紧凑回传 → NVFP4 按专家归组 → 动态 k；稠密 BF16 降精度登记为候选（C2，需质量门）。
+- **Q4-14a 已实现**（fork `b2af1707`）：GPU 上逐行取 argmax，只回传 token id；`ASTRAL_GPU_GREEDY=0` 退回主机。selftest 132 / 132。冒烟中输出与 Q4-13 逐轮相同，spec 每个返回 token 快约 12–13%，plain 快约 5–6%。合同在下一版冻结。
+
 ## v3.0.221 · 2026-12-06
 
 - **核实 DMTP 文章**（`research/20261206/dmtp-review.md`，来源 S76）：
