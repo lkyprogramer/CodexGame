@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.220 · 2026-12-06
+
+- **Q4-13M 原生 MTP：实现完成，合同冻结**（fork `b9742def`，跑合同用默认 state-only 的 `ccdbc53e`；queue 2026-12-06n）：
+  - 新增 `qwen4-mtp`、`qwen4-mtp-ref`（CPU f64 参考）和 `qwen4-spec <dir> mtp`；BF16 专家载入时量化成 NVFP4；账本新增 `mtp_state`。
+  - 冒烟：GPU 与 CPU nvfp4 参考的相对误差 ≤ 5.4e-4；a2 上 10 个配置都等于 plain，增量草稿与重新建会话的逐位相同。a2 上 MTP 最好 7.22 ms/token，DFlash2 为 4.86 ms；草稿每步约 1.9 ms。
+  - 合同：A（CPU 参考，相对误差 ≤ 3e-3）、C（4 个提示 × 10 个配置，逐位 fresh check）、S（3 轮与 DFlash2 交替计时）、46 条运行记录。默认规则预先登记：几何平均 ≤ 0.97 且没有提示 > 1 才改默认草稿；按流 hnorm 需在 3 / 4 个提示上每轮 token ≥ 1.05 倍。
+  - 检查器 `tools/q4/q4_13m_check.py`（测试 13 项）、队列 `tools/q4/q4_13m_queue.sh`。
+
 ## v3.0.219 · 2026-12-06
 
 - **LQ-PW05 PASS**（queue 2026-12-06m，`tools/q4/results/lq_pw05_20261206/`）：
