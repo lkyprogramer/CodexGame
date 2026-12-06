@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.215 · 2026-12-06
+
+- **LQ-PW04 PASS**（queue 2026-12-06k，`tools/q4/results/lq_pw04_20261206/`）：
+  - kernel 逐位检查、`8:0` 下 R8 的 sha256、60 次 qwen4-spec 的输出（与 Q4-13 逐 token、逐轮相同），全部通过。
+  - 按返回的 token 计，spec 每 token 耗时降 37–40%：a1 / a2 / a3 / l 为 4.51 / 6.41 / 8.74 / 7.32 ms；spec / plain 为 2.091 / 1.472 / 1.079 / 1.314，四个提示都快过 plain。6K prefill 降 20%。
+- **默认开启**（fork `89e85aaa`）：session 默认 `8:2048`；`ASTRAL_SHARED_ROWS=1` 可关闭。输出不变，此前的回执照常有效。
+- **探索账本**：verify_8 为 18.6 ms，其中 NVFP4 5.9 ms、BF16 稠密 5.8 ms、HC 1.4 ms、LM head 1.1 ms、DtoH 0.8 ms。
+- **k 筛选重算** [推断]：a2 / l 在 k ≈ 4、a3 在 k ≈ 2 时还能快 10–16%；草稿 LM head 按 k 截断不再有收益。
+
 ## v3.0.214 · 2026-12-06
 
 - **LQ-P00**（queue 2026-12-06j，`tools/q4/results/lq_p00_20261206/`）：
