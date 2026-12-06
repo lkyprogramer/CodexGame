@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.221 · 2026-12-06
+
+- **核实 DMTP 文章**（`research/20261206/dmtp-review.md`，来源 S76）：
+  - 方法、Qwen4 的 DMTP 权重（`dfa64aa`，已下载到 4090 并核对 sha256）、博客 V1.5 的表、NInfer 的 4090 表都属实。出入：HF 卡链接的 PR #50270 拒绝 HC / QSA 目标，Qwen4 用的是 #55468（open，目标分支 `qwen4`）。
+  - Qwen4 上没有 DMTP 对 DFlash2 的对照；论文（已通读）也没有 batch 1、温度 0、量化目标的数据。论文测得 MTP 每轮多 0.40–0.55 ms（+4.5–5.7%）。
+  - DMTP 草稿与 RadixArk DFlash2 结构不同，要另写草稿路径。[推断] 4090 上 DMTP 与 MTP 同驻，l 的峰值约与板卡总量持平；每轮成本比 DFlash2 多 7–11%，要快 10% 需每轮 token 达到 1.18–1.22 倍。
+- **计划**：登记 Q4-13D（D0 离线门 → D1 GPU 实现 → D2 计时 A/B，采用门为快 ≥ 10%）。MTP-fold、草稿路由和草稿侧量化记入 Q4-14 的候选。n-gram、训练、Loop-DMTP、采样解码下的 DMTP 后置。
+
 ## v3.0.220 · 2026-12-06
 
 - **Q4-13M 原生 MTP：实现完成，合同冻结**（fork `b9742def`，跑合同用默认 state-only 的 `ccdbc53e`；queue 2026-12-06n）：
