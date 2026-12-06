@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.207 · 2026-12-06
+
+- **LQ-R01 首次判定 FAIL**（queue 2026-12-06g，`tools/q4/results/lq_r01_20261206/`）：
+  - S0–S4、L0–L4 全部通过；只有 p2 T2 的 S5 不过（0.33 / 0.41，门 0.1）。
+  - 诊断：自由运行里，跳变点恰好是 router 第 k / k+1 名近乎同分的 token（差 2.8e-5、5.4e-6），在同一份输入上，GPU f32 与 CPU f64 选了不同的专家；teacher forcing 下误差 ≤ 3.2e-4。
+  - fork `02c2f149` 加了 CPU router 的诊断开关 `ASTRAL_Q4_ROUTE_LOG`，同时同步了仓库主人合并的 PR #2（`loop_entry` 的格式）。
+- **S5 修正，复核前冻结**：S5 只用第一个路由翻转之前的位置判定，翻转须由 teacher forcing 证实（≤ 1e-3），至少 4 个位置；阈值不变。测试 17 项；新增 `tools/q4/lq_r01_diag.py`。
+
 ## v3.0.206 · 2026-12-06
 
 - **LQ-R00 数学参考 PASS**（queue 2026-12-06b，`tools/q4/results/lq_r00_20261206/`）：

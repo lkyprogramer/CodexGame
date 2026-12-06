@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "q4"))
 import lq_r01_check as ck  # noqa: E402
 
-CFG = {"width": 4, "hidden": 2, "c": 4, "k": 2, "l16": 16, "l8": 8}
+CFG = {"width": 4, "hidden": 2, "c": 4, "k": 2, "l16": 16, "l8": 8, "min_clean": 1}
 W, H, N, V = CFG["width"], CFG["hidden"], 3, 7
 QUEUE = Path(__file__).resolve().parents[1] / "tools" / "q4" / "lq_r01_queue.sh"
 LOOP = {"dir": "lq", "core": [12, 28], "mixer_layers": [15, 19, 23, 27], "s_hat_mode": "rms_match", "zero_lora_b": 202}
@@ -253,6 +253,41 @@ class Check(unittest.TestCase):
         for e in ("logits.f32", "stepwise.f32"):
             self.path("q", "S_p2_t3." + e).write_bytes(self.path("q", "S_p2_t1." + e).read_bytes())
         self.fails("p2", "S5")
+
+    def jump(self, token, teacher_too=False, logits_shift=0.3):
+        """A free-run jump at visit 35 onwards on one token (and the logits there shifted, top-1 and NLLs kept)."""
+        per = N * W
+        names = ["S_p2_t2.layers.f32"] + (["S_p2_t2.teacher.layers.f32"] if teacher_too else [])
+        for name in names:
+            b = array.array("f", self.path("q", name).read_bytes())
+            vs = range(35, 56) if name == "S_p2_t2.layers.f32" else (35,)
+            for v in vs:
+                for k in range(W):
+                    b[v * per + token * W + k] += 0.5
+            self.path("q", name).write_bytes(b.tobytes())
+        for e in ("logits.f32", "stepwise.f32"):
+            b = array.array("f", self.path("q", "S_p2_t2." + e).read_bytes())
+            for k in range(V):
+                b[token * V + k] += logits_shift
+            self.path("q", "S_p2_t2." + e).write_bytes(b.tobytes())
+
+    def test_routing_flip_is_left_out(self):
+        self.jump(2)
+        r = self.v()
+        s5 = r["prompts"]["p2"]["arms"]["t2"]["s5"]
+        self.assertEqual(r["verdict"], "PASS", r["prompts"]["p2"]["errors"])
+        self.assertEqual((s5["flip"], s5["positions_used"], s5["first_jump"]["visit"], s5["first_jump"]["token"]), (True, 2, 35, 2))
+        self.assertGreater(s5["all_positions"]["logits_rel"], ck.EFFECT)
+
+    def test_jump_the_teacher_shares_fails(self):
+        self.jump(2, teacher_too=True)
+        r = self.fails("p2", "S5")
+        self.assertFalse(r["prompts"]["p2"]["arms"]["t2"]["s5"]["flip"])
+
+    def test_flip_too_early_fails(self):
+        self.jump(0)
+        r = self.fails("p2", "S5")
+        self.assertEqual(r["prompts"]["p2"]["arms"]["t2"]["s5"]["positions_used"], 0)
 
     def test_long_receipts(self):
         self.path("q", "L_t3_16.L47.kept.u32").write_bytes(kept(CFG["l16"])[:-4])

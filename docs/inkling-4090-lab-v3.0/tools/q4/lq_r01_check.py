@@ -22,7 +22,11 @@ Short part, per Q4-08 prompt p1..p3 (capacity 8192, one launch, --teacher, --gen
   S4 launches    stepwise (one token per launch) == the one-launch logits, byte for byte, for t2 and t3
   S5 loop effect the GPU reproduces what the loop changes, against T1 on each side (GPU t1, CPU RD = R00 T1):
                  logits |(G_T - G_1) - (C_T - C_1)|_F <= EFFECT * |C_T - C_1|_F, and the same for the next-token
-                 NLLs (vectors over positions)
+                 NLLs (vectors over positions).
+                 v3.0.207 (after the v3.0.206 run failed on near-tie MoE routing flips, router gaps 2.8e-5 / 5.4e-6):
+                 the positions are those before the first free-run (visit, token) off the oracle by more than 1e-2
+                 relative to the visit's update, when the teacher-forced run is within 1e-3 there (a routing flip: the
+                 visit is right on the reference's input); at least 4 of them; a jump the teacher-forced run shares fails
 Long part (l16: the first 16,384 ids of the longest en e1l job of the Q4-09 plan; l8: its first 8,192):
   L_b16      trunk, capacity 16384, dump visits 3, 39           L_t1_16    T1, the same
   L_t2_16    T2, visits 3, 28, 31, 55                           L_t3_16    T3, visits 3, 44, 47, 71
@@ -50,9 +54,10 @@ import q4_kept  # noqa: E402
 PROMPTS = ("p1", "p2", "p3")
 CORE, LAYERS, MIXERS, ZERO_LORA_B = (12, 28), 40, [15, 19, 23, 27], 202
 TRUNK_FP = "76204551c81776dc"
-CFG = {"width": 4 * 2048, "hidden": 2048, "c": 4, "k": 512, "l16": 16384, "l8": 8192, "cap_s": 8192}
 ISO_MAX, ISO_MED, NLL_MEAN, NLL_MAX, GAP = 1e-2, 1e-3, 0.02, 0.1, 0.05
 EFFECT = 0.1
+FLIP_FREE, FLIP_TEACHER, MIN_CLEAN = 1e-2, 1e-3, 4  # v3.0.207: S5 after a near-tie routing flip
+CFG = {"width": 4 * 2048, "hidden": 2048, "c": 4, "k": 512, "l16": 16384, "l8": 8192, "cap_s": 8192, "min_clean": MIN_CLEAN}
 G5, G6_SAME, G6_DIFF = 1e-2, 0.97, 4
 S_ARMS = {"b": 0, "t1": 1, "t2": 2, "t3": 3}  # passes; 0 is the trunk (no --loop)
 S_FILES = ("logits.f32", "layers.f32", "stepwise.f32", "teacher.layers.f32")
@@ -212,11 +217,19 @@ def short_prompt(q, o, q00, rd, p, r00, cfg):
     for a in ("t2", "t3"):
         nv = len(order(S_ARMS[a]))
         G, F, R = f32(runs[a]["teacher.layers.f32"]), f32(runs[a]["layers.f32"]), f32(orc[a]["layers.f32"])
-        iso, free = [], []
+        iso, free, event = [], [], None
         for v in range(1, nv):
-            den = sqd(R[v * per:(v + 1) * per], R[(v - 1) * per:v * per])
-            iso.append(math.sqrt(sqd(G[v * per:(v + 1) * per], R[v * per:(v + 1) * per]) / den) if den > 0 else float("inf"))
-            free.append(math.sqrt(sqd(F[v * per:(v + 1) * per], R[v * per:(v + 1) * per]) / den) if den > 0 else float("inf"))
+            num_t = num_f = den = 0.0
+            for i in range(n):
+                o, ob = (v * n + i) * W, ((v - 1) * n + i) * W
+                d = sqd(R[o:o + W], R[ob:ob + W])
+                nt, nf = sqd(G[o:o + W], R[o:o + W]), sqd(F[o:o + W], R[o:o + W])
+                num_t, num_f, den = num_t + nt, num_f + nf, den + d
+                ft = math.sqrt(nf / d) if d > 0 else float("inf")
+                if event is None and ft > FLIP_FREE:
+                    event = {"visit": v, "layer": order(S_ARMS[a])[v], "token": i, "free_rel": ft, "teacher_rel": math.sqrt(nt / d) if d > 0 else float("inf")}
+            iso.append(math.sqrt(num_t / den) if den > 0 else float("inf"))
+            free.append(math.sqrt(num_f / den) if den > 0 else float("inf"))
         s2 = max(iso) <= ISO_MAX and statistics.median(iso) <= ISO_MED
         del G, F
         gl, cl = f32(runs[a]["logits.f32"]), f32(orc[a]["logits.f32"])
@@ -232,18 +245,26 @@ def short_prompt(q, o, q00, rd, p, r00, cfg):
         mad, mx = sum(map(abs, dn)) / len(dn), max(map(abs, dn))
         s3 = mad <= NLL_MEAN and mx <= NLL_MAX and not top_bad
         s4 = runs[a]["stepwise.f32"] == runs[a]["logits.f32"]
-        # S5: the loop's effect, GPU against CPU
-        eg = [x - y for x, y in zip(gl, g1)]
-        ec = [x - y for x, y in zip(cl, c1l)]
-        num, den = sqd(eg, ec), sum(x * x for x in ec)
-        eff_l = math.sqrt(num / den) if den > 0 else float("inf")
-        en_g = [x - y for x, y in zip(nlls(gj)[:-1], g1n[:-1])]
-        en_c = [x - y for x, y in zip(nlls(cj)[:-1], c1n[:-1])]
-        dn2 = sum(x * x for x in en_c)
-        eff_n = math.sqrt(sqd(en_g, en_c) / dn2) if dn2 > 0 else float("inf")
-        s5 = eff_l <= EFFECT and eff_n <= EFFECT
-        c_rms = math.sqrt(den / len(ec)) if ec else None
-        del eg, ec
+        # S5: the loop's effect, GPU against CPU, on the positions before a near-tie routing flip (v3.0.207): the first
+        # (visit, token) of the free run off by more than FLIP_FREE is a flip when the teacher-forced run is within
+        # FLIP_TEACHER there (the visit is right on the reference's input); that token and every later one are left out.
+        flip = event is not None and event["teacher_rel"] <= FLIP_TEACHER
+        clean = event["token"] if flip else n
+
+        def effect(m):
+            eg = [x - y for x, y in zip(gl[:m * V], g1[:m * V])]
+            ec = [x - y for x, y in zip(cl[:m * V], c1l[:m * V])]
+            den = sum(x * x for x in ec)
+            el = math.sqrt(sqd(eg, ec) / den) if den > 0 else float("inf")
+            k = min(m, n - 1)
+            en_g = [x - y for x, y in zip(nlls(gj)[:k], g1n[:k])]
+            en_c = [x - y for x, y in zip(nlls(cj)[:k], c1n[:k])]
+            dn2 = sum(x * x for x in en_c)
+            return el, (math.sqrt(sqd(en_g, en_c) / dn2) if dn2 > 0 else float("inf")), (math.sqrt(den / len(ec)) if ec else None), en_c
+
+        eff_l_all, eff_n_all, _, _ = effect(n)
+        eff_l, eff_n, c_rms, en_c = effect(clean)
+        s5 = (event is None or flip) and clean >= cfg["min_clean"] and eff_l <= EFFECT and eff_n <= EFFECT
         # report: the loop effect on the last visit's streams
         last_g, last_c = f32(runs[a]["layers.f32"][4 * (nv - 1) * per:]), f32(orc[a]["layers.f32"][4 * (nv - 1) * per:])
         b_g, b_c = f32(runs["t1"]["layers.f32"][4 * (LAYERS - 1) * per:]), f32(c1["layers.f32"][4 * (LAYERS - 1) * per:])
@@ -256,7 +277,8 @@ def short_prompt(q, o, q00, rd, p, r00, cfg):
                           "top1_agree": sum(gj["positions"][i]["top"][0][0] == cj["positions"][i]["top"][0][0] for i in range(n)),
                           "kl_mean": sum(kls) / n, "kl_max": max(kls)},
                    "s4": {"pass": s4},
-                   "s5": {"pass": s5, "logits_rel": eff_l, "nll_rel": eff_n, "cpu_effect_logits_rms": c_rms,
+                   "s5": {"pass": s5, "logits_rel": eff_l, "nll_rel": eff_n, "cpu_effect_logits_rms": c_rms, "first_jump": event, "flip": flip,
+                          "positions_used": clean, "all_positions": {"logits_rel": eff_l_all, "nll_rel": eff_n_all},
                           "cpu_effect_mean_abs_nll": sum(map(abs, en_c)) / len(en_c) if en_c else None},
                    "report": {"last_visit_effect_rel": math.sqrt(sqd(sg, sc) / dsc) if dsc > 0 else None}}
         for g, ok in (("S2", s2), ("S3", s3), ("S4", s4), ("S5", s5)):
@@ -388,7 +410,7 @@ def long_part(q, cfg):
 
 def check(q, o, q00, rd, rcs, cfg=None):
     cfg = dict(CFG, **(cfg or {}))
-    res = {"thresholds": {"iso_max": ISO_MAX, "iso_median": ISO_MED, "nll_mean": NLL_MEAN, "nll_max": NLL_MAX, "gap": GAP, "effect": EFFECT,
+    res = {"thresholds": {"iso_max": ISO_MAX, "iso_median": ISO_MED, "nll_mean": NLL_MEAN, "nll_max": NLL_MAX, "gap": GAP, "effect": EFFECT, "flip_free": FLIP_FREE, "flip_teacher": FLIP_TEACHER, "min_clean": cfg["min_clean"],
                           "g5": G5, "g6_same": G6_SAME, "g6_max_diff": G6_DIFF}, "prompts": {}}
     ok = rcs == "0"
     try:
