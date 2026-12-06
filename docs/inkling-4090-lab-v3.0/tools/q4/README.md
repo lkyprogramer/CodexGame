@@ -56,6 +56,11 @@
 - **Q4-11 第 2 步（v3.0.196，见 07 的 Q4-11 行）**：[q4_06a_queue.sh](q4_06a_queue.sh)，即 queue 2026-12-06a。先回归（新二进制的 Q4-08 输出与旧的逐位相同），再用 [q4ab_prompts.py](q4ab_prompts.py) 生成 3 条对话提示，贪心生成，导出第 19–37 层中要读的层，最后用 `astral qwen4-draft-ab` 比较 4 种取点下草稿的接受数。判定写进 `s2.json`，层文件删除，sha256 保留。
 - **Q4-11 第 2 步的严格检查（v3.0.198）**：[q4_06a_check.py](q4_06a_check.py) 逐提示检查：4 个对照互不相同，token 和 anchor 一致，接受数从候选路径重算，`next_attn_input` 严格最高；合并门槛不变。`--ref` 用参考运行的回执作 R 的旁证。[q4_06a_queue.sh](q4_06a_queue.sh) 的尾部已改：判定只来自这个检查；原始 f32 只在 PASS、且 s2.json 和 s2_check.json 都已落盘后删除，否则保留。v3.0.196 实际运行的是包 `f3b5009` 里的旧尾部。回执在 [results/q4_11s2_20261206](results/q4_11s2_20261206/s2_check.json)，测试为 [test_q4_06a_check.py](../../tests/test_q4_06a_check.py)。
 - **LQ-R00 真实权重（v3.0.199，见 07 的 LQ 行）**：[lq_r00_queue.sh](lq_r00_queue.sh)，即 queue 2026-12-06b，只用 CPU。Q4-08 的 p1–p3 各跑 6 次：`qwen4-ref`，以及 `qwen4-loop-ref` 的 T1、anchor-only T2、T2、T3、mul_ref_rms T3。[lq_r00_ref_check.py](lq_r00_ref_check.py) 逐提示检查：回执字段、token、有限性和文件大小；R1 T1 与 trunk 逐字节相同；R2 anchor-only T2 与 T1 相同，且第 2 遍重复第 1 遍；R3 前段和第 0 遍不变，T2、T3 生效；N 负对照。另报告相对 T1 的尾段 delta_rel、|ΔNLL|、KL，以及它们与 Q4-08 P0 误差之比。判定只来自这个检查；PASS 且 `r00.json` 落盘后，删除对照运行的 f32，T2 / T3 移到 `runs/q4/lqref_*`。测试为 [test_lq_r00_ref_check.py](../../tests/test_lq_r00_ref_check.py)。
+- **Q4-12 设备 StateTxn（v3.0.200，见 07 的 Q4-12 行）**：[q4_12_queue.sh](q4_12_queue.sh)，即 queue 2026-12-06c。步骤：
+  - R：Q4-08 三条提示的回归，sha256 须与 `gpu_20261205T071812Z` 相同；
+  - T：`astral qwen4-txn` 在 s（26 个 id）和 l（6,144 个 id）上运行，写出参考行、每个 arm 的已存行和回执。
+
+  [q4_12_check.py](q4_12_check.py) 从原始行重算：参考 token、每轮的计划 token、逐字节相等、贪心接受数、bonus 和边界；另检查覆盖（35 个 (k, j)、回滚、stale 块、余数、稀疏区），以及 3 个故障 arm 是否被查出。判定只来自这个检查，PASS 且 `q12.json` 落盘后才删除 f32。测试为 [test_q4_12_check.py](../../tests/test_q4_12_check.py)。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。

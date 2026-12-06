@@ -1,5 +1,20 @@
 # 版本变更
 
+## v3.0.200 · 2026-12-06
+
+- **Q4-12 设备 StateTxn**（= LQ-F02，fork `6e9aaf6a`）：
+  - `Session::verify` / `commit` / `rollback`：快照 GDN conv 和递推状态、PLE conv 与 token 历史，恢复后回放已接受的 token；QSA K/V 和 indexer key 按位置作废，不复制；
+  - 边界只由会话里的 `StateTxn` 维护（kvcache 新增 `advance`，算术改为带溢出检查）；
+  - launch 失败后会话进入 poisoned，直到 reset；
+  - 故障开关 `TxnFault` 用作负对照；
+  - CLI `qwen4-txn`。
+- **合同冻结**（queue 2026-12-06c）：
+  - 普通 launch 的回归须与 `gpu_20261205T071812Z` 的 sha256 相同；
+  - 两条提示（26 个 id；6,144 个 id，走稀疏路径）上做 k = 1..7、j = 0..k 的穷举，加回滚和尾部 decode，结果须与逐 token 贪心逐字节相同；
+  - 3 个故障 arm 都必须被查出。
+
+  检查工具为 `tools/q4/q4_12_check.py`（`tests/test_q4_12_check.py` 8 项），队列为 `tools/q4/q4_12_queue.sh`。
+
 ## v3.0.199 · 2026-12-06
 
 - **LQ-R00 的 Rust 参考**（fork `56a45457`）：
