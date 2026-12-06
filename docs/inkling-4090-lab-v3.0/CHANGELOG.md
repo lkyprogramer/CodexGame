@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.196 · 2026-12-06
+
+- **M1 收口**：Q4-10b PASS（CAP 57,344；bpb 与 llama.cpp 差 en +0.0023、zh +0.0024；37 / 128 token 启动逐位相同；峰值 23,894 MiB）。Q4-10c PASS（合并后 selftest 118 / 118，f16 4 个、KV8 3 个 logits 文件与 main 逐字节相同）。LQ-F01 PASS（与父提交逐位相同）。
+- **Q4-11 第 2 步代码与合同**：fork `1af963d0`。`qwen4-gpu --dump-layers` 增加 attention 输入导出；`DraftSpec::taps` 把原始 id 交给 plan，单测要求只移位一次；新增 `qwen4-draft-ab`，4 个 arm（k + 1 的 attention 输入、4 流均值、漏加 1、加两次）。合同冻结后由 queue 2026-12-06a 运行（`tools/q4/q4_06a_queue.sh`、`tools/q4/q4ab_prompts.py`）。
+
 ## v3.0.195 · 2026-12-05
 
 - **Q4-11 第 1b 步 PASS**：用户批准后，在 4090 的 CPU 上运行 SpecForge `9d585d67` 的 `DFlash2DraftModel`，用 `tools/q4/q4_draft_oracle.py` 生成夹具。fork `34027b22` 的 `matches_specforge_fixture` 要求：最终 hidden 和 top-k logit 在 float32 误差内一致，候选和贪心路径相同，每个张量都被参考读到。qwen4 单测 41 / 41。两个变异（窗口下界错一位、卷积分组改为交错）都会让测试失败。

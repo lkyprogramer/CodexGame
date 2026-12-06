@@ -52,6 +52,7 @@
   - [q4_05e_queue.sh](q4_05e_queue.sh)：即 queue 2026-12-05e。等 2026-12-05d 通过后，先做 Q4-10c：用 merge-tree 合并（不提交、不需要 git 身份），构建，跑 selftest，比较 f16 / KV8 logits 字节；再跑 Q4-10b。最后一行为 `RESULT`。
 - **LQ-F01（v3.0.194，见 07 的 LQ 行）**：[q4_05f_queue.sh](q4_05f_queue.sh)，即 queue 2026-12-05f。新二进制（按 visit 执行）与父提交逐位比较：Q4-08 三条提示的 4 种输出文件和 json；6,144 token 提示在第 1、3、39 层、T = 128 和 T = 1 下的导出；以及 plan fingerprint。PASS 后删除导出的 f32，sha256 留在 `f01.json`。
 - **Q4-11 第 1b 步（v3.0.195，见 07 的 Q4-11 行）**：[q4_draft_oracle.py](q4_draft_oracle.py) 在 `venv-q4` 里用 SpecForge 源码树（只读，`python -I`）构建 2 层的种子草稿，导出 release 名称的权重和两个用例：最终 hidden、top-k 候选与 logit、贪心路径，以及所用 SpecForge 文件的 sha256。如果 top-k 的切分或选择器的 argmax 在 1e-4 内接近平局，就换种子。输出放进 fork 作为 `qwen4/testdata/draft_oracle.json`。
+- **Q4-11 第 2 步（v3.0.196，见 07 的 Q4-11 行）**：[q4_06a_queue.sh](q4_06a_queue.sh)，即 queue 2026-12-06a。先回归（新二进制的 Q4-08 输出与旧的逐位相同），再用 [q4ab_prompts.py](q4ab_prompts.py) 生成 3 条对话提示，贪心生成，导出第 19–37 层中要读的层，最后用 `astral qwen4-draft-ab` 比较 4 种取点下草稿的接受数。判定写进 `s2.json`，层文件删除，sha256 保留。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。
