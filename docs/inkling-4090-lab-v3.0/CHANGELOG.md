@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.224 · 2026-12-06
+
+- **Q4-13D DMTP 暂缓（DEFERRED），D0 不开工**（[核实第 6 节](research/20261206/dmtp-review.md)）[推断]：
+  - 两张模型卡在 GSM8K、MATH-500、HumanEval、MBPP 上，DMTP 的接受长度是 RadixArk DFlash2 的 0.83–0.87 倍，评测框架不同。
+  - 按本 Lab 实测的首位接受率（DFlash2 与 MTP 深度 1）算出的乐观上界为 1.05 倍，门要求 1.18–1.22 倍。
+  - 重开条件：出现同框架下接受长度 ≥ DFlash2 1.15 倍的新 checkpoint；或 ≥ 32K 实测中，DFlash2 的首位明显低于 MTP。
+  - 草稿前向规格存档为 `research/20261206/dmtp-draft-spec.md`。
+- Q4-14a（queue 2026-12-06o）运行中。
+
 ## v3.0.223 · 2026-12-06
 
 - **Q4-14a 合同冻结**（07 的 Q4-14a 卡），queue 2026-12-06o：新二进制 `b2af1707` 与当前默认 `ccdbc53e` 对照，C0。
