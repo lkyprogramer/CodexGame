@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.217 · 2026-12-06
+
+- **LQ-PW05 state-only commit**（fork `89ad01cc`，默认仍是回放）：verify 时记录每个 GDN 访问的 qkvz、a / b 行和每个 PLE 访问的卷积输入行（lmax 8 时 12.1 MB）。部分接受时恢复快照，只重做被接受行的状态更新，不再回放整个网络。开关是 `ASTRAL_STATE_COMMIT=1` 或 `qwen4-txn --state-commit`。新增故障臂 `overrun`、`hist`；账本新增 `txn_record`。草稿 ingest 失败时会话进入 poisoned。
+- **冒烟**（探索）：事务在 s / l 上 42 轮加 64 步尾部逐字节正确，故障臂全部被查出；a2 每个返回 token 6.43 → 4.88 ms（−24%），输出与 Q4-13 相同，commit 8.9 → 0.70 ms。
+- **合同冻结**（queue 2026-12-06m，检查器 `tools/q4/lq_pw05_check.py`，测试 8 项）：trunk / T2 / T3 的 state-only 事务及故障臂；回放对照（三方逐字节一致）；R8 回归；spec 输出与 Q4-13 相同；C0 速度门（每个提示 ≥ 3%）。
+
 ## v3.0.216 · 2026-12-06
 
 - **LQ-R02b 工具**（fork `73272ae6`）：`qwen4-gpu --router` 导出自由运行与 teacher 强制运行中每个访问、每个 token 的 router logits；`qwen4-loop-ref --router` 让 CPU 参考同样导出（f64）。计算不变。
