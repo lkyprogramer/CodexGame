@@ -1,5 +1,17 @@
 # 版本变更
 
+## v3.0.203 · 2026-12-06
+
+- **NISA-01 PASS**（queue 2026-12-06d，`tools/q4/results/nisa01_20261206/`）：
+  - 启动的 28 个 symbol 都在 manifest 里，qwen4 模块的 21 个函数全部命中；
+  - P0 的 kernel 时间 288.3 ms，其中 `astral_gemv_bf16` 占 64%（只报告）。
+- **LQ-F03 状态账本**（fork `79c979c`）：
+  - 账本按执行计划的 state slot 计算，投机快照计入账本；
+  - PLE history 不再随 verify 行增长；
+  - session 逐项报告账本值与实际 buffer 的字节，不等则失败。
+
+  合同与 queue 2026-12-06e：`tools/q4/f03_ledger_check.py`、`tools/q4/f03_ledger_queue.sh`、`tests/test_f03_ledger_check.py`。
+
 ## v3.0.202 · 2026-12-06
 
 - **Q4-12 PASS**（queue 2026-12-06c，`tools/q4/results/q4_12_20261206/`）：
