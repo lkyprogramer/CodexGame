@@ -68,6 +68,10 @@
     - W：`qwen4-spec --sweep`，a1–a3 用 Q4-11 的 token 流，l 用 S 的 plain 流。
   - [q4_13_check.py](q4_13_check.py) 从 token 列表重算：spec 是否等于 plain、是否等于 Q4-11、轮次的位置 / 接受数 / bonus、轮次与 sweep 是否一致、GPU 与 CPU 路径的比较（逐锚点用近同分解释差异）、覆盖，以及 R 的 sha256。
   - 判定只来自这个检查；PASS 且 `q13.json` 落盘后才删除 R 的 f32。测试为 [test_q4_13_check.py](../../tests/test_q4_13_check.py)，其中包括队列尾部在 bash 里实跑。v3.0.210 PASS，结果在 [results/q4_13_20261206](results/q4_13_20261206/q13.json)。
+- **LQ-R02 保真与状态（v3.0.211，见 07 的 LQ 行）**：[lq_r02_queue.sh](lq_r02_queue.sh)，即 queue 2026-12-06i。
+  - 步骤：R 回归；P0 按 R01 的方式跑 p1–p3 和 L_t3_16；N 是 5 种循环故障 × T2 / T3 × p1–p3；X 是 `qwen4-txn --loop`，T2 / T3 各跑 s 和 l。
+  - [lq_r02_check.py](lq_r02_check.py) 调用 [lq_r01_check.py](lq_r01_check.py) 和 [q4_12_check.py](q4_12_check.py) 的逐项判定，门限不变。另外核对：P0 的文件与 R01 回执的 sha256 相同；每个故障臂至少被 S2 / S3 / S5 之一查出；循环事务的回执与快照字节。
+  - 判定只来自这个检查；PASS 且 `q02.json` 落盘后才删除 f32 / u32。测试为 [test_lq_r02_check.py](../../tests/test_lq_r02_check.py)，复用 R01 和 Q4-12 测试的合成夹具。
 - **LQ-F03 / NISA-01（v3.0.201，见 07 的 LQ 行）**：
   - [nisa01_manifest.py](nisa01_manifest.py)：binary → fatbin → sm_89 cubin → symbol 与资源用量，launcher 请求的 symbol 必须都在；
   - [nisa01_hits.py](nisa01_hits.py)：nsys CUDA trace 中启动的 kernel 必须都在 manifest 里；

@@ -1,5 +1,18 @@
 # 版本变更
 
+## v3.0.211 · 2026-12-06
+
+- **LQ-R02 实现**（fork `bf431d64`）：
+  - `LoopFault`：5 种故意植入的循环缺陷（rem、unfolded、norm、nomix、shared）；
+  - `TxnFault::SkipExtraPassRestore`：恢复时跳过额外遍的 GDN 槽；
+  - CLI：`qwen4-gpu --loop-fault`，`qwen4-txn --loop / --passes`。
+- **检测力校准**（开发提示 a3，不在门里）：5 种故障在 T2 / T3 上都被 S2、S3、S5 同时查出，S5 为 0.58–3.05（门限 0.1），S2 余量最小（1.6–1.9 倍）。循环 T3 的 txn 臂逐位一致，4 个故障臂都被查出。门限沿用 R01 和 Q4-12，不改。
+- **合同冻结**：queue 2026-12-06i，检查器为 `tools/q4/lq_r02_check.py`（测试 13 项）。门：
+  - R 回归；
+  - P0：p1–p3 和 L_t3_16 的全部文件 sha256 等于 R01 的；
+  - N：30 个故障臂，每个都要被 S2 / S3 / S5 中至少一个查出；
+  - X：T2 / T3 的循环事务在 s、l 上通过 Q4-12 的检查（另加 pass 臂），快照字节满足 trunk < T2 < T3。
+
 ## v3.0.210 · 2026-12-06
 
 - **Q4-13 PASS**（queue 2026-12-06h），Q4-11 随之 PASS（第 3、4 步由 Q4-13 完成）：
