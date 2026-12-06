@@ -61,6 +61,13 @@
   - T：`astral qwen4-txn` 在 s（26 个 id）和 l（6,144 个 id）上运行，写出参考行、每个 arm 的已存行和回执。
 
   [q4_12_check.py](q4_12_check.py) 从原始行重算：参考 token、每轮的计划 token、逐字节相等、贪心接受数、bonus 和边界；另检查覆盖（35 个 (k, j)、回滚、stale 块、余数、稀疏区），以及 3 个故障 arm 是否被查出。判定只来自这个检查，PASS 且 `q12.json` 落盘后才删除 f32。测试为 [test_q4_12_check.py](../../tests/test_q4_12_check.py)。
+- **Q4-13 DFlash2 贪心多轮（v3.0.209，见 07 的 Q4-13 行）**：[q4_13_queue.sh](q4_13_queue.sh)，即 queue 2026-12-06h。
+  - 步骤：
+    - R：Q4-08 回归；
+    - S：在 a1–a3、l 上运行 `qwen4-spec`，plain 与投机各 192 个 token；
+    - W：`qwen4-spec --sweep`，a1–a3 用 Q4-11 的 token 流，l 用 S 的 plain 流。
+  - [q4_13_check.py](q4_13_check.py) 从 token 列表重算：spec 是否等于 plain、是否等于 Q4-11、轮次的位置 / 接受数 / bonus、轮次与 sweep 是否一致、GPU 与 CPU 路径的比较（逐锚点用近同分解释差异）、覆盖，以及 R 的 sha256。
+  - 判定只来自这个检查；PASS 且 `q13.json` 落盘后才删除 R 的 f32。测试为 [test_q4_13_check.py](../../tests/test_q4_13_check.py)，其中包括队列尾部在 bash 里实跑。
 - **LQ-F03 / NISA-01（v3.0.201，见 07 的 LQ 行）**：
   - [nisa01_manifest.py](nisa01_manifest.py)：binary → fatbin → sm_89 cubin → symbol 与资源用量，launcher 请求的 symbol 必须都在；
   - [nisa01_hits.py](nisa01_hits.py)：nsys CUDA trace 中启动的 kernel 必须都在 manifest 里；

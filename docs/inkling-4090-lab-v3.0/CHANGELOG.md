@@ -1,5 +1,19 @@
 # 版本变更
 
+## v3.0.209 · 2026-12-06
+
+- **Q4-13 实现**（fork `23f1c4b2`）：
+  - `GpuDraft` 在 GPU 上执行 RadixArk DFlash2 草稿：BF16 权重、f32 激活；块内因果 GQA 的新 kernel 支持组大小 8，每行有自己的滑窗；
+  - `Session::attach_draft` 由 plan 的 tap 标注决定在哪里复制 tap，已提交的 token 都写入草稿上下文；
+  - CLI `qwen4-spec` 对比 plain 与投机，`--sweep` 在每个锚点输出 GPU 草稿的提议。
+- **冒烟**（p2，不在门里）：spec 与 plain 逐 token 相同；轮次与 sweep 路径相同；显存峰值 23,628 MiB；P0 上投机更慢（0.78 倍），[推断] 原因是 launch 不变的 GEMV 每行各读一遍权重。
+- **合同冻结**：queue 2026-12-06h，检查器为 `tools/q4/q4_13_check.py`（测试 21 项），队列脚本为 `tools/q4/q4_13_queue.sh`。门：
+  - R 回归；
+  - 4 条提示上 spec 等于 plain，a1–a3 的 plain 等于 Q4-11；
+  - 轮次重算正确，轮次与 sweep 一致；
+  - GPU 草稿与 CPU 路径的相同比例 ≥ 0.98，每处差异都能用近同分（≤ 0.02）解释，平均接受数之差 ≤ 0.1；
+  - 全部接受和回放两种轮次都出现。
+
 ## v3.0.208 · 2026-12-06
 
 - **LQ-R01 复核 PASS**（`tools/q4/results/lq_r01_20261206/r01_recheck.json`）：翻转判别只找到诊断过的两处（p1 T2 的访问 53 / token 11，p2 T2 的访问 35 / token 13）。在翻转之前的位置上，6 个臂的 S5 为 0.0009–0.0043（门 0.1）。显存：16K 下 T3 − T1 为 324 MiB（估计 322）。
