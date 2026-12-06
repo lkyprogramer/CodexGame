@@ -86,7 +86,10 @@
   - 判定只来自这个检查；PASS 且 `q13m.json` 落盘后才删除 f32 / f64。测试为 [test_q4_13m_check.py](../../tests/test_q4_13m_check.py)。v3.0.222 PASS，结果在 [results/q4_13m_20261206](results/q4_13m_20261206/q13m.json)。
 - **Q4-14a GPU 贪心选择（v3.0.223，见 07 的 Q4 行）**：[q4_14a_queue.sh](q4_14a_queue.sh)，即 queue 2026-12-06o。
   - [q4_14a_check.py](q4_14a_check.py) 核对新二进制的 selftest、X 文件与 PW05 回执的 sha256、R 与 R8 的 sha256，主机贪心（H）、MTP（M）和计时（S）回执的 token 与各轮；按每个提示 5 轮的中位数判速度。
-  - 判定只来自这个检查；PASS 且 `q14a.json` 落盘后才删除 f32。测试为 [test_q4_14a_check.py](../../tests/test_q4_14a_check.py)。
+  - 判定只来自这个检查；PASS 且 `q14a.json` 落盘后才删除 f32。测试为 [test_q4_14a_check.py](../../tests/test_q4_14a_check.py)。v3.0.225 PASS，结果在 [results/q4_14a_20261206](results/q4_14a_20261206/q14a.json)。
+- **Q4-14b verify 中按专家共享 NVFP4 权重读取（v3.0.225，见 07 的 Q4 行）**：[q4_14b_queue.sh](q4_14b_queue.sh)，即 queue 2026-12-06p。
+  - [q4_14b_check.py](q4_14b_check.py) 复用 Q4-14a 的 X、R、M 检查，另外核对 15 项 grouped selftest，以及 off / on 两个 arm 的 `moe_group` 字段、token 和各轮；按每个提示 5 轮的中位数判速度（spec ≥ 2%，plain ≥ −1%）。
+  - 判定只来自这个检查；PASS 且 `q14b.json` 落盘后才删除 f32。测试为 [test_q4_14b_check.py](../../tests/test_q4_14b_check.py)。
 - **LQ-P00 profile 账本（v3.0.213，见 07 的 LQ 行）**：[lq_p00_queue.sh](lq_p00_queue.sh)，即 queue 2026-12-06j。v3.0.214 修正检查器后复核 PASS（`warm` 只报告、不计入门），结果在 [results/lq_p00_20261206](results/lq_p00_20261206/ledger.md)。
   - `astral qwen4-prof` 分段运行；[lq_p00_ledger.py](lq_p00_ledger.py) 按 nsys 的空档切段，按类归账；[lq_p00_check.py](lq_p00_check.py) 核对回执、A1 / A2 的可重复性和账本切分，并输出 `p00.json` 与 `ledger.md`。
   - 判定只来自这个检查；PASS 且回执落盘后才删除 nsys 的产物。测试为 [test_lq_p00_ledger.py](../../tests/test_lq_p00_ledger.py) 和 [test_lq_p00_check.py](../../tests/test_lq_p00_check.py)，其中包括队列尾部在 bash 里实跑。

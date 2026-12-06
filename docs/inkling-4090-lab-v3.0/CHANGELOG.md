@@ -1,5 +1,17 @@
 # 版本变更
 
+## v3.0.225 · 2026-12-06
+
+- **Q4-14a PASS**（queue 2026-12-06o，`tools/q4/results/q4_14a_20261206/`）：
+  - 54 次运行都与已有回执逐位、逐 token 相同。
+  - spec 每个返回 token 快 14.9 / 13.2 / 11.5 / 12.2%（a1 / a2 / a3 / l），plain 快约 5.3%。a1 的 spec 为 309 tok/s，plain 为 112 tok/s。
+  - 默认二进制改为 `astral-q4-b2af1707`。
+- **Q4-14b 实现、合同冻结**（fork `f0aa87cf`，queue 2026-12-06p）：verify 中选中同一专家的路由槽共享 NVFP4 权重读取，输出逐位不变。
+  - 冒烟：第 1 版用 74 个寄存器，反而慢约 2%；每趟 4 个槽（60 个寄存器）后，spec 快约 2.6%。
+  - 门定为 2%，理由写在合同里。
+  - 新增 `tools/q4/q4_14b_check.py`、`q4_14b_queue.sh` 和 `tests/test_q4_14b_check.py`（9 项）。
+- **Q4-14c 登记**：prefill 中的路由专家归组（C0）。l 的 prefill 现为 8.08 s；[推断] 可少约 35%。
+
 ## v3.0.224 · 2026-12-06
 
 - **Q4-13D DMTP 暂缓（DEFERRED），D0 不开工**（[核实第 6 节](research/20261206/dmtp-review.md)）[推断]：
