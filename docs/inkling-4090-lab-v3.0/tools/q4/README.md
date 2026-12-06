@@ -61,6 +61,11 @@
   - T：`astral qwen4-txn` 在 s（26 个 id）和 l（6,144 个 id）上运行，写出参考行、每个 arm 的已存行和回执。
 
   [q4_12_check.py](q4_12_check.py) 从原始行重算：参考 token、每轮的计划 token、逐字节相等、贪心接受数、bonus 和边界；另检查覆盖（35 个 (k, j)、回滚、stale 块、余数、稀疏区），以及 3 个故障 arm 是否被查出。判定只来自这个检查，PASS 且 `q12.json` 落盘后才删除 f32。测试为 [test_q4_12_check.py](../../tests/test_q4_12_check.py)。
+- **LQ-F03 / NISA-01（v3.0.201，见 07 的 LQ 行）**：
+  - [nisa01_manifest.py](nisa01_manifest.py)：binary → fatbin → sm_89 cubin → symbol 与资源用量，launcher 请求的 symbol 必须都在；
+  - [nisa01_hits.py](nisa01_hits.py)：nsys CUDA trace 中启动的 kernel 必须都在 manifest 里；
+  - [nisa01_queue.sh](nisa01_queue.sh)：即 queue 2026-12-06d；
+  - 测试为 [test_nisa01_manifest.py](../../tests/test_nisa01_manifest.py)。
 - [q4_scale_scan.py](q4_scale_scan.py)：读 NVFP4 shard 的专家 `weight_scale_2` / `input_scale` 并抽查块 scale 字节，判断 gate、up 能否共用一个 `mat_scale` 合成 `gate_up`。
 - [results/inspect_20261204T164016Z](results/inspect_20261204T164016Z/)（v3.0.174，4090，资产全部校验后运行，只读 header，不用 GPU）：
   - **`qwen4-inspect` 对 NVFP4 `7d83fac` 通过**（fork `q4-m0` `4475c943` 的 release 二进制，sha256 前 16 位 `98996eb348f37d5a`）：124,267 个张量、11 个 shard，catalog 没有问题；PLE 哈希常数存储值与推导值一致，`problems` 为空，表的 scale 为 0.005126953125。

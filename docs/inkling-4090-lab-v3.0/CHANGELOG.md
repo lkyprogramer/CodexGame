@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.201 · 2026-12-06
+
+- **LQ-F03 / NISA-01**：新增两个检查工具。
+  - `tools/q4/nisa01_manifest.py`：binary → 内嵌 fatbin → sm_89 cubin → symbol 及其资源用量；launcher 请求的 symbol 都必须存在。在 `6e9aaf6a` 上预跑 PASS：8 个模块，82 个 symbol，没有 LOCAL 溢出。
+  - `tools/q4/nisa01_hits.py`：读 nsys CUDA trace，要求每个启动过的 kernel 都在 manifest 中。
+
+  queue 2026-12-06d（`tools/q4/nisa01_queue.sh`）排在 c 之后；`tests/test_nisa01_manifest.py`。
+
 ## v3.0.200 · 2026-12-06
 
 - **Q4-12 设备 StateTxn**（= LQ-F02，fork `6e9aaf6a`）：
