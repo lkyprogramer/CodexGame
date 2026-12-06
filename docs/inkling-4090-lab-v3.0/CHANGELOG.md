@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.197 · 2026-12-06
+
+- **核实两份新 GPT 文档和三条用户反馈**（`research/20261206/sm89-isa-recipe-feedback-review.md`，来源 S73）：
+  - DFlash2 的取点（配置 id + 1，HC mix 之后的 attention 输入）与社区实现一致，仍以真实权重 A/B 判定；
+  - NInfer 同卡数据显示，DFlash2 从 4K 起失去领先，主要因为接受长度下降；登记为新增的 Q4-13 / 14 对照卡，另加原生 MTP（Q4-13M）和 KV FP4 往返（待验证）；
+  - 思考循环登记为 T60 的离线用例，先测检测，再单独测改写；
+  - ISA 方案的工作包映射到 F03 / F04；直接 SASS 有条件推迟；NCU 计数器在本环境禁止，改用 nsys 和 CUDA event；外部工具链有 5 处细节与文中不符。
+- **LQ-R00 折叠核对 PASS**（`tools/q4/lq_r00_fold.py`，`results/lq_r00_7b08957d/fold.json`）：从 `ckpt_best` 的原始表折出 T2、T3 各遍参数，与作者导出的 3 份 sidecar 比较，101 项、0 失败，tanh 最大差 1 ulp。
+
 ## v3.0.196 · 2026-12-06
 
 - **M1 收口**：Q4-10b PASS（CAP 57,344；bpb 与 llama.cpp 差 en +0.0023、zh +0.0024；37 / 128 token 启动逐位相同；峰值 23,894 MiB）。Q4-10c PASS（合并后 selftest 118 / 118，f16 4 个、KV8 3 个 logits 文件与 main 逐字节相同）。LQ-F01 PASS（与父提交逐位相同）。

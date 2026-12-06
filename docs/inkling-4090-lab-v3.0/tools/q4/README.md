@@ -45,6 +45,7 @@
 - **LQ-R00（v3.0.192，见 07 的 LQ 行）**：
   - [lq_r00_assets.py](lq_r00_assets.py)：纯 Python（不用 numpy）扫描 safetensors。逐个张量记录 dtype、形状、0 的个数、非有限值、absmax、rms、均值；汇总 LoRA B 是否全零，以及门、gamma、norm 的范围；输出文件 sha256。一次只读一个张量，控制机 1 GB 内存可用。
   - [results/lq_r00_7b08957d](results/lq_r00_7b08957d/summary.txt)：`sliderforthewin/Looped-Qwen4-35B-A3B` @ `7b08957d` 的 `ckpt_best`、sushi T2 / T3、mlx T3 的扫描结果。
+  - [lq_r00_fold.py](lq_r00_fold.py)（v3.0.197）：纯 Python。按导出规则，把 `ckpt_best` 的原始表折成 T2、T3 各遍的门和 mixer 参数（每次加法后按 float32 取整），与 sushi T2 / T3、mlx T3 的 sidecar 逐值比较：tanh 允许 2 ulp，其余必须相等；另抽查 entry A / B 的 BF16 转置，检查张量集合，以及 clamp 以上的槽是否全为 0。用法：`python3 -I lq_r00_fold.py CKPT_DIR`。结果在 [results/lq_r00_7b08957d/fold.json](results/lq_r00_7b08957d/fold.json)。
 - **v3.0.193：kept 证据与 M1 收口**：
   - [q4_kept.py](q4_kept.py)：kept 文件的解析与合法性检查，`q4_10a_cmp.py`、`q4_09b_cmp.py` 和复核脚本共用。每个 token 的计数必须等于 min(512, 可见完整块数)，块号可见、不重复，长度正确；QSA 层为 l mod 4 = 3。测试：[test_q4_kept](../../tests/test_q4_kept.py)、[test_q4_09b](../../tests/test_q4_09b.py)、[test_q4_10a](../../tests/test_q4_10a.py)（含缺文件、计数全 0、块号非法三个反例）。
   - [q4_kept_recheck.py](q4_kept_recheck.py)：对 v3.0.193 之前判过的运行复核 kept 证据。`q410a` 模式检查退出码、kept 合法性、8 个 G4，以及 `cmp.json` 中输入、输出的 sha256 是否与基线相同；`q409b` 模式检查合法性并重算 G6，与原记录比较。结果在 [results/kept_recheck_20261205](results/kept_recheck_20261205/)。
