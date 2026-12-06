@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.227 · 2026-12-06
+
+- **Q4-14c PASS**（queue 2026-12-06q，`tools/q4/results/q4_14c_20261206/`）：
+  - 62 次运行与已有回执逐位、逐 token 相同。
+  - plain prefill 快 14.8%（l）、15.1%（e3_8k）、15.0%（e3_12k），decode 不变。
+  - 默认二进制改为 `astral-q4-daa294e4`。
+- **Q4-14d 登记，D0 完成**（fork `540838b5`，`ASTRAL_P1_PREFILL`，默认关闭）：P1 prefill。多于 8 个 token 的 launch 中，稠密 BF16 走 TF32 张量核，路由专家走 Inkling 时期的 f16 GEMM v3（工作列表由 Q4-14c 的排序在设备上生成）。
+  - selftest 180 / 180。
+  - l 与 e3_12k 的 prefill 快约 1.9 倍；nsys 中路由专家快 2.6 倍，稠密快 3.2 倍，`hc_mix` 成为第二大项。
+  - E1 前 40 项上平均 NLL 不变。逐 token 偏差约 0.05 nats，dense 与 moe 两条路径各自如此。[推断] 偏差来自路由和块选择的翻转，所以质量门按组比较 bpb，合同下一版冻结。
+
 ## v3.0.226 · 2026-12-06
 
 - **Q4-14b PASS**（queue 2026-12-06p，`tools/q4/results/q4_14b_20261206/`）：
