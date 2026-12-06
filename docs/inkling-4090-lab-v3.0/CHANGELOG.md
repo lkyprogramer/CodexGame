@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.198 · 2026-12-06
+
+- **Q4-11 第 2 步 PASS**（queue 2026-12-06a）：取点定为 `NextAttnInput`（配置 id + 1，PLE 与 attention 侧 HC mix 之后的 attention 输入）。合并平均接受数为 4.013 / 2.868 / 2.139 / 1.914（k + 1 的 attention 输入 / 4 流均值 / 漏加 1 / 加两次），3 条提示上 `next_attn_input` 都最高；R 逐位不变，D 链路相同。回执在 `tools/q4/results/q4_11s2_20261206/`。
+- **验收复核（用户转来的意见，已核实并修复）**：原内联判定按“有这个 arm 的提示”合并，一条提示缺对照时仍会 PASS（合成数据逐字复现）；原始 f32 在任何判定下都会被删除。新增 `tools/q4/q4_06a_check.py`：逐提示检查 4 个不同对照、相同的 token 和 anchor，接受数从候选路径重算。`q4_06a_queue.sh` 的尾部改为：判定只来自这个检查，PASS 且回执落盘后才清理。`tests/test_q4_06a_check.py` 14 项。本次结果严格复核 PASS；阈值未改。
+
 ## v3.0.197 · 2026-12-06
 
 - **核实两份新 GPT 文档和三条用户反馈**（`research/20261206/sm89-isa-recipe-feedback-review.md`，来源 S73）：

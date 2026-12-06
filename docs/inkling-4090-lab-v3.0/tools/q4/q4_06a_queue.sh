@@ -7,7 +7,10 @@
 #   D. each id list dumped at layers 19-21, 23-25, 27-29, 31-33, 35-37 (--tmax 128): every L(l).in must equal L(l-1).out
 #      byte for byte, no run may fail or write a non-finite value;
 #   A. qwen4-draft-ab per prompt from the first generated position, every anchor (CPU, nice 10).
-# Verdict by the rule frozen in 07; the dump f32 files are deleted after (sha256 kept). RESULT line, then QUEUE_DONE.
+# Verdict by the rule frozen in 07, from the strict check q4_06a_check.py (scratch/ copy); the dump and R f32 files are
+# deleted only after it says PASS and its receipt is on disk (sha256 kept). RESULT line, then QUEUE_DONE.
+# v3.0.198: this tail replaces the one that ran as queue 2026-12-06a (package f3b5009), whose inline verdict pooled each
+# arm over the prompts that had it and deleted the f32 files whatever the verdict; that run is re-checked strictly.
 # usage (from $LAB): setsid bash scratch/queue_20261206a.sh <package commit> <F commit, full>
 set -u
 source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
@@ -17,10 +20,10 @@ PC=${1:?package commit}; FC=${2:?F commit}
 F="$LAB/runs/q4/bin/astral-q4-${FC:0:8}"
 R8="$LAB/runs/q4/gpu_20261205T071812Z"; RD="$LAB/runs/q4/refd_20261204T222613Z"
 M="$MODELS/qwen4/radixark-qwen4-35b-a3b-nvfp4@7d83fac"; DR="$MODELS/qwen4/radixark-qwen4-35b-a3b-dflash2@cb9d9b2"
-PY="$LAB/venv-convert/bin/python"; TK="$LAB/scratch/q4tok/tokenizer.json"
+PY="$LAB/venv-convert/bin/python"; TK="$LAB/scratch/q4tok/tokenizer.json"; CK="$LAB/scratch/q4_06a_check.py"
 LAYERS=19,20,21,23,24,25,27,28,29,31,32,33,35,36,37
 for x in "$F"; do [ -x "$x" ] || { log "missing $x"; log "RESULT not run"; exit 1; }; done
-for x in "$R8/p1.logits.f32" "$RD/p1.ids" "$TK" "$DR/model.safetensors"; do [ -s "$x" ] || { log "missing $x"; log "RESULT not run"; exit 1; }; done
+for x in "$R8/p1.logits.f32" "$RD/p1.ids" "$TK" "$DR/model.safetensors" "$CK"; do [ -s "$x" ] || { log "missing $x"; log "RESULT not run"; exit 1; }; done
 log "package $PC; F $FC $(sha256sum "$F" | cut -c1-16)"
 gpu_idle() { local used; used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1); [ "$used" -lt 1024 ] || { log "GPU busy before $1: $used MiB used"; log "RESULT not run"; exit 1; }; }
 g() { guard > "$Q/guard_$1.txt" 2>&1 || { log "guard rc=3 at $1"; exit 3; }; }
@@ -60,50 +63,42 @@ def sha(p):
         for b in iter(lambda: f.read(1 << 22), b""):
             h.update(b)
     return h.hexdigest()
-res = {"rcs": rcs, "r": {}, "d": {}, "a": {}, "pooled": {}}
-r_ok = True
+res = {"rcs": rcs, "r": {}, "r_sha": {}, "d": {}}
 for p in ("p1", "p2", "p3"):
     for e in ("logits.f32", "layers.f32", "stepwise.f32", "teacher.layers.f32"):
         a, b = sha(os.path.join(q, "r_%s.%s" % (p, e))), sha(os.path.join(r8, "%s.%s" % (p, e)))
+        res["r_sha"]["%s.%s" % (p, e)] = [a, b]
         res["r"]["%s.%s" % (p, e)] = a is not None and a == b
-        r_ok &= a is not None and a == b
-d_ok, pooled = True, {}
 for p in ("a1", "a2", "a3"):
     pre = os.path.join(q, "d_" + p)
     files = {"L%d.%s" % (l, k): sha("%s.L%d.%s.f32" % (pre, l, k)) for l in layers for k in ("in", "out", "attn_in")}
     chain = {"L%d.in==L%d.out" % (l, l - 1): files["L%d.in" % l] is not None and files["L%d.in" % l] == files["L%d.out" % (l - 1)] for l in layers if l - 1 in layers}
     try:
-        nf = json.load(open(pre + ".json"))["nonfinite"]
+        with open(pre + ".json") as f:
+            nf = json.load(f)["nonfinite"]
     except (OSError, ValueError, KeyError) as e:
         nf = repr(e)
     res["d"][p] = {"sha256": files, "chain": chain, "nonfinite": nf}
-    d_ok &= all(chain.values()) and nf == 0 and all(v is not None for v in files.values())
-    try:
-        ab = json.load(open(os.path.join(q, "ab_%s.json" % p)))
-    except (OSError, ValueError) as e:
-        res["a"][p] = repr(e)
-        continue
-    arms = {a["arm"]: a for a in ab["arms"]}
-    res["a"][p] = {n: {"config_layer_ids": a["config_layer_ids"], "visits": a["visits"], "mean_accepted": a["mean_accepted"], "hist": a["hist"], "anchors": len(a["accepted"])} for n, a in arms.items()}
-    res["a"][p]["best"] = max(arms, key=lambda n: arms[n]["mean_accepted"])
-    for n, a in arms.items():
-        s = pooled.setdefault(n, [0, 0, [0] * len(a["hist"])])
-        s[0] += sum(a["accepted"]); s[1] += len(a["accepted"])
-        s[2] = [x + y for x, y in zip(s[2], a["hist"])]
-res["pooled"] = {n: {"mean_accepted": s[0] / s[1], "tokens_per_round": 1 + s[0] / s[1], "anchors": s[1], "hist": s[2]} for n, s in pooled.items() if s[1]}
-pm = {n: v["mean_accepted"] for n, v in res["pooled"].items()}
-a_ok = len(res["a"]) == 3 and all(isinstance(v, dict) and v.get("best") == "next_attn_input" for v in res["a"].values())
-nx = pm.get("next_attn_input", 0.0)
-margin = nx - max([v for n, v in pm.items() if n != "next_attn_input"] or [0.0])
-a_ok &= nx >= 1.5 and margin >= 0.5 and len(pm) == 4
-res["checks"] = {"R_bit_neutral": r_ok, "D_dumps": d_ok, "A_next_attn_input_best_each": a_ok, "pooled_next": nx, "pooled_margin": margin}
-res["verdict"] = "PASS" if (rcs == "0" and r_ok and d_ok and a_ok) else "FAIL"
-json.dump(res, open(os.path.join(q, "s2.json"), "w"), indent=1)
-print(res["verdict"], json.dumps(res["checks"]), json.dumps(pm))
+tmp = os.path.join(q, "s2.json.tmp")
+with open(tmp, "w") as f:
+    json.dump(res, f, indent=1)
+    f.flush()
+    os.fsync(f.fileno())
+os.replace(tmp, os.path.join(q, "s2.json"))
+print("s2.json written")
 E
-log "S2 $(tail -1 "$Q/s2.out")"
-rm -f "$Q"/d_a?.L*.f32 "$Q"/r_p?.*.f32
-log "dump and R f32 files deleted (sha256 in s2.json)"
+# The verdict is the strict check's alone (every prompt, every arm, counts recomputed from the paths), and the raw files
+# go only after it says PASS and both receipts are on disk; on FAIL, a crash or a missing receipt they stay for inspection.
+"$PY" -I "$CK" "$Q" --ref "$R8" --out "$Q/s2_check.json" > "$Q/s2_check.out" 2>&1; cc=$?
+V=$(tail -1 "$Q/s2_check.out"); { [ "$cc" = 0 ] && [ "$V" = PASS ]; } || V=FAIL
+sync
+log "S2 strict check rc=$cc: $V ($(tail -1 "$Q/s2.out"))"
+if [ "$V" = PASS ] && [ -s "$Q/s2.json" ] && [ -s "$Q/s2_check.json" ]; then
+  rm -f "$Q"/d_a?.L*.f32 "$Q"/r_p?.*.f32
+  log "dump and R f32 files deleted after the PASS (sha256 in s2.json)"
+else
+  log "dump and R f32 files kept (strict check $V)"
+fi
 g after
-log "RESULT Q4-11 step 2 verdict $(head -c 4 "$Q/s2.out")"
+log "RESULT Q4-11 step 2 verdict $V"
 log "QUEUE_DONE"
