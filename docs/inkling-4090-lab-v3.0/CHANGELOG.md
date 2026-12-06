@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.213 · 2026-12-06
+
+- **LQ-P00 工具**（fork `b28571f7`）：`astral qwen4-prof` 在一个 session 里分段运行 prefill、decode、propose（挂草稿时）、warm、verify_1 / 2 / 3 / 5 / 8、commit，每段之前空闲 300 ms。`tools/q4/lq_p00_ledger.py` 把 nsys trace 按段、按类归账（测试 4 项）。
+- **冒烟**（探索，不计入判定）：decode 每步 9.74 ms；8 行 verify 每次 27.95 ms，其中 LM head 8.55 ms，是单行的 8 倍；草稿 propose 每次 9.01 ms，其中 LM head 7.48 ms。
+- **合同冻结**：queue 2026-12-06j，检查器为 `tools/q4/lq_p00_check.py`（测试 6 项）。s / l × T1 / T2 / T3，另加 s1d、l1d；A1 / A2 两次生产运行加 B 一次 profile 运行。门只检查账本能否成立：回执一致、A1 与 A2 相差不超过 10%、账本切分无误。
+
 ## v3.0.212 · 2026-12-06
 
 - **LQ-R02 PASS**（queue 2026-12-06i，`tools/q4/results/lq_r02_20261206/`）：
