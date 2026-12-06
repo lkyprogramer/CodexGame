@@ -1,0 +1,112 @@
+{
+ "version": 1,
+ "arch": "sm_89",
+ "block_smem_optin": 101376,
+ "note": "LQ-F04 first contracts (v3.0.204). Fields follow the ISA plan section 8.2; each contract is checked per binary by kernel_contract_check.py against that binary's manifest, nsys traces and fresh evidence runs. Resource numbers come from the manifest of the binary under test, not from this file.",
+ "contracts": [
+  {
+   "id": "KC-01",
+   "op": "GEMV y[slot] = W[id[slot]] x[slot], one warp per row (Gemv::launch_ids -> raw -> GEMV_ENTRY)",
+   "class": "C0",
+   "symbols": {
+    "gemv": [
+     "astral_gemv_bf16",
+     "astral_gemv_nvfp4"
+    ]
+   },
+   "must_not_launch": [
+    "astral_gemv_bf16_rowblock",
+    "astral_gemv_f32_rowblock"
+   ],
+   "shapes": "n rows of k per matrix, slots 1..tmax, ROWS_PER_BLOCK rows per block; MoE inputs replicated by rep_rows and selected by expert id",
+   "dtypes": "x, y f32; W BF16 planes, or NVFP4 planes with FP8 block scales and a per-matrix scale (modelopt layout, GemvType)",
+   "alias": "x and y do not overlap; y[slot][0..n] fully overwritten",
+   "scratch": "none",
+   "resources": "LOCAL 0 and no dynamic shared memory; REG / STACK / SHARED as the manifest records",
+   "numerics": "bitwise: a slot's output does not depend on how many slots share the launch (Session sets Gemv::set_launch_invariant(true))",
+   "phases": [
+    "prefill",
+    "decode",
+    "verify",
+    "commit replay"
+   ],
+   "state": "stateless; reads weights, writes y",
+   "sync": "one stream, no atomics, no inter-block reduction",
+   "fallback": "none in Q4: with launch_invariant off, F32 / BF16 matrices with n * slots < 2048 and k >= 1024 take the block-per-row kernel, which sums in another order (Q4-10a); Q4 runs must not launch it",
+   "covered": "Qwen4 P0 eager Session on sm_89: prefill launches of up to 128 tokens, single-token steps, verify launches of 2..8 rows",
+   "uncovered": "Inkling paths, Q8_0 / MXFP4 GEMV, GEMM (mma) kernels, launches over 128 rows",
+   "evidence": [
+    "manifest",
+    "launch_trace",
+    "launch_txn_bitwise"
+   ]
+  },
+  {
+   "id": "KC-02",
+   "op": "GDN delta-rule update: the recurrent kernel on sm_89",
+   "class": "C0",
+   "symbols": {
+    "qwen": [
+     "astral_qw_gdn_recur"
+    ]
+   },
+   "must_not_launch": [],
+   "shapes": "v_heads x (128 / 32) blocks of 128 threads, any token count; state 128 x 128 f32 per value head",
+   "dtypes": "q, k, v, gates f32; recurrence f32",
+   "alias": "reads the slot's recurrence and writes it in place; output rows per token",
+   "scratch": "none (the chunked / two-pass kernels' scratch is not used on sm_89)",
+   "resources": "per launch static + dynamic shared memory <= block_smem_optin (sm_89 grants 99 KiB per block); LOCAL 0",
+   "numerics": "same arithmetic at every token count (the chunked path is never selected on sm_89)",
+   "phases": [
+    "prefill",
+    "decode",
+    "verify",
+    "commit replay"
+   ],
+   "state": "GDN recurrence of the visit's state slot",
+   "sync": "one stream; launches in visit order",
+   "fallback": "QwenOps::gdn_paths reads MAX_SHARED_MEMORY_PER_BLOCK_OPTIN on first use; the chunked (203,264 B) and two-pass (102,400 / 143,872 B) kernels are enabled only where they fit, so on sm_89 gdn takes the recurrent kernel at every token count. ASTRAL_GDN_RECUR / ASTRAL_GDN_TWOPASS change the choice and must be unset",
+   "covered": "Qwen4 P0 eager Session on sm_89",
+   "uncovered": "devices with a larger opt-in limit (chunked path), the two-pass path",
+   "evidence": [
+    "manifest",
+    "launch_trace",
+    "launch_trace_smem"
+   ]
+  },
+  {
+   "id": "KC-03",
+   "op": "QSA indexer: block scores per query, then top-k block selection",
+   "class": "C0",
+   "symbols": {
+    "qwen4": [
+     "astral_q4_idx_score",
+     "astral_q4_idx_topk"
+    ]
+   },
+   "must_not_launch": [],
+   "shapes": "groups of g queries (g = score buffer rows, 1..tmax) x nbmax completed blocks; top-k over nbmax per query",
+   "dtypes": "query and block keys f32; scores f32; kept block ids i32",
+   "alias": "scores is a scratch shared by the groups of one launch; kept / nkept rows per query",
+   "scratch": "score rows x nbmax f32, capped by score_bytes (INDEXER_SCORE_BYTES 32 MiB by default)",
+   "resources": "LOCAL 0; REG / STACK / SHARED as the manifest records",
+   "numerics": "bitwise: a query's scores and kept blocks do not depend on how many queries share a scoring group",
+   "phases": [
+    "prefill",
+    "decode",
+    "verify",
+    "commit replay"
+   ],
+   "state": "reads the QSA slot's block keys; writes kept rows of the launch",
+   "sync": "one stream; score then top-k per group, groups in order",
+   "fallback": "none; a score cap under one query's row is refused (idx_select error)",
+   "covered": "Qwen4 P0 eager Session on sm_89, positions beyond the dense window (more than block_topk x c)",
+   "uncovered": "P2 FP8 index keys, other block_topk / compression values",
+   "evidence": [
+    "manifest",
+    "launch_trace",
+    "score_groups_bitwise"
+   ]
+  }
+ ]
+}

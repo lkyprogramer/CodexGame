@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.204 · 2026-12-06
+
+- **LQ-F03 状态账本 PASS**（queue 2026-12-06e，`tools/q4/results/f03_ledger_20261206/`）：
+  - **首次严格检查 FAIL**：检查器独立重算 `qsa_kv` 时，K 和 V 只算了一份。修正常量，并加测试把它钉到 Rust 测试的已知值上；在保留的原始文件上复核，判 PASS 后才删除 f32。
+  - **结果**：账本每项都等于 session 的实际 buffer，R 的 sha256 不变。
+  - **显存拆分**：context 395 MiB；权重分配比 catalog 多 251.7 MiB；scratch 被 `workspace_estimate` 低估，tmax 128 时约低 126 MiB。nvidia-smi 峰值等于 end 的已用量。
+- **LQ-F04 首批 KernelContract**：
+  - `tools/q4/kernel_contracts.json`：KC-01 GEMV launch 不变，KC-02 GDN 共享内存上限，KC-03 indexer 分组不变；
+  - `tools/q4/kernel_contract_check.py`、`tools/q4/kernel_contract_queue.sh`（queue 2026-12-06f）、`tests/test_kernel_contract_check.py`。
+
 ## v3.0.203 · 2026-12-06
 
 - **NISA-01 PASS**（queue 2026-12-06d，`tools/q4/results/nisa01_20261206/`）：

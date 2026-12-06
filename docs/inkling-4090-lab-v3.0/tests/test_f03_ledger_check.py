@@ -45,6 +45,18 @@ class Check(unittest.TestCase):
         (self.q / "STATUS").write_text(self.status if status is None else status)
         return fc.check(str(self.q), str(self.r8), rcs)
 
+    def test_release_constants(self):
+        # Pinned to the Rust memory tests (release_plans, plan_states_and_snapshot), not to this module's formula.
+        e = fc.expected(8192, 128, True)
+        self.assertEqual(e["qsa_kv"], 10_240 * 2 * 8192)
+        self.assertEqual(e["gdn_state"], 60 * fc.MIB)
+        self.assertEqual(e["txn_snapshot"], 66_158_592)
+        self.assertEqual(e["ple_history"], 294_912)
+        long = fc.expected(204_800, 1024, False)
+        self.assertEqual(long["indexer_raw_ring"], 10 * 1027 * 128 * 4)
+        self.assertEqual(long["indexer_scores"], 163 * 51_200 * 4)
+        self.assertEqual(long["indexer_block_keys"], 250 * fc.MIB)
+
     def test_legal(self):
         r = self.run_check()
         self.assertEqual(r["verdict"], "PASS", r["errors"])

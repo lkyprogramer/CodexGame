@@ -19,10 +19,11 @@ import hashlib, json, os, re, sys
 
 MIB = 1 << 20
 SCORE_BYTES = 32 * MIB
-# Release constants (Qwen4-35B-A3B, checked by Q4-08 .. Q4-12): QSA layers, K/V heads x head dim, indexer key dim,
-# compression; GDN layers, recurrence bytes (32 x 128 x 128 f32), conv channels (2 x 16 x 128 + 32 x 128) x 3 rows;
-# PLE history 9 rows x 4 streams x 2048.
-N_QSA, KV, IDX, C = 10, 2 * 256, 128, 4
+# Release constants (Qwen4-35B-A3B, checked by Q4-08 .. Q4-12): QSA layers; f16 values per token and layer for K and V
+# (2 (K, V) x 2 heads x 256 = 1,024, the Rust release_plans test's 10,240 values per token over 10 layers); indexer key
+# dim; compression; GDN layers, recurrence bytes (32 x 128 x 128 f32), conv channels (2 x 16 x 128 + 32 x 128) x 3 rows;
+# PLE history 9 rows x 4 streams x 2048. v3.0.204: the first check counted K and V once (KV = 2 x 256), see 07.
+N_QSA, KV, IDX, C = 10, 2 * 2 * 256, 128, 4
 N_GDN, GDN_STATE, GDN_CONV = 30, 32 * 128 * 128 * 4, 8192 * 3 * 4
 PLE = 9 * 4 * 2048 * 4
 SNAPSHOT = N_GDN * (GDN_STATE + GDN_CONV) + PLE
