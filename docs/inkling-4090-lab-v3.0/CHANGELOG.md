@@ -1,5 +1,20 @@
 # 版本变更
 
+## v3.0.199 · 2026-12-06
+
+- **LQ-R00 的 Rust 参考**（fork `56a45457`）：
+  - `ExecutionPlan::looped(core, T)`，额外各遍的状态槽新分配；
+  - `qwen4::loop_ref`：entry、跨遍 mixer、按遍折叠的门，加载时拒收非零 LoRA B 和未知张量；
+  - CLI `qwen4-loop-ref`。
+  - 单测 58 / 58；“状态按权重层共享”的变异会让 2 项测试失败；真实权重冒烟（3 个 token、T2）通过。
+- **真实权重合同冻结**（queue 2026-12-06b，CPU）：
+  - R1：T1 与 trunk 逐字节相同；
+  - R2：anchor-only T2 与 T1 相同；
+  - R3：前段和第 0 遍不变，T2、T3 生效；
+  - N：mul_ref_rms 负对照。
+
+  检查工具为 `tools/q4/lq_r00_ref_check.py`（`tests/test_lq_r00_ref_check.py`，9 项），队列为 `tools/q4/lq_r00_queue.sh`。按 v3.0.198 的规则，判定只来自严格检查，PASS 且回执落盘后才清理。
+
 ## v3.0.198 · 2026-12-06
 
 - **Q4-11 第 2 步 PASS**（queue 2026-12-06a）：取点定为 `NextAttnInput`（配置 id + 1，PLE 与 attention 侧 HC mix 之后的 attention 输入）。合并平均接受数为 4.013 / 2.868 / 2.139 / 1.914（k + 1 的 attention 输入 / 4 流均值 / 漏加 1 / 加两次），3 条提示上 `next_attn_input` 都最高；R 逐位不变，D 链路相同。回执在 `tools/q4/results/q4_11s2_20261206/`。
