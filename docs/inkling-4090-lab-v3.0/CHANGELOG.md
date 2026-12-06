@@ -1,5 +1,19 @@
 # 版本变更
 
+## v3.0.212 · 2026-12-06
+
+- **LQ-R02 PASS**（queue 2026-12-06i，`tools/q4/results/lq_r02_20261206/`）：
+  - R 回归不变；P0 的全部文件与 R01 逐字节相同；
+  - 30 个故障臂全部被查出；
+  - 循环事务的 txn 臂在 T2 / T3、s / l 上都是 0 行不同，4 个故障臂都被查出；快照 88.2 / 113.3 MiB。
+- **复查**：R01 的翻转例外把 16 / 30 个故障臂判成 token 0 处的路由翻转，这些臂仍因 `min_clean` 被查出。登记 **LQ-R02b**：用 CPU 和 GPU 在同一输入上的专家集合与分差证明翻转。合同文字里的运行次数应为 50，不是 58。
+- **核实 GPT 的 Perence × LoopedWSP 方案和四条反馈**（`research/20261206/perence-loopedwsp-plan-review.md`，来源 S74、S75）：
+  - Q4-13 的倍数按返回量更正为 1.263 / 0.903 / 0.674 / 0.804；
+  - 用 sweep 做 k 筛选 [推断]：接受率低的提示用 k = 2–4 更好，草稿的 LM head 应按 k 截断；
+  - 采纳多行 GEMV（先做 LM head）和 state-only commit 的设计、C0 逐位门和采用门；
+  - Q4-13M 默认对 4 条流整体做 hnorm（llama.cpp #33778、vLLM、SGLang），按流的留作对照；
+  - commit 的 fail-stop 缺口只在 `feed_draft` 一处。
+
 ## v3.0.211 · 2026-12-06
 
 - **LQ-R02 实现**（fork `bf431d64`）：
