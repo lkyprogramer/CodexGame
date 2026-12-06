@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.223 · 2026-12-06
+
+- **Q4-14a 合同冻结**（07 的 Q4-14a 卡），queue 2026-12-06o：新二进制 `b2af1707` 与当前默认 `ccdbc53e` 对照，C0。
+  - 输出：selftest 的两项 argmax、X / R 的 sha256、主机贪心与 MTP 的 token 和各轮都必须与已有回执相同。
+  - 速度：每个提示 spec 增益的 5 轮中位数 ≥ 3%，plain 不变慢。
+  - 新增 `tools/q4/q4_14a_check.py`、`tools/q4/q4_14a_queue.sh` 和 `tests/test_q4_14a_check.py`（15 项）。
+
 ## v3.0.222 · 2026-12-06
 
 - **Q4-13M PASS**（queue 2026-12-06n，`tools/q4/results/q4_13m_20261206/`）：
