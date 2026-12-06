@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.205 · 2026-12-06
+
+- **LQ-F04 KC-01–03 PASS**（queue 2026-12-06f，`tools/q4/results/kc_20261206/`）：
+  - 两次 nsys trace 共启动 28 个 kernel，都在 manifest 里；
+  - GDN 只启动了 recurrent kernel（static 共享内存 18,560 B），rowblock GEMV 没有启动；
+  - 两种 score 分组的 8 个导出文件逐字节相同。
+- **LQ-R01 GPU 循环实现**（fork `8d84cc54`、`79dcb766`）：
+  - `Session::new_looped`、`LoopWeights`、3 个新 kernel，`qwen4-gpu --loop --passes`；
+  - 冒烟中 T1 与 trunk 逐字节相同；
+  - 合同在 R00 出结果后冻结。
+
 ## v3.0.204 · 2026-12-06
 
 - **LQ-F03 状态账本 PASS**（queue 2026-12-06e，`tools/q4/results/f03_ledger_20261206/`）：
