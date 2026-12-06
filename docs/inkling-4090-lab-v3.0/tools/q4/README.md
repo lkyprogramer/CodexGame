@@ -94,6 +94,9 @@
   - [q4_14c_prompts.py](q4_14c_prompts.py) 从 XM E3 生成两条长提示（e3_8k、e3_12k），队列核对其 sha256。
   - [q4_14c_check.py](q4_14c_check.py) 复用 Q4-14a / Q4-14b 的 K、X、R、M 检查，另外核对 12 项 sorted selftest，S、P 两组 off / on 回执的 `moe_sort` 字段、token 和各轮；按中位数判速度：l 和两条长提示的 plain prefill ≥ 10%，decode ≥ −1%。
   - 判定只来自这个检查；PASS 且 `q14c.json` 落盘后才删除 f32。测试为 [test_q4_14c_check.py](../../tests/test_q4_14c_check.py)。v3.0.227 PASS，结果在 [results/q4_14c_20261206](results/q4_14c_20261206/q14c.json)。
+- **Q4-14d P1 张量核 prefill（v3.0.228，见 07 的 Q4 行）**：[q4_14d_queue.sh](q4_14d_queue.sh)，即 queue 2026-12-06r。
+  - [q4_14d_check.py](q4_14d_check.py) 复用 Q4-14a–Q4-14c 的 K、X、R、M 检查，另外核对 15 项 TF32 与 6 项 P1 路由专家 selftest，S、P 两组 p0 / p1 回执的 `p1_prefill` 字段、token 和各轮，以及 E1 两次 `xm-score`（p0 与 Q4-09 逐位相同；按组的 NLL 比值与合并比值的配对 bootstrap 上界）。速度按 3 轮中位数判：l 和两条长提示的 prefill 倍数，以及 plain decode。
+  - 判定只来自这个检查；PASS 且 `q14d.json` 落盘后才删除 f32。测试为 [test_q4_14d_check.py](../../tests/test_q4_14d_check.py)。
 - **LQ-P00 profile 账本（v3.0.213，见 07 的 LQ 行）**：[lq_p00_queue.sh](lq_p00_queue.sh)，即 queue 2026-12-06j。v3.0.214 修正检查器后复核 PASS（`warm` 只报告、不计入门），结果在 [results/lq_p00_20261206](results/lq_p00_20261206/ledger.md)。
   - `astral qwen4-prof` 分段运行；[lq_p00_ledger.py](lq_p00_ledger.py) 按 nsys 的空档切段，按类归账；[lq_p00_check.py](lq_p00_check.py) 核对回执、A1 / A2 的可重复性和账本切分，并输出 `p00.json` 与 `ledger.md`。
   - 判定只来自这个检查；PASS 且回执落盘后才删除 nsys 的产物。测试为 [test_lq_p00_ledger.py](../../tests/test_lq_p00_ledger.py) 和 [test_lq_p00_check.py](../../tests/test_lq_p00_check.py)，其中包括队列尾部在 bash 里实跑。

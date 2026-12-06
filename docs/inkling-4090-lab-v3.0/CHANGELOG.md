@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.228 · 2026-12-06
+
+- **Q4-14d 合同冻结**（queue 2026-12-06r；`tools/q4/q4_14d_queue.sh`、`q4_14d_check.py`、`tests/test_q4_14d_check.py`）：
+  - 同一二进制 `astral-q4-540838b5` 上，P0 与 P1（`ASTRAL_P1_PREFILL=all`）各跑 S、两条长提示和 XM E1 全部 283 项。
+  - 质量门：每组 NLL 之比在 1 ± 1% 内，合并比值的配对 bootstrap 95% 上界 ≤ 1.0025。速度门：l、e3_8k、e3_12k 的 prefill 中位数至少快 1.7 倍，plain decode 不慢 1% 以上。
+  - 第二次 E1 子集探索（java、zh、e1l 共 36 项）：各组比值 0.995–1.003，P0 仍与 Q4-09 逐位相同。
+- 删除 4090 上 Q4-14d 的 nsys 产物（kernel 汇总已记入 07）。
+
 ## v3.0.227 · 2026-12-06
 
 - **Q4-14c PASS**（queue 2026-12-06q，`tools/q4/results/q4_14c_20261206/`）：
