@@ -1,0 +1,89 @@
+commit=dfeb0c6b95cd54e085eadbea11df861a71583984
+fmt=0
+clippy=0
+diag crates/kernels-src/=0
+diag crates/kernels/=12
+diag crates/model/=15
+diag crates/cli/=1
+diag crates/testing/=2
+diag crates/api/=0
+warning: the loop variable `i` is used to index `VALS`
+   --> crates/quant/src/lib.rs:680:14
+    |
+680 |     for i in 1..8 {
+    |              ^^^^
+    |
+note: for this index operation
+--
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> crates/quant/src/lib.rs:713:8
+    |
+713 |     if scales.iter().any(|&e| e == 0xff) {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `scales.contains(&0xff)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contains
+--
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/quant/src/lib.rs:864:37
+    |
+864 |     for (blk, (src, dst)) in packed.chunks_exact(16).zip(qs.chunks_exact_mut(16)).enumerate() {
+    |                                     ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<16>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: using `chunks_exact_mut` with a constant chunk size
+   --> crates/quant/src/lib.rs:864:61
+    |
+864 |     for (blk, (src, dst)) in packed.chunks_exact(16).zip(qs.chunks_exact_mut(16)).enumerate() {
+    |                                                             ^^^^^^^^^^^^^^^^^^^^
+    |
+help: consider using `as_chunks_mut::<16>()` instead
+--
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/quant/src/lib.rs:973:23
+    |
+973 |     for (b, blk) in x.chunks_exact(16).enumerate() {
+    |                       ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<16>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: using `chunks_exact` with a constant chunk size
+    --> crates/quant/src/lib.rs:1147:18
+     |
+1147 |     for blk in x.chunks_exact(64) {
+     |                  ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<64>().0`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: using `chunks_exact` with a constant chunk size
+    --> crates/quant/src/lib.rs:1225:18
+     |
+1225 |     for blk in x.chunks_exact(32) {
+     |                  ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<32>().0`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: `astral-quant` (lib) generated 7 warnings (run `cargo clippy --fix --lib -p astral-quant -- ` to apply 5 suggestions)
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/loader/src/safetensors.rs:116:24
+    |
+116 |             "F32" => b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect(),
+    |                        ^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<4>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/loader/src/safetensors.rs:117:25
+    |
+117 |             "BF16" => b.chunks_exact(2).map(|c| f32::from_bits((u16::from_le_bytes([c[0], c[1]]) as u32) << 16)).collect(),
+    |                         ^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<2>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/loader/src/safetensors.rs:118:24
+    |
+118 |             "F16" => b.chunks_exact(2).map(|c| astral_quant::f16_to_f32(u16::from_le_bytes([c[0], c[1]]))).collect(),
+    |                        ^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<2>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks

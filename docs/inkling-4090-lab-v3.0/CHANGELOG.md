@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.241 · 2026-12-07
+
+- **M2b 冒烟**（[结果](tools/q4/results/q4_17de_smoke_20261207/)，07 的 Q4-17 卡）：
+  - arena 省 246 MiB，草稿 Q8_0 省 238 MiB，所有 spec 都等于 plain。
+  - 带 DFlash2 的 204,800 装得下，余 500.5 MiB（目标 512），spec 5.61 ms/token。
+- **Q4-17f**（fork `74605e1`，未构建）：草稿改用 session 的 kernel 模块，并在开启 arena 时也放进 arena；数值不变。冒烟脚本 [q4_17f_smoke.sh](tools/q4/q4_17f_smoke.sh) 同时用 nsys 剖析 P1 prefill。
+- **GPT 第三轮反馈核实**：
+  - 数字与 xb01.json 一致。差距在 prefill：1K 时 prefill 就慢 3.1 倍。M4 第 0 步定为 P1 prefill 热点表。
+  - 官方 MTP 权重更新已核实（主干张量抽样相同），登记为 M2b 之后的草稿对照。
+
 ## v3.0.240 · 2026-12-07
 
 - **XB-01 第 1 + 2 轮**（queue 2026-12-07f，[报告](tools/q4/results/xb01_20261207f/xb01.md)，07 的 XB-01 卡）：两个引擎走同一个 HTTP 客户端，速度矩阵的 150 个请求全部有效。
