@@ -9,8 +9,10 @@ cases.json: a list of {"tag", "ids" (path of space separated token ids), "max_to
 spreads over all cases. Every request: prompt = the ids, temperature 0, ignore_eos, stream with usage. One json line
 per request: tag, round, speculative, prompt_tokens, completion_tokens, status, ttft_s (send to the first text),
 decode_s (first to last text), decode_ms_per_token ((decode_s) / (completion_tokens - 1)), e2e_s, output_bytes,
-t_send / t_end (unix seconds, for the memory samples), finish, and the server's request id.
+text_sha256 (v3.0.245: of the streamed text, so runs can be compared without keeping it), t_send / t_end (unix
+seconds, for the memory samples), finish, and the server's request id.
 """
+import hashlib
 import json
 import sys
 import time
@@ -71,7 +73,8 @@ def run(url, cases, out):
                                 "completion_tokens": n, "t_send": s["t_send"], "t_end": s["t_end"], "e2e_s": s["t_end"] - s["t_send"],
                                 "ttft_s": None if s["first"] is None else s["first"] - s["t_send"],
                                 "decode_s": None if s["first"] is None else s["last"] - s["first"],
-                                "output_bytes": len(s["text"].encode("utf-8"))})
+                                "output_bytes": len(s["text"].encode("utf-8")),
+                                "text_sha256": hashlib.sha256(s["text"].encode("utf-8")).hexdigest()})
                     if n and n > 1 and s["first"] is not None:
                         row["decode_ms_per_token"] = 1e3 * (s["last"] - s["first"]) / (n - 1)
                 except Exception as e:  # noqa: BLE001 (a failed request is a row, the report decides)

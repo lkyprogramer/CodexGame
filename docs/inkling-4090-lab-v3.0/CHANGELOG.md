@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.245 · 2026-12-07
+
+- **M2b 合同冻结**（07 的 Q4-17 一节；[队列](tools/q4/q4_17_m2b_queue.sh)，[检查器](tools/q4/q4_17_m2b_check.py)，单测 14 / 14）：
+  - 配置 kad（fork `74605e1`）。
+  - 门：短提示上与 M2a 二进制做逐 token、逐轮的 C0 对照；带 DFlash2 的四档容量，每档余量 ≥ 512 MiB，plain 与 M2a 逐 token 相同；草稿 Q8_0 的接受率；服务层在 204,800 带草稿时的余量，以及 spec 与 plain 输出相同。
+  - queue 2026-12-07g 运行中。
+- [xb01_client.py](tools/q4/xb01_client.py) 每个请求多记一个 `text_sha256`。
+
 ## v3.0.244 · 2026-12-07
 
 - **M4 第 0b 步 tmax 扫描**（[结果](tools/q4/results/m4_tmax_scan_20261207/)，07 的 M4 一节）：
