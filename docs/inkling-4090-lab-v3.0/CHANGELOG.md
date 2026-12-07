@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.234 · 2026-12-07
+
+- **Q4-15 PASS**（queue 2026-12-07d，fork `bdd8b016`，[结果](tools/q4/results/q4_15_20261207d/q15.json)）：
+  - G0–G7 全部通过。a1–a3 与 l 的 spec、plain（带草稿与不带草稿两个实例）都与 CLI 逐 token 相同。
+  - 取消在断开后 0.33 s 生效；服务层的每 token 开销在 0.5% 以内；工具 3 个场景都完成。
+  - Qwen4 有了与 Inkling 相同的 HTTP 服务接口，XB-01 第 1 轮可以开始。
+- **Q4-17a 冒烟第一次构建失败**：`attach_mtp` 构造 `Load` 时漏了新字段 `dense_q8`（MTP 草稿按设计保持 BF16，补 `false`）；selftest 新增代码有一处 clippy 警告，一并改掉。修复为 fork `a2c836b9`（未推送），冒烟重跑。
+- 新增 [q4_precheck.sh](tools/q4/q4_precheck.sh)：在 4090 的非计时阶段对一个 fork 提交跑 `cargo fmt --check` 和 5 个 crate 的 clippy（build.rs 会编译全部 .cu），按 crate 统计诊断。fork 代码进入冒烟或计时队列前先跑它。
+- 07 的 Q4-15 合同中有一行列表项被拼到了上一行末尾，已拆开。
+
 ## v3.0.233 · 2026-12-07
 
 - **Q4-15：queue 2026-12-07c 判 FAIL（G0）**（[记录](tools/q4/results/q4_15_20261207c/STATUS)）。655ddf94 的 astral-api 编译不过，原因有三：三处文档注释里写了真换行、一个测试的 `json!` 多一个 `}`、一个测试仍用旧字段构造 `App`；另有两处不符合 rustfmt。
