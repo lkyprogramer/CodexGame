@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # XB-01 amendment (v3.0.240): Inkling's needle rerun with T44's answer budget. The first HI (queue 2026-12-07f) used
-# max_tokens 64: with effort "none" Inkling still writes reasoning first, so 25 of 28 answers were cut before the final
-# content (the key was in the reasoning in 24). Same server (--no-draft --ctx 205824), tool, cases and keys as HI; only
+# max_tokens 64: with effort "none" Inkling still writes reasoning first, so 27 of 28 answers were cut at 64 tokens (2
+# of them after the key was already in the content; the key was in the content or reasoning in 24). Same server (--no-draft --ctx 205824), tool, cases and keys as HI; only
 # --max-tokens 1024 (T44's value; Qwen4's 49 needle answers all ended with "stop" after about 5 tokens, so its 64-token
 # budget did not bind). Waits (up to 3 h) until the M2b smoke (q4_17de_smoke.sh) is not running; one GPU job, guard
 # before and after; then the XB-01 report again with HI2 (xb01_v2.json / .md).
