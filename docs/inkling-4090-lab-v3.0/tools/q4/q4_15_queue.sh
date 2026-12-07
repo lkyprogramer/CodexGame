@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Queue 2026-12-07c (v3.0.232; 2026-12-07b stopped at its build step, see the card): Q4-15 serve-qwen4 (contract: docs/07_tasks.md, card "Q4 plain milestone", Q4-15 G0-G7).
+# Queue 2026-12-07d (v3.0.233; 2026-12-07b stopped at its build step, 2026-12-07c failed G0 on compile errors, see the card): Q4-15 serve-qwen4 (contract: docs/07_tasks.md, card "Q4 plain milestone", Q4-15 G0-G7).
 # One GPU job at a time: the GPU must be idle before each server, guard runs before and after each; nvidia-smi
 # samples memory every 100 ms while a server runs. Servers run P0 with the default flags (CUDA_MODULE_LOADING=EAGER,
 # ASTRAL_* unset) and log receipts to ASTRAL_REQUEST_LOG.
@@ -9,10 +9,10 @@
 #   N  serve-qwen4 --no-draft --ctx 24576 (127.0.0.1:8032); q4_15_e2e.py B on a 20,000-token prompt (e3_12k repeated)
 #   V  q4_15_check.py against queue 2026-12-07a's S runs (same session code at 345c1629); the verdict is its alone
 # Needs queue 2026-12-07a finished (its S runs and prompt ids are the references).
-# usage (from $LAB): setsid bash scratch/queue_20261207c.sh <package commit> <fork commit, full>
+# usage (from $LAB): setsid bash scratch/queue_20261207d.sh <package commit> <fork commit, full>
 set -u
 source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
-Q="$LAB/runs/queue_20261207c"; [ -e "$Q" ] && { echo "queue dir exists" >&2; exit 1; }; mkdir -p "$Q"
+Q="$LAB/runs/queue_20261207d"; [ -e "$Q" ] && { echo "queue dir exists" >&2; exit 1; }; mkdir -p "$Q"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$Q/STATUS"; }
 PC=${1:?package commit}; FC=${2:?fork commit}
 F="$LAB/runs/q4/bin/astral-q4-${FC:0:8}"; Q7A="$LAB/runs/queue_20261207a"

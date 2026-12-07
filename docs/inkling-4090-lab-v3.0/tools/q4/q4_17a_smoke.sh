@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Q4-17a D0 smoke (exploration only, no verdict; v3.0.232): the dense trunk in Q8_0 (ASTRAL_Q4_DENSE=q8, arm q) against
 # the matrices as released (unset, arm b), both with ASTRAL_P1_PREFILL=all. The numbers set the Q4-17a contract's
-# thresholds; nothing here changes a default. Waits (up to 4 h) for queue 2026-12-07c's RESULT line, then builds fork $2
+# thresholds; nothing here changes a default. Waits (up to 4 h) for queue 2026-12-07d's RESULT line, then builds fork $2
 # from scratch/q4r_17a.bundle in src/q4m0 (nice, release only, non-timed), then one GPU job at a time, guard before
 # and after each, nvidia-smi memory every 100 ms; CUDA_MODULE_LOADING=EAGER, other ASTRAL_ switches unset:
 #   K  F selftest (adds the astral_gemm_q8_0_tf32 cases)
@@ -14,13 +14,13 @@ source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
 Q="$LAB/runs/q4/q417a_smoke"; [ -e "$Q" ] && { echo "dir exists" >&2; exit 1; }; mkdir -p "$Q"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$Q/STATUS"; }
 PC=${1:?package commit}; FC=${2:?F commit}
-F="$LAB/runs/q4/bin/astral-q4-${FC:0:8}"; Q7A="$LAB/runs/queue_20261207a"; Q7B="$LAB/runs/queue_20261207c"
+F="$LAB/runs/q4/bin/astral-q4-${FC:0:8}"; Q7A="$LAB/runs/queue_20261207a"; Q7B="$LAB/runs/queue_20261207d"
 Q409="$LAB/runs/q4/q409_20261205T072032Z"; LP="$LAB/runs/q4/long_prompts"
 M="$MODELS/qwen4/radixark-qwen4-35b-a3b-nvfp4@7d83fac"; D="$MODELS/qwen4/radixark-qwen4-35b-a3b-dflash2@cb9d9b2"
 cd "$LAB" || exit 1
-log "package $PC; F $FC; waiting for queue 2026-12-07c"
+log "package $PC; F $FC; waiting for queue 2026-12-07d"
 for _ in $(seq 1 480); do grep -q "^.* RESULT " "$Q7B/STATUS" 2>/dev/null && break; sleep 30; done
-grep -q "^.* RESULT " "$Q7B/STATUS" 2>/dev/null || { log "queue 2026-12-07c has no RESULT"; exit 1; }
+grep -q "^.* RESULT " "$Q7B/STATUS" 2>/dev/null || { log "queue 2026-12-07d has no RESULT"; exit 1; }
 sleep 60
 bash scratch/safe_io.sh || { log "timing phase: not building"; exit 1; }
 git -C src/astral fetch -q "$LAB/scratch/q4r_17a.bundle" +q4-m0:refs/heads/q4-m0 || { log "fetch failed"; exit 1; }

@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.233 · 2026-12-07
+
+- **Q4-15：queue 2026-12-07c 判 FAIL（G0）**（[记录](tools/q4/results/q4_15_20261207c/STATUS)）。655ddf94 的 astral-api 编译不过，原因有三：三处文档注释里写了真换行、一个测试的 `json!` 多一个 `}`、一个测试仍用旧字段构造 `App`；另有两处不符合 rustfmt。
+  - 修复为 fork `bdd8b016`。重跑前在 4090 的非计时阶段手动跑过 check、clippy、fmt 和 api 测试（28 / 28）。
+  - 以 queue 2026-12-07d 重跑，门不变；G0 全部为 0，selftest 190 / 190。
+- Q4-17a 的提交改基到 `bdd8b016` 之上（fork `a1ca36e6`），冒烟排在 07d 之后。
+
 ## v3.0.232 · 2026-12-07
 
 - **Q4-14e PASS**（queue 2026-12-07a，[结果](tools/q4/results/q4_14e_20261207/q14e.json)）：
