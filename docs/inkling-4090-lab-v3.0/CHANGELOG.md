@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.246 · 2026-12-07
+
+- **M2b PASS**（queue 2026-12-07g，[结果](tools/q4/results/q4_17_m2b_20261207g/)）：
+  - G0–G4 全过：k、ka、kad 在短提示上逐 token、逐轮相同；带 DFlash2 的四档 plain 与 M2a 逐 token 相同，spec 等于 plain，204,800 余 528.5 MiB；草稿 Q8_0 的接受率比值 1.000；服务层 16 个请求全部通过，nvidia-smi 峰值余 527.7 MiB。
+  - XB-01 补上 Qwen4 在 163,840 / 204,800 的 spec 格。204,800（同 token 数）：spec 5.28 ms/token（Inkling 5.57），plain 8.44（Inkling 11.72），TTFT 129.78 s（Inkling 34.45）。
+- **M4 实现**（07 的 M4 一节；fork `q4-m0` 本地提交，都是 C0，selftest 逐位对照旧 kernel）：A1 只上传本次 launch 的行；A2 稀疏 reader 按 128 行 launch，工作区逐项核对（每 token 约 1,238 KB，原估计漏了 split 工作区）；B / B2 indexer 打分按行分块并用 reduce-scatter；D FP8 稀疏 reader 按 KV 头共享 K/V。
+- 冒烟：[q4_m4ab_smoke.sh](tools/q4/q4_m4ab_smoke.sh)（A1 + A2 + B）与 [q4_m4bd_smoke.sh](tools/q4/q4_m4bd_smoke.sh)（B2 + D）依次排队，只探索不判定。
+
 ## v3.0.245 · 2026-12-07
 
 - **M2b 合同冻结**（07 的 Q4-17 一节；[队列](tools/q4/q4_17_m2b_queue.sh)，[检查器](tools/q4/q4_17_m2b_check.py)，单测 14 / 14）：
