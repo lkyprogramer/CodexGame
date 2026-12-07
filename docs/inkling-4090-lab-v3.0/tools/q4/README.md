@@ -111,6 +111,7 @@
   - [q4_17_d0b.sh](q4_17_d0b.sh)：阈值探索，结果 [results/q4_17_d0b_20261207/](results/q4_17_d0b_20261207/)。
   - [q4_17_m2a_queue.sh](q4_17_m2a_queue.sh)（queue 2026-12-07e）与 [q4_17_m2a_check.py](q4_17_m2a_check.py)（单测 [test_q4_17_m2a_check.py](../../tests/test_q4_17_m2a_check.py)）。
   - [q4_nll_compare.py](q4_nll_compare.py)、[q4_needle.py](q4_needle.py)、[q4_kept_recall.py](q4_kept_recall.py)，单测在 tests/ 下同名。
+  - XB-01（v3.0.237）：[xb01_queue.sh](xb01_queue.sh)（queue 2026-12-07f）、[xb01_client.py](xb01_client.py)（同一个流式客户端测两个引擎）、[xb01_inputs.py](xb01_inputs.py)（相同 token 数 / 相同文本的输入）、[xb01_bpb.py](xb01_bpb.py)（同窗口 E1 bpb）、[xb01_report.py](xb01_report.py)（有效性与表格）。单测 [test_xb01.py](../../tests/test_xb01.py)、[test_xb01_bpb.py](../../tests/test_xb01_bpb.py)。
 - **LQ-P00 profile 账本（v3.0.213，见 07 的 LQ 行）**：[lq_p00_queue.sh](lq_p00_queue.sh)，即 queue 2026-12-06j。v3.0.214 修正检查器后复核 PASS（`warm` 只报告、不计入门），结果在 [results/lq_p00_20261206](results/lq_p00_20261206/ledger.md)。
   - `astral qwen4-prof` 分段运行；[lq_p00_ledger.py](lq_p00_ledger.py) 按 nsys 的空档切段，按类归账；[lq_p00_check.py](lq_p00_check.py) 核对回执、A1 / A2 的可重复性和账本切分，并输出 `p00.json` 与 `ledger.md`。
   - 判定只来自这个检查；PASS 且回执落盘后才删除 nsys 的产物。测试为 [test_lq_p00_ledger.py](../../tests/test_lq_p00_ledger.py) 和 [test_lq_p00_check.py](../../tests/test_lq_p00_check.py)，其中包括队列尾部在 bash 里实跑。

@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.237 · 2026-12-07
+
+- **XB-01 第 1 + 2 轮合同冻结**（07 的 Q4 普通里程碑卡），queue 2026-12-07f：[xb01_queue.sh](tools/q4/xb01_queue.sh)。M2a 结束且检查器给出 RESULT PASS 后才开始。
+  - Inkling 主二进制（`2231cb1`，生产默认）与 Qwen4 F `3f825885`（P1 + 稠密 Q8_0 + FP8 K/V）都走 HTTP 服务，用同一个流式客户端 [xb01_client.py](tools/q4/xb01_client.py)：256 个输出 token，ignore_eos，3 轮交错。
+  - 两个矩阵（[xb01_inputs.py](tools/q4/xb01_inputs.py)，[manifest](tools/q4/results/xb01_inputs/manifest.json)）：相同 token 数，以及相同文本（Inkling 前 L 个 id 的文本），档位 1K – 204,800。
+  - 质量：needle 用 M2a 的同一组 28 例；E1 bpb 在 283 个共有窗口上比较（[xb01_bpb.py](tools/q4/xb01_bpb.py)）。
+  - 报告 [xb01_report.py](tools/q4/xb01_report.py) 只检查有效性、出表，不设速度门。单测：[test_xb01.py](tests/test_xb01.py) 3 / 3（假流式服务端），[test_xb01_bpb.py](tests/test_xb01_bpb.py) 2 / 2。
+- **E1 bpb 预览**（[bpb_p1.json](tools/q4/results/xb01_preview_20261207/bpb_p1.json)，Qwen4 用 06r 的 P1 臂，BF16）：en、zh 与 Inkling 的差在 ±0.01 bpb 内，区间含 0；java、py 各差 +0.0042，区间不含 0。
+
 ## v3.0.236 · 2026-12-07
 
 - **Q4-17a 冒烟**（F `a2c836b9`，[结果](tools/q4/results/q4_17a_smoke_20261207/summary.json)）：稠密 Q8_0 使 plain decode 快 16–21%，峰值少 1,746 MiB；spec 却变慢（草稿 5.05、verify 20.2 ms/轮），因为 2–8 行的 Q8_0 GEMV 没有共享矩阵读取。E 段第一次漏了 XM 身份变量（[q4_17a_smoke_e.sh](tools/q4/q4_17a_smoke_e.sh) 补跑）；E1 前 40 项 NLL 之比 1.0018（95% 区间 1.0000–1.0036）。
