@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Queue 2026-12-07b (v3.0.231): Q4-15 serve-qwen4 (contract: docs/07_tasks.md, card "Q4 plain milestone", Q4-15 G0-G7).
+# Queue 2026-12-07c (v3.0.232; 2026-12-07b stopped at its build step, see the card): Q4-15 serve-qwen4 (contract: docs/07_tasks.md, card "Q4 plain milestone", Q4-15 G0-G7).
 # One GPU job at a time: the GPU must be idle before each server, guard runs before and after each; nvidia-smi
 # samples memory every 100 ms while a server runs. Servers run P0 with the default flags (CUDA_MODULE_LOADING=EAGER,
 # ASTRAL_* unset) and log receipts to ASTRAL_REQUEST_LOG.
@@ -9,10 +9,10 @@
 #   N  serve-qwen4 --no-draft --ctx 24576 (127.0.0.1:8032); q4_15_e2e.py B on a 20,000-token prompt (e3_12k repeated)
 #   V  q4_15_check.py against queue 2026-12-07a's S runs (same session code at 345c1629); the verdict is its alone
 # Needs queue 2026-12-07a finished (its S runs and prompt ids are the references).
-# usage (from $LAB): setsid bash scratch/queue_20261207b.sh <package commit> <fork commit, full>
+# usage (from $LAB): setsid bash scratch/queue_20261207c.sh <package commit> <fork commit, full>
 set -u
 source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
-Q="$LAB/runs/queue_20261207b"; [ -e "$Q" ] && { echo "queue dir exists" >&2; exit 1; }; mkdir -p "$Q"
+Q="$LAB/runs/queue_20261207c"; [ -e "$Q" ] && { echo "queue dir exists" >&2; exit 1; }; mkdir -p "$Q"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$Q/STATUS"; }
 PC=${1:?package commit}; FC=${2:?fork commit}
 F="$LAB/runs/q4/bin/astral-q4-${FC:0:8}"; Q7A="$LAB/runs/queue_20261207a"
@@ -31,7 +31,16 @@ done
 "$PY" -I -c 'import sys; v = open(sys.argv[1]).read().split(); print(" ".join((v * 2)[:20000]))' "$Q7A/e3_12k.ids" > "$Q/long20k.ids"
 [ "$(wc -w < "$Q/long20k.ids")" = 20000 ] || { log "long prompt not built"; log "RESULT not run"; exit 1; }
 log "package $PC; fork $FC; checker $(sha256sum "$S/q4_15_check.py" | cut -c1-16); fixtures $(sha256sum "$S/q4_15_fixtures.json" | cut -c1-16)"
-bash "$S/q4_15_build.sh" "$FC" "$Q" > "$Q/build.out" 2>&1; brc=$?
+# safe_io.sh refuses while any queue script runs, this one included: the build is this queue's first step, so it
+# checks instead that no other queue script runs.
+# (By session: this queue was started with setsid, and its own subshells share its session and command line.)
+mysid=$(ps -o sid= -p $$ | tr -d ' '); other=0
+for p in $(pgrep -f '^bash scratch/queue_2026120[0-9]'); do
+  sid=$(ps -o sid= -p "$p" 2>/dev/null | tr -d ' ')
+  [ -z "$sid" ] || [ "$sid" = "$mysid" ] || other=1
+done
+[ "$other" = 0 ] || { log "another queue is running"; log "RESULT not run"; exit 1; }
+Q4_BUILD_IN_QUEUE=1 bash "$S/q4_15_build.sh" "$FC" "$Q" > "$Q/build.out" 2>&1; brc=$?
 log "B rc=$brc $(tr '\n' ' ' < "$Q/build.txt" 2>/dev/null)"
 [ -x "$F" ] || { log "no binary $F"; log "RESULT FAIL build"; exit 1; }
 log "binary $(sha256sum "$F" | cut -c1-16)"

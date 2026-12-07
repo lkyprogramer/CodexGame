@@ -1,5 +1,22 @@
 # 版本变更
 
+## v3.0.232 · 2026-12-07
+
+- **Q4-14e PASS**（queue 2026-12-07a，[结果](tools/q4/results/q4_14e_20261207/q14e.json)）：
+  - `hc_mix` 按 token 分块后，P1 prefill 快 14.6–14.8%（l 3,560 → 3,037 ms，e3_12k 6,981 → 5,961 ms），P0 快 7.6–7.8%。
+  - decode 不变，输出逐位不变，默认二进制改为 `astral-q4-345c1629`。
+- **queue 2026-12-07b 未运行**：构建步调用的 `safe_io.sh` 把队列自己算作计时阶段，没有编译代码，也没有执行任何门。
+  - 修复：队列内构建设 `Q4_BUILD_IN_QUEUE=1` 跳过 `safe_io.sh`；队列按 session 检查是否有别的队列在运行。
+  - 以 queue 2026-12-07c 重跑 Q4-15，门不变。
+- **Q4-17 第 0 步投影账**：新增 [q4_17_budget.py](tools/q4/q4_17_budget.py) 和测试；只对已有回执做算术。
+  - 现状带 DFlash2 的上限是 31,172 token，不带草稿是 73,275 token。
+  - 要在带草稿、留 512 MiB 余量的条件下到 206,848，需要 FP8 K/V、稠密 Q8_0、FP8 block keys 和权重 arena 四项都做到；再做草稿 Q8 可到 242K。
+  - memory.rs 的总显存常量比 `cuMemGetInfo` 多算 454 MiB。
+- **Q4-17a 稠密 Q8_0**（fork `3b84103c`，未编译）：
+  - `ASTRAL_Q4_DENSE=q8` 把 GDN、QSA、shared expert、PLE 投影和 lm_head 转为 Q8_0；
+  - 新增 `astral_gemm_q8_0_tf32`，每个 Q8_0 块的 int8 部分和乘 scale 后累加，激活与 P1 一样舍入到 TF32；
+  - 新增 selftest 15 项。D0 冒烟脚本 [q4_17a_smoke.sh](tools/q4/q4_17a_smoke.sh) 排在 07c 之后。
+
 ## v3.0.231 · 2026-12-07
 
 - **按 GPT 第二轮反馈调整计划**（[核实 §8](research/20261207/routing-foundation-review.md)）。先核对了它引用的台账事实：124 KiB 长窗只有 36,690–55,338 个 token；200K 指 204,800 个输入 token。然后在 07 的"Q4 普通里程碑"卡上做了以下改动：

@@ -12,7 +12,9 @@ set -u
 source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
 cd "$LAB" || exit 1
 C=${1:?commit}; O=${2:?out dir}
-bash scratch/safe_io.sh || { echo "timing phase: not building"; exit 2; }
+# Called by a queue as its first step (Q4_BUILD_IN_QUEUE=1, the queue has checked that no other queue runs), or by hand
+# outside any timed phase.
+[ "${Q4_BUILD_IN_QUEUE:-}" = 1 ] || bash scratch/safe_io.sh || { echo "timing phase: not building"; exit 2; }
 git -C src/astral fetch -q "$LAB/scratch/q4r.bundle" +q4-m0:refs/heads/q4-m0 || exit 1
 git -C src/q4m0 reset -q --hard && git -C src/q4m0 clean -fdq crates && git -C src/q4m0 checkout -q --detach "$C" || exit 1
 export CARGO_TARGET_DIR="$LAB/build/q4m0-target" ASTRAL_CUDA_ARCHS=89 NVCC="$LAB/toolchains/cuda-12.8/bin/nvcc" CUDA_PATH="$LAB/toolchains/cuda-12.8" PATH="$LAB/toolchains/cuda-12.8/bin:$PATH"
