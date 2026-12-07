@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
-# M4-A1 smoke (exploration only, no verdict; v3.0.245). F = fork $2 (196abb0, on 74605e1): Session::upload builds and
-# copies only the launch's rows of embedding and PLE input instead of tmax rows (the MTP input path likewise). The tmax
-# scan (v3.0.244) found plain decode growing about 1 us per tmax row (8,192: 7.30 -> 8.16 ms/token, tmax 128 -> 1024).
+# M4-A1 + A2 smoke (exploration only, no verdict; v3.0.245; replaces the A1-only smoke, withdrawn before it ran). F =
+# fork $2 (99a50bf: 196abb0 A1 + 99a50bf A2, on 74605e1). Both keep every output bit:
+#   A1  Session::upload builds and copies only the launch's rows of embedding and PLE input instead of tmax rows (the
+#       MTP input path likewise). The tmax scan (v3.0.244) found plain decode growing about 1 us per tmax row.
+#   A2  the sparse attention reader runs in 128-row launches, so its split workspace (about 545 KB per row) holds 128
+#       rows instead of tmax; the two-pass GDN scratch (about 41 KB per row) only with ASTRAL_GDN_TWOPASS.
+# Decode speed changes are A1's, memory changes A2's.
 # Waits (up to 3 h) for queue 2026-12-07g (M2b) to finish; then non-timed: q4_precheck.sh, the release build of F from
-# scratch/q4r_a1.bundle, the qwen4 model unit tests; then one GPU job at a time, guard before and after each, nvidia-smi
+# scratch/q4r_a2.bundle, the qwen4 model unit tests; then one GPU job at a time, guard before and after each, nvidia-smi
 # memory every 100 ms, CUDA_MODULE_LOADING=EAGER, other ASTRAL_ switches unset. Arms as M2b (k = P1 + dense Q8_0 + FP8
 # K / V): ka = k + ASTRAL_Q4_ARENA=1 (draft none), kad = ka + ASTRAL_Q4_DRAFT=q8 with DFlash2.
 #   K  selftest (one new case: prefix copy)
 #   S  a1 a2 a3 l, qwen4-spec --n 192, kad, tmax 128: compared with M2b's S_<p>_kad token for token, round for round
 #   L  doc_204800, kad, --n 256, tmax 128: compared with M2b's L_204800_kad likewise
-#   T  plain, ka, --n 64: T17's 8,192 and 65,536 prefixes at tmax 128 and 1024; 204,800 at tmax 512
-#   C  cmp.txt: the comparisons; plain decode ms/token per length and tmax, beside the scan's (old binary)
-# usage (from $LAB): (setsid bash scratch/q4_m4a1_smoke.sh <package commit> <F commit, full> > /dev/null 2>&1 < /dev/null &)
+#   T  plain, ka, --n 64: T17's 8,192 and 65,536 prefixes at tmax 128 and 1024; 204,800 at tmax 512 and 1024
+#   D  kad with DFlash2, doc_204800, --n 64, tmax 256 and 512: does it fit, how much is left
+#   C  cmp.txt: the comparisons; plain decode ms/token and free memory per length and tmax, beside the scan's (old binary)
+# usage (from $LAB): (setsid bash scratch/q4_m4a_smoke.sh <package commit> <F commit, full> > /dev/null 2>&1 < /dev/null &)
 set -u
 source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
-Q="$LAB/runs/q4/m4a1_smoke"; [ -e "$Q" ] && { echo "dir exists" >&2; exit 1; }; mkdir -p "$Q"
+Q="$LAB/runs/q4/m4a_smoke"; [ -e "$Q" ] && { echo "dir exists" >&2; exit 1; }; mkdir -p "$Q"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$Q/STATUS"; }
 PC=${1:?package commit}; FC=${2:?F commit}
 F="$LAB/runs/q4/bin/astral-q4-${FC:0:8}"; QG="$LAB/runs/queue_20261207g"; R="$LAB/runs/q4/q417f_smoke"; SC="$LAB/runs/q4/m4_tmax_scan"
@@ -23,7 +28,7 @@ cd "$LAB" || exit 1
 log "package $PC; F $FC; waiting for queue 2026-12-07g"
 for _ in $(seq 1 360); do grep -q "QUEUE_DONE\|guard rc=3" "$QG/STATUS" 2>/dev/null && break; sleep 30; done
 grep -q "QUEUE_DONE" "$QG/STATUS" 2>/dev/null || { log "queue 2026-12-07g did not finish"; exit 1; }
-bash scratch/q4_precheck.sh "$LAB/scratch/q4r_a1.bundle" "$FC" "$Q/precheck" > "$Q/precheck.out" 2>&1
+bash scratch/q4_precheck.sh "$LAB/scratch/q4r_a2.bundle" "$FC" "$Q/precheck" > "$Q/precheck.out" 2>&1
 log "precheck rc=$?: $(grep -E '^(fmt|clippy|diag)' "$Q/precheck/precheck.txt" 2>/dev/null | tr '\n' ' ')"
 bash scratch/safe_io.sh || { log "timing phase: not building"; exit 1; }
 (
@@ -65,7 +70,12 @@ for n in 8192 65536; do
     run "T $n tmax $t" "T_${n}_t$t" ka qwen4-spec "$M" none "$Q/T_${n}_t$t" --n 64 --capacity $((n + 2048)) --tmax $t @"$R/doc_$n.ids"
   done
 done
-run "T 204800 tmax 512" T_204800_t512 ka qwen4-spec "$M" none "$Q/T_204800_t512" --n 64 --capacity 206848 --tmax 512 @"$QG/doc_204800.ids"
+for t in 512 1024; do
+  run "T 204800 tmax $t" "T_204800_t$t" ka qwen4-spec "$M" none "$Q/T_204800_t$t" --n 64 --capacity 206848 --tmax $t @"$QG/doc_204800.ids"
+done
+for t in 256 512; do
+  run "D 204800 tmax $t" "D_204800_t$t" kad qwen4-spec "$M" "$D" "$Q/D_204800_t$t" --n 64 --capacity 206848 --tmax $t @"$QG/doc_204800.ids"
+done
 g after
 python3 -I - "$Q" "$QG" "$SC" > "$Q/cmp.txt" 2>&1 <<'PY'
 import json, os, sys
@@ -86,7 +96,7 @@ for stem in ["S_%s_kad" % p for p in ("a1", "a2", "a3", "l")] + ["L_204800_kad"]
     print(stem, "same" if same else "DIFFERENT", "rounds", len(a["spec"]["rounds"]), "free_end_MiB %.1f" % ((m["total"] - u["end"]) / 2**20),
           "plain_ms %.3f / %.3f" % (a["plain"]["decode_ms"] / a["plain"]["steps"], b["plain"]["decode_ms"] / b["plain"]["steps"]),
           "spec_ms %.3f / %.3f (A1 / M2b)" % (sp(a), sp(b)))
-for n, ts in ((8192, (128, 1024)), (65536, (128, 1024)), (204800, (512,))):
+for n, ts in ((8192, (128, 1024)), (65536, (128, 1024)), (204800, (512, 1024))):
     base = load(os.path.join(q, "T_%d_t128.json" % n)) if n != 204800 else load(os.path.join(qg, "L_204800_kad.json"))
     for t in ts:
         a, old = load(os.path.join(q, "T_%d_t%d.json" % (n, t))), load(os.path.join(sc, "T_%d_t%d.json" % (n, t)))
@@ -99,8 +109,20 @@ for n, ts in ((8192, (128, 1024)), (65536, (128, 1024)), (204800, (512,))):
         eqo = old is not None and a["plain"]["tokens"][:ko] == old["plain"]["tokens"]
         print("T", n, "tmax", t, "prefill_s %.2f" % (a["plain"]["prefill_ms"] / 1e3), "decode_ms %.3f" % (a["plain"]["decode_ms"] / a["plain"]["steps"]),
               "scan_decode_ms %s" % ("%.3f" % (old["plain"]["decode_ms"] / old["plain"]["steps"]) if old else "-"),
-              "free_end_MiB %.1f" % ((m["total"] - u["end"]) / 2**20), "tokens_equal_base" if eq else "tokens_DIFFER_base",
+              "free_end_MiB %.1f" % ((m["total"] - u["end"]) / 2**20),
+              "scan_free_end_MiB %s" % ("%.1f" % ((old["memory"]["total"] - {x["mark"]: x["used"] for x in old["memory"]["used"]}["end"]) / 2**20) if old else "-"),
+              "tokens_equal_base" if eq else "tokens_DIFFER_base",
               "tokens_equal_scan" if eqo else "tokens_DIFFER_scan")
+for t in (256, 512):
+    a, old = load(os.path.join(q, "D_204800_t%d.json" % t)), load(os.path.join(sc, "D_204800_t%d.json" % t))
+    if a is None:
+        print("D 204800 tmax", t, "MISSING (did not fit?)"); continue
+    fe = lambda j: (j["memory"]["total"] - {x["mark"]: x["used"] for x in j["memory"]["used"]}["end"]) / 2**20
+    k = len(a["spec"]["tokens"])
+    eq = old is not None and a["spec"]["tokens"] == old["spec"]["tokens"][:k] and num(a["spec"]["rounds"]) == num(old["spec"]["rounds"])
+    print("D 204800 tmax", t, "free_end_MiB %.1f" % fe(a), "scan_free_end_MiB %s" % ("%.1f" % fe(old) if old else "-"),
+          "prefill_s %.2f" % (a["plain"]["prefill_ms"] / 1e3), "spec_ms %.3f" % (a["spec"]["decode_ms"] / (k - 1)), "rounds", len(a["spec"]["rounds"]),
+          "equal_to_plain", a["spec"]["equal_to_plain"], "same_as_scan" if eq else "DIFFERENT_from_scan")
 PY
 log "cmp: $(grep -c . "$Q/cmp.txt") lines, $(grep -c DIFFER "$Q/cmp.txt") differ"
 log "SMOKE_DONE"
