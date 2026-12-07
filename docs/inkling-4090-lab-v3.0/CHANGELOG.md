@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.235 · 2026-12-07
+
+- **核实 GPT 第三轮巡检**（[核实 §9](research/20261207/routing-foundation-review.md)）：
+  - Q4-15 回执"未公布"已过时（v3.0.234 已 PASS）。
+  - 14d 的 a2 数字正确（43 → 46 轮，约 +6%），但每轮耗时不变（18.63 / 18.50 ms），差别来自接受率；其余提示方向相反，prefill 处处更快。不按长度切 P1，XB-01 第 1 轮在 1K、8K 档加 P0 对照，再按预先登记的规则决定。
+  - FP8 scale 漏算属实：[q4_17_budget.py](tools/q4/q4_17_budget.py) 改为计入 K/V 每行一个 f32 scale（每 token 160 B）和 block keys 的 scale（上限 10 B/token），新增 206,848 处的余量输出与 2 项单测（6 / 6）。结果见 [budget_v235.json](tools/q4/results/q4_17_budget_20261207/budget_v235.json)：带草稿时四项只余 484 MiB，要再加草稿 Q8_0；不带草稿时，两项就余 929 MiB。
+- **计划**：M2 拆为 M2a（不带草稿的 204,800：Q4-17a 加 Q4-17b，零截断、质量门、实测余量，然后 XB-01 第 2 轮与 Inkling 对照）和 M2b（带 DFlash2，独立容量门）。Q4-17 的退出条件与 XB-01 的轮次随之改写。
+
 ## v3.0.234 · 2026-12-07
 
 - **Q4-15 PASS**（queue 2026-12-07d，fork `bdd8b016`，[结果](tools/q4/results/q4_15_20261207d/q15.json)）：

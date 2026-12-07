@@ -19,6 +19,21 @@ import os
 import sys
 
 MIB = 1 << 20
+QSA_HD = 256  # QSA head dim: one K or V row of a (position, kv head) is QSA_HD f16 values
+INDEX_DIM_MIN = 128  # indexer key dim is 128 or 256 (config vs transformers default); 128 bounds the scale bytes from above
+TARGET = 204800 + 2048  # 200K input plus the reserve the Inkling contracts used
+
+
+def fp8_kv_saving(m):
+    """Per-token bytes saved by FP8 E4M3 K / V with one f32 scale per (position, layer, kv head, K|V) row (v3.0.235)."""
+    kv = m["qsa_kv_per_token"]
+    return kv // 2 - kv // (2 * QSA_HD) * 4
+
+
+def fp8_keys_saving(m):
+    """Per-token bytes saved by FP8 block keys with one f32 scale per (block, layer, index head) row; upper bound on the scales."""
+    keys = m["block_keys_per_token"]
+    return keys * 3 // 4 - keys // INDEX_DIM_MIN
 
 
 def load(d, rel):
@@ -95,9 +110,9 @@ def project(m, cap):
     }
     used = sum(base.values())
     levers = [
-        ("fp8_qsa_kv", m["qsa_kv_per_token"] // 2 * cap, False, "K/V f16 -> FP8 E4M3 (1 byte per value; scales not counted)"),
+        ("fp8_qsa_kv", fp8_kv_saving(m) * cap, False, "K/V f16 -> FP8 E4M3 (1 byte per value plus one f32 scale per row of 256)"),
         ("q8_dense", m["q8_dense_saving"], False, "GDN, QSA, shared expert, PLE projections, lm_head in Q8_0; HC, router, GDN a/b as released"),
-        ("fp8_block_keys", m["block_keys_per_token"] * 3 // 4 * cap, False, "indexer block keys F32 -> FP8"),
+        ("fp8_block_keys", fp8_keys_saving(m) * cap, False, "indexer block keys F32 -> FP8 plus one f32 scale per row (at most 10 B per token)"),
         ("weight_arena", m["weight_overshoot"], True, "weights in one arena instead of one allocation per tensor plane; overshoot cause not yet split"),
         ("draft_q8", m["draft_weights"] * 15 // 32, True, "DFlash2 matrices in Q8_0; upper bound (every draft weight counted as a matrix)"),
         ("q8_hc", m["q8_hc_saving"], True, "HC mixers in Q8_0; needs its own KL gate (TandemEngine saw KL 0.0208 -> 0.0777)"),
@@ -115,17 +130,17 @@ def project(m, cap):
     }
 
 
-def max_capacity(m, levers, draft=True, margin_mib=0):
-    """Largest capacity whose projected use leaves margin_mib free, with the given levers applied."""
+def fixed_slope(m, levers, draft=True):
+    """Bytes independent of capacity and bytes per token, with the given levers applied."""
     fixed = m["context"] + m["weights_used"] + m["session_intercept"] + m["tmax128_scratch"]
     if draft:
         fixed += m["draft"] + m["snapshot"]
     slope = m["session_slope"]
     for name in levers:
         if name == "fp8_qsa_kv":
-            slope -= m["qsa_kv_per_token"] // 2
+            slope -= fp8_kv_saving(m)
         elif name == "fp8_block_keys":
-            slope -= m["block_keys_per_token"] * 3 // 4
+            slope -= fp8_keys_saving(m)
         elif name == "q8_dense":
             fixed -= m["q8_dense_saving"]
         elif name == "weight_arena":
@@ -136,7 +151,19 @@ def max_capacity(m, levers, draft=True, margin_mib=0):
             fixed -= m["q8_hc_saving"]
         else:
             raise ValueError(name)
+    return fixed, slope
+
+
+def max_capacity(m, levers, draft=True, margin_mib=0):
+    """Largest capacity whose projected use leaves margin_mib free, with the given levers applied."""
+    fixed, slope = fixed_slope(m, levers, draft)
     return max(0, (m["total"] - margin_mib * MIB - fixed) // slope)
+
+
+def margin_mib(m, levers, cap, draft=True):
+    """Projected free MiB at capacity cap (negative: does not fit)."""
+    fixed, slope = fixed_slope(m, levers, draft)
+    return round((m["total"] - fixed - slope * cap) / MIB, 1)
 
 
 STACKS = [
@@ -167,7 +194,9 @@ def main(argv):
     caps = caps or [32768 + 2048, 65536 + 2048, 131072 + 2048, 163840 + 2048, 204800 + 2048]
     m = measure(d)
     res = {"measured_mib": {k: round(v / MIB, 1) if isinstance(v, int) and v > 100000 else v for k, v in m.items()}, "projections": [project(m, c) for c in caps],
-           "max_capacity": [{"levers": s, "spec": max_capacity(m, s), "spec_margin512": max_capacity(m, s, margin_mib=512), "plain": max_capacity(m, s, draft=False), "plain_margin512": max_capacity(m, s, draft=False, margin_mib=512)} for s in STACKS]}
+           "max_capacity": [{"levers": s, "spec": max_capacity(m, s), "spec_margin512": max_capacity(m, s, margin_mib=512), "plain": max_capacity(m, s, draft=False), "plain_margin512": max_capacity(m, s, draft=False, margin_mib=512),
+                             "spec_free_at_target_mib": margin_mib(m, s, TARGET), "plain_free_at_target_mib": margin_mib(m, s, TARGET, draft=False)} for s in STACKS],
+           "target": TARGET}
     s = json.dumps(res, indent=1, ensure_ascii=False)
     if out:
         with open(out, "w") as f:
