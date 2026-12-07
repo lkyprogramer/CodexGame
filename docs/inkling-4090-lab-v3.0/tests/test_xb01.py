@@ -70,12 +70,12 @@ class XbTest(unittest.TestCase):
             json.dump(cs, f)
         return cs
 
-    def needles(self, path, found=True):
+    def needles(self, path, found=True, finish="stop"):
         with open(path, "w") as f:
             for t in (32768, 65536, 131072, 204800):
                 for m, ds in (("single", 5), ("vt", 2)):
                     for _ in range(ds):
-                        f.write(json.dumps({"mode": m, "tokens_target": t, "found": found, "fit_ok": True}) + "\n")
+                        f.write(json.dumps({"mode": m, "tokens_target": t, "found": found, "fit_ok": True, "finish": finish}) + "\n")
 
     def run_all(self):
         plan = {"I1": [("tok1024.plain", "tok_1024.ink.ids", False), ("tok1024.spec", "tok_1024.ink.ids", True)],
@@ -116,6 +116,17 @@ class XbTest(unittest.TestCase):
         self.assertEqual(self.run_all(), 1)
         with open(os.path.join(self.d, "out.json")) as f:
             self.assertTrue(any("finish" in e for e in json.load(f)["errors"]))
+
+    def test_truncated_needle_answers_are_invalid(self):
+        self.assertEqual(self.run_all(), 0)
+        self.needles(os.path.join(self.q, "HI.jsonl"), finish="length")
+        out = os.path.join(self.d, "out3")
+        self.assertEqual(report.main([self.q, os.path.join(self.d, "H_k.jsonl"), out]), 1)
+        with open(out + ".json") as f:
+            self.assertTrue(any("did not finish" in e for e in json.load(f)["errors"]))
+        rerun = os.path.join(self.d, "HI2.jsonl")
+        self.needles(rerun)
+        self.assertEqual(report.main([self.q, os.path.join(self.d, "H_k.jsonl"), out, rerun]), 0)
 
     def test_missing_round_is_invalid(self):
         self.run_all()

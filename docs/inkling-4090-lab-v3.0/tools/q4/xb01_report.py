@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """XB-01 report for queue 2026-12-07f (v3.0.236): validity checks and the same-standard tables.
 
-Usage: xb01_report.py <queue dir> <qwen4 needle jsonl> <out prefix>     writes <out>.json and <out>.md; last line
-"VALID yes|no" (exit 0 / 1). The Qwen4 needle results are M2a's (queue 2026-12-07e H_k.jsonl: the same binary, arm,
-server, tool and cases).
+Usage: xb01_report.py <queue dir> <qwen4 needle jsonl> <out prefix> [<inkling needle jsonl>]     writes <out>.json and
+<out>.md; last line "VALID yes|no" (exit 0 / 1). The Qwen4 needle results are M2a's (queue 2026-12-07e H_k.jsonl: the
+same binary, arm, server, tool and cases); Inkling's default to <queue dir>/HI.jsonl (v3.0.240: HI2.jsonl, the rerun
+with T44's 1,024-token budget).
 
 Validity (any miss makes the run invalid; nothing else is judged): every request status 200, finish "length",
 completion_tokens == max_tokens (256, ignore_eos), prompt_tokens == the ids sent, 3 rounds per case; 28 needle cases
-per engine, all fitted. Per (matrix, L, engine, mode) the medians over rounds of: TTFT, prefill tok/s (prompt tokens /
+per engine, all fitted, every answer finished ("stop": v3.0.240, an answer cut at max_tokens says nothing about
+retrieval; the first report missed this). Per (matrix, L, engine, mode) the medians over rounds of: TTFT, prefill tok/s (prompt tokens /
 TTFT), decode ms per returned token after the first, end-to-end; the peak memory over the requests' windows
 (nvidia-smi samples); for the same-text matrix also input KB/s (text bytes / TTFT) and output bytes/s. Inkling's
 same-text prompts are its same-token prompts (the text is defined by Inkling's ids), so its tok rows fill both
@@ -145,6 +147,8 @@ def needles(paths):
             errs.append("%s needle: %d cases (want %d)" % (eng, len(rs), NEEDLE_CASES))
         if not all(r.get("fit_ok") for r in rs):
             errs.append("%s needle: %d cases not fitted" % (eng, sum(not r.get("fit_ok") for r in rs)))
+        if not all(r.get("finish") == "stop" for r in rs):
+            errs.append("%s needle: %d answers did not finish (cut at max_tokens)" % (eng, sum(r.get("finish") != "stop" for r in rs)))
         for r in rs:
             c = out.setdefault(eng, {}).setdefault(str(r["tokens_target"]), {}).setdefault(r["mode"], [0, 0])
             c[0] += int(bool(r["found"]))
@@ -181,11 +185,12 @@ def md(res):
 
 
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) not in (3, 4):
         raise SystemExit(__doc__)
-    q, q4_needle, out = argv
+    q, q4_needle, out = argv[:3]
+    ink_needle = argv[3] if len(argv) == 4 else os.path.join(q, "HI.jsonl")
     errs, rows = check(q)
-    nerrs, nd = needles((("inkling", os.path.join(q, "HI.jsonl")), ("qwen4", q4_needle)))
+    nerrs, nd = needles((("inkling", ink_needle), ("qwen4", q4_needle)))
     with open(os.path.join(q, "identity.txt")) as f:
         ident = f.read()
     res = {"identity": ident, "errors": errs + nerrs, "valid": not (errs or nerrs), "tables": table(rows), "needle": nd, "p_rule": p_rule(q)}

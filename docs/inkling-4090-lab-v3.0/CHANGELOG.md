@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.240 · 2026-12-07
+
+- **XB-01 第 1 + 2 轮**（queue 2026-12-07f，[报告](tools/q4/results/xb01_20261207f/xb01.md)，07 的 XB-01 卡）：两个引擎走同一个 HTTP 客户端，速度矩阵的 150 个请求全部有效。
+  - Qwen4 的 prefill 慢 3.1 – 4.2 倍（204,800 的 TTFT 为 128.8 s 对 34.5 s）。
+  - plain decode 从 32K 起 Qwen4 更快，204,800 时快 1.40 倍。
+  - 多数档位 spec 是 Inkling 更快；Qwen4 在 8K 的一个提示上 spec 比 plain 慢。
+  - P1 保留给短请求（端到端快 22%）。
+- **Inkling needle 无效**：max_tokens 64 截断了 effort none 下的推理。报告的有效性改为同时检查答案已结束（[xb01_report.py](tools/q4/xb01_report.py)，单测 4 / 4，[复核](tools/q4/results/xb01_20261207f/xb01_recheck.md)）。
+  - 修订：用 T44 的 1,024 个 token 重跑（[xb01_hi2.sh](tools/q4/xb01_hi2.sh)），排在 M2b 冒烟之后。
+- fork `af87039`：测试里 `chunks_exact` 改为 `as_chunks`（M2b 冒烟的 precheck 发现）。
+
 ## v3.0.239 · 2026-12-07
 
 - **M2a PASS**（queue 2026-12-07e，[检查器输出](tools/q4/results/q4_17_m2a_20261207e/m2a_check.txt)，07 的 Q4-17 卡）：
