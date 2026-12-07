@@ -1,5 +1,18 @@
 # 版本变更
 
+## v3.0.231 · 2026-12-07
+
+- **按 GPT 第二轮反馈调整计划**（[核实 §8](research/20261207/routing-foundation-review.md)）。先核对了它引用的台账事实：124 KiB 长窗只有 36,690–55,338 个 token；200K 指 204,800 个输入 token。然后在 07 的"Q4 普通里程碑"卡上做了以下改动：
+  - 顺序改为 M1–M6，Q4-17 加第 0 步（CPU：F03 峰值账、稠密 Q8_0 与 FP8 KV / indexer），与 Q4-15 并行。
+  - XB-01 改为贯穿全程的同口径基线，分两套矩阵：相同 token 长度，以及相同文本（比较 bytes/s 和正确完成任务所需时间）。每个里程碑后重跑；Inkling 用现行主二进制当场重测。
+  - Q4-17 的质量门覆盖真正的长上下文：多位置 needle、多跳、QSA 选块 recall、分长度 NLL。没有参照的档位标为证据不足。
+  - Q4-18 分两种参照：P0 严格路径逐位相同，P1 性能路径按 KL / NLL 定门。
+  - 新增 M4 方向清单，其中包括本 Lab 发现的"prefill 中间块跳过 LM head"（C0）。
+  - Q4-16 加性能收敛条件：对照 roofline；估计收益 ≥ 3% 的候选全部结案（3% 暂定）。分档速度目标只作参照。
+- **Q4-15 合同冻结**（queue 2026-12-07b，排在 2026-12-07a 之后）：
+  - fork `655ddf94` 实现了 Qwen4 协议模块、Qwen4 引擎线程、可取消的 prefill、`/ready`、连接数上限和 `serve-qwen4`。
+  - 门 G0–G7 与工具 `tools/q4/q4_15_*` 一同冻结。检查器单测 17 / 17 通过。
+
 ## v3.0.230 · 2026-12-07
 
 - **GPT 20261207 方案核实**（S77，[research/20261207/routing-foundation-review.md](research/20261207/routing-foundation-review.md)）：
