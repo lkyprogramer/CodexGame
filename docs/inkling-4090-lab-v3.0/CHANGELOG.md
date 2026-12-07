@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.230 · 2026-12-07
+
+- **GPT 20261207 方案核实**（S77，[research/20261207/routing-foundation-review.md](research/20261207/routing-foundation-review.md)）：
+  - 两个只读子代理按固定 SHA 核对 Dynamo / NIXL / W01–W07 与 decodrs / Quasar / Infernix，约 60 条论断没有错引。
+  - 三处偏差：慢客户端困住 GPU owner 的说法与当前代码不符；W01 的专家分页方向被夸大；方案写于 Q4-14d 结论之前。
+  - 方案漏掉的关键外部事实：24 GB 上带 DFlash2 的外部实测上限只到 32K；同一引擎上 Qwen4 与 Inkling 的速度比例；公开 Loop adapter 的复测没有复现宣称的收益。
+- **计划调整**（07 新卡"Q4 普通里程碑"）：Q4-15 服务薄适配 → XB-01 同口径对照 → Q4-17 200K 容量 → Q4-18 同会话增量复用 → Q4-16 交接，LQ-R03 起的 Loop 排在之后。登记 Q4-15 的范围与门 G1–G7。Dynamo、NIXL、KVBM、NVMe 层、多会话调度不立项。
+- Q4-15 开始实现（fork 本地，未构建）。
+
 ## v3.0.229 · 2026-12-07
 
 - **Q4-14d PASS**（queue 2026-12-06r，`tools/q4/results/q4_14d_20261207/`）：
