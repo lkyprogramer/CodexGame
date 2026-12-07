@@ -104,6 +104,13 @@
 - **fork 代码预检（v3.0.234）**：[q4_precheck.sh](q4_precheck.sh) `<bundle> <commit> <输出目录，绝对路径>`，非计时阶段运行：`cargo fmt --check`，以及 kernels、model、cli、testing、api 的 clippy（`--all-targets`，build.rs 会编译全部 .cu）；`precheck.txt` 按 crate 记诊断数。新增诊断要对照改动行判断。
   - [q4_14e_check.py](q4_14e_check.py) 复用 Q4-14a–Q4-14d 的 K、X、R、M 检查，另外核对 10 项分块 selftest，S、P、Q 三组 off / on 回执的 `hc_tile` 与 `p1_prefill` 字段、token 和各轮。速度按各轮中位数判：P0 的 l 和两条长提示 prefill ≥ 5%，P1（Q）的 l、e3_12k ≥ 10%，decode ≥ −1%。
   - 判定只来自这个检查；PASS 且 `q14e.json` 落盘后才删除 f32。测试为 [test_q4_14e_check.py](../../tests/test_q4_14e_check.py)。
+- **Q4-17a 冒烟结果（v3.0.236）**：[results/q4_17a_smoke_20261207/](results/q4_17a_smoke_20261207/)（summary.json；E 段补跑用 [q4_17a_smoke_e.sh](q4_17a_smoke_e.sh)，失败的第一次见 STATUS_a1ca36e）。
+- **Q4-17a2 / 17b 冒烟（v3.0.236，探索）**：[q4_17bc_smoke.sh](q4_17bc_smoke.sh)，结果 [results/q4_17bc_smoke_20261207/](results/q4_17bc_smoke_20261207/)（per_prompt.json、L.json）。
+- **Q4-17 M2a（v3.0.236）**：
+  - [q4_longdoc.py](q4_longdoc.py)：T17 语料转 Qwen4 ids，写 doc_<n>.ids 和 xm-score 的分档 jobs；manifest 在 [results/q4_longdoc_t17/](results/q4_longdoc_t17/)。
+  - [q4_17_d0b.sh](q4_17_d0b.sh)：阈值探索，结果 [results/q4_17_d0b_20261207/](results/q4_17_d0b_20261207/)。
+  - [q4_17_m2a_queue.sh](q4_17_m2a_queue.sh)（queue 2026-12-07e）与 [q4_17_m2a_check.py](q4_17_m2a_check.py)（单测 [test_q4_17_m2a_check.py](../../tests/test_q4_17_m2a_check.py)）。
+  - [q4_nll_compare.py](q4_nll_compare.py)、[q4_needle.py](q4_needle.py)、[q4_kept_recall.py](q4_kept_recall.py)，单测在 tests/ 下同名。
 - **LQ-P00 profile 账本（v3.0.213，见 07 的 LQ 行）**：[lq_p00_queue.sh](lq_p00_queue.sh)，即 queue 2026-12-06j。v3.0.214 修正检查器后复核 PASS（`warm` 只报告、不计入门），结果在 [results/lq_p00_20261206](results/lq_p00_20261206/ledger.md)。
   - `astral qwen4-prof` 分段运行；[lq_p00_ledger.py](lq_p00_ledger.py) 按 nsys 的空档切段，按类归账；[lq_p00_check.py](lq_p00_check.py) 核对回执、A1 / A2 的可重复性和账本切分，并输出 `p00.json` 与 `ledger.md`。
   - 判定只来自这个检查；PASS 且回执落盘后才删除 nsys 的产物。测试为 [test_lq_p00_ledger.py](../../tests/test_lq_p00_ledger.py) 和 [test_lq_p00_check.py](../../tests/test_lq_p00_check.py)，其中包括队列尾部在 bash 里实跑。

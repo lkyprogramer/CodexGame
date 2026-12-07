@@ -1,5 +1,19 @@
 # 版本变更
 
+## v3.0.236 · 2026-12-07
+
+- **Q4-17a 冒烟**（F `a2c836b9`，[结果](tools/q4/results/q4_17a_smoke_20261207/summary.json)）：稠密 Q8_0 使 plain decode 快 16–21%，峰值少 1,746 MiB；spec 却变慢（草稿 5.05、verify 20.2 ms/轮），因为 2–8 行的 Q8_0 GEMV 没有共享矩阵读取。E 段第一次漏了 XM 身份变量（[q4_17a_smoke_e.sh](tools/q4/q4_17a_smoke_e.sh) 补跑）；E1 前 40 项 NLL 之比 1.0018（95% 区间 1.0000–1.0036）。
+- **fork**（`q4-m0` 已推送到 `3f825885`，每次先过 [q4_precheck.sh](tools/q4/q4_precheck.sh)，改动行上没有新诊断）：
+  - `05572d8d` Q4-17b：QSA K/V 的 FP8 E4M3 选项（`ASTRAL_Q4_KV=fp8`），每个（位置, kv head）一个 f32 scale；selftest 的 3 组新用例（2 的幂 scale 时与 f16 逐位相同）。
+  - `1d0d09cf`：`qwen4-spec <dir> none` 只跑 plain（XB-01 与容量探针用）。
+  - `f0428b4f` Q4-17a2：Q8_0 的共享矩阵 GEMV（`astral_gemv_q8_0_x2/x4/x8`），逐位等于单槽 kernel。
+  - `6f73b69e`：`ASTRAL_Q4_DENSE_KEEP`，Q8 下指定组保持 BF16（消融用）。
+  - `3f825885`：`qwen4-gpu --dump-layers ... --kept-only`，只导出 QSA 选块，128K 也放得进主机内存。
+- **Q4-17a2 / 17b 冒烟**（F `f0428b4f`，[结果](tools/q4/results/q4_17bc_smoke_20261207/)）：selftest 220 / 220；Q8 臂 spec 比 BF16 快 6–33%，plain 快约 21%；FP8 K/V 不改变 decode 速度。不带草稿的 Q8 + FP8 在 204,800 输入下 rc 0，结束时余 918 MiB（投影 929），prefill 125.6 s，decode 8.37 ms/token。
+- **D0b 探索**（F `3f825885`，[结果](tools/q4/results/q4_17_d0b_20261207/)）：T17 语料（与 Inkling T17 / T44 同文本）转成 Qwen4 ids（[q4_longdoc.py](tools/q4/q4_longdoc.py)，292,511 个）；32K 以内的分档 NLL 差 ≤ 0.0055 nats/token，选块 recall 第一个 QSA 层为 1.0、深层约 0.88，needle 5 / 5。
+- **M2a 合同冻结**（07 的 Q4-17 卡），queue 2026-12-07e：[q4_17_m2a_queue.sh](tools/q4/q4_17_m2a_queue.sh)，检查器 [q4_17_m2a_check.py](tools/q4/q4_17_m2a_check.py)（单测 10 / 10）。
+- 新工具：[q4_nll_compare.py](tools/q4/q4_nll_compare.py)（两份 xm-score 输出逐项比较；单测 3 / 3）、[q4_needle.py](tools/q4/q4_needle.py)（serve-qwen4 的 needle：T44 的 single 与两跳 vt，长度拟合用二分；单测 6 / 6）、[q4_kept_recall.py](tools/q4/q4_kept_recall.py)（选块 recall，需要 numpy；单测在 4090 的 venv 上 2 / 2）、[q4_longdoc.py](tools/q4/q4_longdoc.py)。
+
 ## v3.0.235 · 2026-12-07
 
 - **核实 GPT 第三轮巡检**（[核实 §9](research/20261207/routing-foundation-review.md)）：
