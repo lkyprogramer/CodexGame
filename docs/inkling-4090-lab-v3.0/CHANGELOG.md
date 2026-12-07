@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.239 · 2026-12-07
+
+- **M2a PASS**（queue 2026-12-07e，[检查器输出](tools/q4/results/q4_17_m2a_20261207e/m2a_check.txt)，07 的 Q4-17 卡）：
+  - G0 – G5 全过。稠密 Q8_0 对 BF16 的 E1 合并比值为 0.99968，FP8 K/V 对 f16 为 1.00032；T17 分档的每 token 差都在 ±0.0055 nats 以内。
+  - 选块 recall 最低 0.866。
+  - 不带草稿时 204,800 个 T17 token 全部提交：prefill 127.3 s，decode 8.78 ms/token，结束时余 918 MiB。
+  - needle：k 28 / 28，q 21 / 21。
+- XB-01（queue 2026-12-07f）在检查器 RESULT PASS 后自动开始。
+- E1 bpb 预览加入配置 k（[bpb_k.json](tools/q4/results/xb01_preview_20261207/bpb_k.json)），结论与 BF16 预览相同。
+
 ## v3.0.238 · 2026-12-07
 
 - **M2b 准备**（07 的 Q4-17 卡）：带草稿时离 512 MiB 余量还差约 420 MiB，先做两项不改目标模型数值的杠杆。fork 本地提交，冒烟构建后再推送：
