@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.238 · 2026-12-07
+
+- **M2b 准备**（07 的 Q4-17 卡）：带草稿时离 512 MiB 余量还差约 420 MiB，先做两项不改目标模型数值的杠杆。fork 本地提交，冒烟构建后再推送：
+  - `51133e1` Q4-17d：`ASTRAL_Q4_DRAFT=q8`，DFlash2 草稿矩阵用 Q8_0，与稠密 Q8_0 共用量化函数 `bf16_rows_q8_0`（新增 2 项 CPU 单测）；qwen4-spec 报告 `draft_dense`。
+  - `dfeb0c6` Q4-17e：`ASTRAL_Q4_ARENA=1`，`Context::bump_scope` 在一个 VMM 保留区里切分权重，按 2 MiB 粒度映射；selftest 新增 bump 用例；qwen4-gpu / qwen4-spec 报告 `weight_arena`，qwen4-spec 另报告 `dense`、`kv`。
+- 冒烟 [q4_17de_smoke.sh](tools/q4/q4_17de_smoke.sh) 排在 XB-01 之后，只探索不判定。
+
 ## v3.0.237 · 2026-12-07
 
 - **XB-01 第 1 + 2 轮合同冻结**（07 的 Q4 普通里程碑卡），queue 2026-12-07f：[xb01_queue.sh](tools/q4/xb01_queue.sh)。M2a 结束且检查器给出 RESULT PASS 后才开始。
