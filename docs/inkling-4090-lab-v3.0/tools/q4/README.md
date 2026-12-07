@@ -96,7 +96,10 @@
   - 判定只来自这个检查；PASS 且 `q14c.json` 落盘后才删除 f32。测试为 [test_q4_14c_check.py](../../tests/test_q4_14c_check.py)。v3.0.227 PASS，结果在 [results/q4_14c_20261206](results/q4_14c_20261206/q14c.json)。
 - **Q4-14d P1 张量核 prefill（v3.0.228，见 07 的 Q4 行）**：[q4_14d_queue.sh](q4_14d_queue.sh)，即 queue 2026-12-06r。
   - [q4_14d_check.py](q4_14d_check.py) 复用 Q4-14a–Q4-14c 的 K、X、R、M 检查，另外核对 15 项 TF32 与 6 项 P1 路由专家 selftest，S、P 两组 p0 / p1 回执的 `p1_prefill` 字段、token 和各轮，以及 E1 两次 `xm-score`（p0 与 Q4-09 逐位相同；按组的 NLL 比值与合并比值的配对 bootstrap 上界）。速度按 3 轮中位数判：l 和两条长提示的 prefill 倍数，以及 plain decode。
-  - 判定只来自这个检查；PASS 且 `q14d.json` 落盘后才删除 f32。测试为 [test_q4_14d_check.py](../../tests/test_q4_14d_check.py)。
+  - 判定只来自这个检查；PASS 且 `q14d.json` 落盘后才删除 f32。测试为 [test_q4_14d_check.py](../../tests/test_q4_14d_check.py)。v3.0.229 PASS，结果在 [results/q4_14d_20261207](results/q4_14d_20261207/q14d.json)。
+- **Q4-14e `hc_mix` 按 token 分块（v3.0.229，见 07 的 Q4 行）**：[q4_14e_queue.sh](q4_14e_queue.sh)，即 queue 2026-12-07a。
+  - [q4_14e_check.py](q4_14e_check.py) 复用 Q4-14a–Q4-14d 的 K、X、R、M 检查，另外核对 10 项分块 selftest，S、P、Q 三组 off / on 回执的 `hc_tile` 与 `p1_prefill` 字段、token 和各轮。速度按各轮中位数判：P0 的 l 和两条长提示 prefill ≥ 5%，P1（Q）的 l、e3_12k ≥ 10%，decode ≥ −1%。
+  - 判定只来自这个检查；PASS 且 `q14e.json` 落盘后才删除 f32。测试为 [test_q4_14e_check.py](../../tests/test_q4_14e_check.py)。
 - **LQ-P00 profile 账本（v3.0.213，见 07 的 LQ 行）**：[lq_p00_queue.sh](lq_p00_queue.sh)，即 queue 2026-12-06j。v3.0.214 修正检查器后复核 PASS（`warm` 只报告、不计入门），结果在 [results/lq_p00_20261206](results/lq_p00_20261206/ledger.md)。
   - `astral qwen4-prof` 分段运行；[lq_p00_ledger.py](lq_p00_ledger.py) 按 nsys 的空档切段，按类归账；[lq_p00_check.py](lq_p00_check.py) 核对回执、A1 / A2 的可重复性和账本切分，并输出 `p00.json` 与 `ledger.md`。
   - 判定只来自这个检查；PASS 且回执落盘后才删除 nsys 的产物。测试为 [test_lq_p00_ledger.py](../../tests/test_lq_p00_ledger.py) 和 [test_lq_p00_check.py](../../tests/test_lq_p00_check.py)，其中包括队列尾部在 bash 里实跑。

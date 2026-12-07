@@ -1,5 +1,17 @@
 # 版本变更
 
+## v3.0.229 · 2026-12-07
+
+- **Q4-14d PASS**（queue 2026-12-06r，`tools/q4/results/q4_14d_20261207/`）：
+  - P1 下 plain prefill 快 1.911 倍（l）、1.916 倍（e3_8k）、1.921 倍（e3_12k），plain decode 不变。
+  - E1 283 项：合并 NLL 之比 0.999906（95% 区间 0.999418–1.000408），8 组都在 1 ± 0.15% 内；P0 与 Q4-09 逐位相同。
+  - 默认二进制改为 `astral-q4-540838b5`；Qwen4 的速度对照以 P1 为准，回归门与 XM 仍用 P0。
+- **Q4-14e 登记、实现并冻结合同**（fork `345c1629`，`ASTRAL_HC_TILE`，默认开；queue 2026-12-07a；`tools/q4/q4_14e_queue.sh`、`q4_14e_check.py`、`tests/test_q4_14e_check.py`）：
+  - `astral_q4_hc_mix_tiled`：多于 8 个 token 的 launch 中，每个 warp 每 16 个 token 读一次 up 行，16 个和一起规约，输出逐位不变。selftest 190 / 190。
+  - nsys（l，P1）：`hc_mix` 730.5 → 201.2 ms，kernel 总时间 3,478.9 → 2,962.9 ms。冒烟 prefill：P0 快 7.4–7.5%，P1 快 14.7–14.8%。
+  - 门：P0 的 l、e3_8k、e3_12k prefill ≥ 5%，P1 的 l、e3_12k ≥ 10%，decode 不慢 1% 以上。
+  - 同一提交给 qwen4-spec 加了 `--tmax`。
+
 ## v3.0.228 · 2026-12-06
 
 - **Q4-14d 合同冻结**（queue 2026-12-06r；`tools/q4/q4_14d_queue.sh`、`q4_14d_check.py`、`tests/test_q4_14d_check.py`）：
