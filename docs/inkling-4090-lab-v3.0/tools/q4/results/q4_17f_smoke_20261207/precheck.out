@@ -1,0 +1,89 @@
+commit=74605e1fb83c4c5c613f89bef662db7395024914
+fmt=0
+clippy=0
+diag crates/kernels-src/=0
+diag crates/kernels/=12
+diag crates/model/=14
+diag crates/cli/=1
+diag crates/testing/=2
+diag crates/api/=0
+warning: the loop variable `i` is used to index `VALS`
+   --> crates/quant/src/lib.rs:680:14
+    |
+680 |     for i in 1..8 {
+    |              ^^^^
+    |
+note: for this index operation
+--
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> crates/quant/src/lib.rs:713:8
+    |
+713 |     if scales.iter().any(|&e| e == 0xff) {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `scales.contains(&0xff)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contains
+--
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/quant/src/lib.rs:864:37
+    |
+864 |     for (blk, (src, dst)) in packed.chunks_exact(16).zip(qs.chunks_exact_mut(16)).enumerate() {
+    |                                     ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<16>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: using `chunks_exact_mut` with a constant chunk size
+   --> crates/quant/src/lib.rs:864:61
+    |
+864 |     for (blk, (src, dst)) in packed.chunks_exact(16).zip(qs.chunks_exact_mut(16)).enumerate() {
+    |                                                             ^^^^^^^^^^^^^^^^^^^^
+    |
+help: consider using `as_chunks_mut::<16>()` instead
+--
+warning: using `chunks_exact` with a constant chunk size
+   --> crates/quant/src/lib.rs:973:23
+    |
+973 |     for (b, blk) in x.chunks_exact(16).enumerate() {
+    |                       ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<16>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: using `chunks_exact` with a constant chunk size
+    --> crates/quant/src/lib.rs:1147:18
+     |
+1147 |     for blk in x.chunks_exact(64) {
+     |                  ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<64>().0`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: using `chunks_exact` with a constant chunk size
+    --> crates/quant/src/lib.rs:1225:18
+     |
+1225 |     for blk in x.chunks_exact(32) {
+     |                  ^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<32>().0`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+--
+warning: `astral-quant` (lib) generated 7 warnings (run `cargo clippy --fix --lib -p astral-quant -- ` to apply 5 suggestions)
+warning: duplicated attribute
+    --> crates/kernels/src/inkling.rs:1170:13
+     |
+1170 |     #[allow(clippy::too_many_arguments)]
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: first defined here
+--
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> crates/kernels/src/inkling.rs:378:15
+    |
+378 |         outs: &mut [(&dyn Dev<f32>, Option<&mut dyn DevMut<f32>>, &mut QAct)],
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+--
+warning: this function has too many arguments (8/7)
+   --> crates/kernels/src/inkling.rs:606:5
+    |
+606 |     pub fn situ(&self, s: &Stream, gu: &impl Dev<f32>, act: &mut impl DevMut<f32>, n_ff: u32, slots: u32, beta: f32, lb: f32) -> Result<()> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments

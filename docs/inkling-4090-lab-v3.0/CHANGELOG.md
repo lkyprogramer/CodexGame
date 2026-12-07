@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.243 · 2026-12-07
+
+- **Q4-17f 冒烟**（fork `74605e1`，已推送；[结果](tools/q4/results/q4_17f_smoke_20261207/)）：输出逐 token、逐轮不变。带 DFlash2 的 204,800 余 528.5 MiB，**M2b 容量闭合**。
+- **P1 prefill 热点表**（M4 第 0 步）：65,536 时 MoE 专家 36.9%、稠密 GEMM 27.1%、QSA 注意力 11.1%、indexer 8.9%、GDN 4.7%。MoE 每块要读一遍全部专家，是带宽受限。M4 重排为 tmax / 专家复用、indexer、稠密算术三步；[tmax 扫描](tools/q4/q4_m4_tmax_scan.sh)已排队。
+- **GPT 的 Seppia 方案与 FlashHead 反馈核实**（[research/20261207/seppia-review.md](research/20261207/seppia-review.md)）：
+  - 总体判断成立，但 M4 优先级按实测重排。
+  - Seppia 的源码机制已逐项核实（BSL 1.1，只借鉴机制），系统对照暂缓。
+  - FlashHead 登记为草稿侧候选。
+
 ## v3.0.242 · 2026-12-07
 
 - **XB-01 Inkling needle 重跑**（[报告 v2](tools/q4/results/xb01_20261207f/xb01_v2.md)，VALID yes）：
