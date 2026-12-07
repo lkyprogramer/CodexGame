@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.244 · 2026-12-07
+
+- **M4 第 0b 步 tmax 扫描**（[结果](tools/q4/results/m4_tmax_scan_20261207/)，07 的 M4 一节）：
+  - 输出 token 不变。
+  - 65,536 的 prefill 从 33.6 s 降到 20.1 s（tmax 1024）；204,800 从 127.1 s 降到 89.0 s（tmax 512，不带草稿余 694 MiB）。
+  - 带 DFlash2 时 tmax 512 只余 34 MiB。
+  - 工作区每 token 约 1.23 MiB，比估计多约 5 倍；plain decode 随 tmax 变慢。
+- M4-A 拆为三步：A1 只上传实际的行（采纳 GPT 文档的 SEP-03，提为前置）、A2 工作区减负、A3 按部署冻结 tmax。
+
 ## v3.0.243 · 2026-12-07
 
 - **Q4-17f 冒烟**（fork `74605e1`，已推送；[结果](tools/q4/results/q4_17f_smoke_20261207/)）：输出逐 token、逐轮不变。带 DFlash2 的 204,800 余 528.5 MiB，**M2b 容量闭合**。
