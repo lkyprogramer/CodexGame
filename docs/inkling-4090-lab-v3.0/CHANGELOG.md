@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.252 · 2026-12-08
+
+- **M4-E 冒烟**（[结果](tools/q4/results/m4e_smoke_20261208/)）：C0 成立；tmax 1024 的 prefill 65,536 −5.8%、204,800 −5.3%，块间空闲 8.8% → 2.0%。S / L 的慢化原因未定，A/B 复测排入 H2b 冒烟。fork 推送到 `7671454`。
+- **H2a GPU 验证**（[结果](tools/q4/results/h2a_check_20261208/)）：selftest 276 / 276（IQ 24 / 24）；H-S 权重少 4.66 GiB，decode +4%，通用 GEMV prefill 慢 6.5 倍。
+- **H2a 质量试点**（[结果](tools/q4/results/h2a_q_20261208/cmp.txt)，只探索）：E1 对 R0 1.00676（上界 1.00936），java 1.0261；长文档 ≤ 1.0163，200K 1.0142；与 llama.cpp IQ3_S 一致（1.0012）。
+- **H2b**：fork `5fb56a0`（第 1 步：IQ sorted / grouped，C0）、`9cc7ea3`（第 2 步：IQ tensor core，C1）；[q4_h2b_smoke.sh](tools/q4/q4_h2b_smoke.sh) 排队。
+
 ## v3.0.251 · 2026-12-08
 
 - **H0**：用户确认质量门并冻结，写入 [07](docs/07_tasks.md) 与 review §4。

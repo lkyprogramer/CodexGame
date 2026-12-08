@@ -6,7 +6,7 @@ source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
 cd "$LAB" || exit 1
 O="$LAB/runs/q4/h2a_early"; rm -rf "$O"; mkdir -p "$O"
 bash scratch/safe_io.sh || { echo "timing phase" > "$O/STATUS"; exit 1; }
-git -C src/astral fetch -q "$LAB/scratch/q4r_h2a.bundle" +q4-m0:refs/heads/q4-m0-h2a || { echo fetch-failed > "$O/STATUS"; exit 1; }
+git -C src/astral fetch -q "${2:-$LAB/scratch/q4r_h2a.bundle}" +q4-m0:refs/heads/q4-m0-h2a || { echo fetch-failed > "$O/STATUS"; exit 1; }
 git -C src/q4h1 reset -q --hard && git -C src/q4h1 checkout -q --detach "$1" || { echo checkout-failed > "$O/STATUS"; exit 1; }
 export CARGO_TARGET_DIR="$LAB/build/q4h1-target" ASTRAL_CUDA_ARCHS=89 NVCC="$LAB/toolchains/cuda-12.8/bin/nvcc" CUDA_PATH="$LAB/toolchains/cuda-12.8" PATH="$LAB/toolchains/cuda-12.8/bin:$PATH"
 cd src/q4h1
