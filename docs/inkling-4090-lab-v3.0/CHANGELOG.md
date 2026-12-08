@@ -1,5 +1,18 @@
 # 版本变更
 
+## v3.0.247 · 2026-12-08
+
+- **M4 两轮冒烟 C0 一致**（07 的 M4 一节；[A1 + A2 + B](tools/q4/results/m4ab_smoke_20261207/)，[B2 + D](tools/q4/results/m4bd_smoke_20261207/)；只探索，不判定）：
+  - 与 M2b 逐 token、逐轮相同；fork 提交已推送到 `q4-m0` `3d74c59`。
+  - A1 让 tmax 1024 的 plain decode 回到 tmax 128 的水平；A2 在 tmax 1024 多出 508 MiB；B / B2 让 indexer 打分从 2.76 s 降到 0.38 s（65,536）；D 省 0.43 s。
+  - 204,800 的 prefill：tmax 1024 为 58.30 s（扫描时 83.56 s）；带草稿、tmax 128 为 103.01 s（M2b 127.01 s），spec 4.82 ms/token。
+  - 200K 带草稿时 tmax 512 只余 256.5 MiB，显存仍是约束。
+- **M4-C D0**：`c1ab288` 重复定义了 `mma_f16`，构建失败；`3d74c59` 修复后重新排队。
+- **Q4-17Q 量化迁移评估开始**（GPT 20261208 方案，07 的 Q4-17Q 一节）：
+  - H 路线只换 routed experts，IQ3_S 版推算省 4.66 GiB。
+  - 已核实：GGUF 头、分配、谱系与坐标系；UD-Q4_K_M（llama.cpp）对 R0 的 E1 NLL 比值为 0.9975。
+  - 新工具 [q4_qm_dl.sh](tools/q4/q4_qm_dl.sh)、[gguf_head.py](tools/q4/gguf_head.py)、[qm_lineage.py](tools/q4/qm_lineage.py)、[q4_qm_f0.sh](tools/q4/q4_qm_f0.sh)；来源核对与 F0 试点在 4090 上排队。
+
 ## v3.0.246 · 2026-12-07
 
 - **M2b PASS**（queue 2026-12-07g，[结果](tools/q4/results/q4_17_m2b_20261207g/)）：
