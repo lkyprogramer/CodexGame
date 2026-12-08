@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.254 · 2026-12-08
+
+- **H3：PASS**（[判定](tools/q4/results/h3_gate_20261208/verdict.txt)）：H-S（专家换为 IQ3_S）的 G1 – G6 全过；E1 上界 1.00886，java 1.02773；200K 带 DFlash2 余量 5300.5 MiB。H-S 成为需要显存余量的探索底座，R0 仍是速度参照。总结在 [review §9](research/20261208/quant-migration-review.md)。
+- **H2b 冒烟**（[结果](tools/q4/results/h2b_smoke_20261208/cmp.txt)）：第 1 步 C0；第 2 步 prefill 65,536 为 17.7 s（R0 16.3）、204,800 为 60.6 s（R0 55.2）。fork 推送到 `9cc7ea3`。
+- **M4-E 慢化 A/B**：背靠背时新二进制不慢于 B2 + D，慢化与 M4-E 无关。
+- **H2c 第 0 步**：[q4_h2c_prof.sh](tools/q4/q4_h2c_prof.sh) 剖析 H-S decode。
+
 ## v3.0.253 · 2026-12-08
 
 - **H3 契约冻结**：[q4_h3_gate.sh](tools/q4/q4_h3_gate.sh) 文件头写明二进制、arm 与 G1 – G6 的阈值（来自 H0），运行前提交。
