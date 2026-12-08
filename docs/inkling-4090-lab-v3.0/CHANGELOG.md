@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.263 · 2026-12-08
+
+- **Q4-17R L2 权重读前**（fork `32ab12a`、`6296236`，`ASTRAL_Q4_AHEAD` 默认关）：plain decode 12 block 时 a1 −13.5%、65,536 −12.8%，逐 token 相同；verify 无收益（[q4_ahead_smoke.sh](tools/q4/q4_ahead_smoke.sh)、[q4_ahead2_smoke.sh](tools/q4/q4_ahead2_smoke.sh)）。
+- **H-D 盘点**（[gguf_dense.py](tools/q4/gguf_dense.py)）：GGUF 的 HC 矩阵为 Q8_0，GDN 输入投影以 Q5_K 为主，LM head 为 Q6_K。
+- 4090 清理，可用空间 55 → 172 GiB。
+
 ## v3.0.262 · 2026-12-08
 
 - **评审**：[NInfer 执行方案与 Hybrid 方案](research/20261208/ninfer-plan-review.md)，附 [NInfer-all 源码报告](research/20261208/ninfer-source-review.md) 与 [Hybrid 评审](research/20261208/hybrid-plan-review.md)（子代理撰写，关键位置已抽查）。
