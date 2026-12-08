@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.264 · 2026-12-08
+
+- **Q4-17V**（fork `cbd2f75`，`ASTRAL_Q8_WARP_ROWS` 默认 1）：verify 的 Q8 x2 / x4 / x8 GEMV 每 warp 算 2 或 4 行，逐位相同；带 DFlash2 每 token 约 −3%（[q4_wr_smoke.sh](tools/q4/q4_wr_smoke.sh)）。
+
 ## v3.0.263 · 2026-12-08
 
 - **Q4-17R L2 权重读前**（fork `32ab12a`、`6296236`，`ASTRAL_Q4_AHEAD` 默认关）：plain decode 12 block 时 a1 −13.5%、65,536 −12.8%，逐 token 相同；verify 无收益（[q4_ahead_smoke.sh](tools/q4/q4_ahead_smoke.sh)、[q4_ahead2_smoke.sh](tools/q4/q4_ahead2_smoke.sh)）。
