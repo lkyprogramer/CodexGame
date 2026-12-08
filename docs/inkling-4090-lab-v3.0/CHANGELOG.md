@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.256 · 2026-12-08
+
+- **H2c 第 3 步**（fork `1f4237a`，[冒烟](tools/q4/results/h2c_20261208/h2c3_smoke/cmp.txt)、[kernel A/B](tools/q4/results/h2c_20261208/h2c_kab3/cmp.txt)）：IQ 网格值用位运算代替 I2F，逐位相同。IQ3_S decode GEMV 19.9 → 13.8 µs，grouped 79.9 → 57.9 µs；H-S 的 200K 带草稿 spec decode 5.95 → 5.21 ms（R0 4.83），65,536 plain 8.11 → 7.51 ms。
+- **H2c 第 2 步**（shared memory 暂存）更慢（20.0 → 22.5 µs），丢弃。新增 [q4_h2c_kab.sh](tools/q4/q4_h2c_kab.sh)：多个二进制的 nsys kernel 平均耗时 A/B。
+
 ## v3.0.255 · 2026-12-08
 
 - **H2c 第 0 步剖析**（[结果](tools/q4/results/h2c_20261208/prof/cmp.txt)）：同会话背靠背时 H-S decode 比 R0 慢 6.9%（65,536）和 2.8%（204,800），更正 v3.0.254 的跨会话 +12%；IQ3_S decode GEMV 每次 20.0 µs，NVFP4 为 11.6 µs。
