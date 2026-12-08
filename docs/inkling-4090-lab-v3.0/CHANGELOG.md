@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.255 · 2026-12-08
+
+- **H2c 第 0 步剖析**（[结果](tools/q4/results/h2c_20261208/prof/cmp.txt)）：同会话背靠背时 H-S decode 比 R0 慢 6.9%（65,536）和 2.8%（204,800），更正 v3.0.254 的跨会话 +12%；IQ3_S decode GEMV 每次 20.0 µs，NVFP4 为 11.6 µs。
+- **H2c 第 1 步**（fork `1f1263f`，[结果](tools/q4/results/h2c_20261208/step1/cmp.txt)）：对齐读取与 `__ldg`，逐 token 相同，decode 只快约 0.3%（噪声内）。下一步建议 int8 激活加 dp4a，需重跑 E1。
+
 ## v3.0.254 · 2026-12-08
 
 - **H3：PASS**（[判定](tools/q4/results/h3_gate_20261208/verdict.txt)）：H-S（专家换为 IQ3_S）的 G1 – G6 全过；E1 上界 1.00886，java 1.02773；200K 带 DFlash2 余量 5300.5 MiB。H-S 成为需要显存余量的探索底座，R0 仍是速度参照。总结在 [review §9](research/20261208/quant-migration-review.md)。
