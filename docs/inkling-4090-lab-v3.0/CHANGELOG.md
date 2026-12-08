@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.249 · 2026-12-08
+
+- **M4-C D0**（[结果](tools/q4/results/m4c_d0_20261208/)；只探索）：
+  - 稠密 Q8_0 改用 f16 mma 后，E1 pooled 比值 1.00032（95% 区间 0.99975 – 1.00086），长文档 0.99942 / 1.00457。
+  - prefill 快约 4%（204,800：55.96 s）。
+  - decode 慢约 5%，与 M4-C 无关，疑为同期下载挤占 page cache。
+- **IQ3_S 来源核对**（[lineage.txt](tools/q4/results/qm_f0_20261208/lineage.txt)）：router 逐位相同，专家编号与 gate / up 顺序一致；前 3 层 gate / up 为 1.5 – 2 bit。
+- **QE 调研**（[research/20261208/qe-review.md](research/20261208/qe-review.md)）：核实 GPT 对 haschka/qe 的评审，给出 QE-01 – 08 的处置；新登记 M4-E（prefill 主机侧输入与 GPU 重叠，C0）。
+
 ## v3.0.248 · 2026-12-08
 
 - **Q4-17Q 评估**（[research/20261208/quant-migration-review.md](research/20261208/quant-migration-review.md)）：

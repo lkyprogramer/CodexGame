@@ -123,4 +123,6 @@ H1 + H2 估计 2–4 个工作日，主要耗在远端构建与测试的往返�
 
 ## 8. F0 试点结果
 
-（待 4090 运行结束后补入。）
+- 来源核对（v3.0.249）已完成，结果见 07 的 Q4-17Q 一节与 [lineage.txt](../../tools/q4/results/qm_f0_20261208/lineage.txt)：router 逐位相同，专家编号与 gate / up 顺序一致。前 3 层的 gate / up 是 IQ2_XXS / IQ1_M，对 BF16 的相对误差为 0.38 – 0.53。
+- QE（haschka/qe）调研的结论与对 H 路线的输入见 [qe-review.md](qe-review.md)。
+- NLL 结果：（待 4090 运行结束后补入。）
