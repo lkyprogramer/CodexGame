@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.271 · 2026-12-08
+
+- h5 decode 归因（[q4_attr2.sh](tools/q4/q4_attr2.sh)）；**Q4-19** `ASTRAL_Q4_FAST_SMALL=1`（fork `fe71026`，[q4_s_smoke.sh](tools/q4/q4_s_smoke.sh)）：plain −5 – −7%，投机 −3 – −5%（204,800：4.714 → 4.523 ms/token），逐位不变；GEMV_NARROW 不采用。
+
 ## v3.0.270 · 2026-12-08
 
 - C1 HC dz → Q8_0（fork `fc3c8e8`，[q4_c1_smoke.sh](tools/q4/q4_c1_smoke.sh)）：plain −0.4 – −1.3%，NLL 中性，不采用；新增 [q4_attr2.sh](tools/q4/q4_attr2.sh)（h5 下 decode 全 kernel 归因）。
