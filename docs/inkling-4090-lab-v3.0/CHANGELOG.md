@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.270 · 2026-12-08
+
+- C1 HC dz → Q8_0（fork `fc3c8e8`，[q4_c1_smoke.sh](tools/q4/q4_c1_smoke.sh)）：plain −0.4 – −1.3%，NLL 中性，不采用；新增 [q4_attr2.sh](tools/q4/q4_attr2.sh)（h5 下 decode 全 kernel 归因）。
+
 ## v3.0.269 · 2026-12-08
 
 - **H5 PASS**（[结果](tools/q4/results/h5_gate_20261208/verdict.txt)）：H4 + C0 组合与 H4 逐位相同，投机 ms/token −12 – −24%（204,800：5.542 → 4.740）；H-S 部署配置改为 h5（fork `38e1947`）。
