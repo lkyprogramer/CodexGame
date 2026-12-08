@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.275 · 2026-12-08
+
+- **Q4-20 CUDA Graph**（fork `40eac66`，`ASTRAL_Q4_GRAPH=2`；[q4_g_smoke.sh](tools/q4/q4_g_smoke.sh)、[q4_g2_smoke.sh](tools/q4/q4_g2_smoke.sh)）：plain −8 – −12%，投机 −2 – −7%，逐位不变。
+
 ## v3.0.274 · 2026-12-08
 
 - Q4-19c GEMV_ILP（[q4_i_smoke.sh](tools/q4/q4_i_smoke.sh)）在噪声内，不采用。
