@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.257 · 2026-12-08
+
+- **H2c 第 4 步**（fork `94122c5`，[冒烟](tools/q4/results/h2c_20261208/h2c4_smoke/cmp.txt)）：IQ 网格字节用 PRMT，NVFP4 e2m1 去掉 I2F，逐位相同。IQ3_S decode 12.5 µs，NVFP4 decode 11.6 → 10.2 µs、grouped 62.2 → 58.2 µs。R0 的 L 204,800 spec 5.00 → 4.73 ms；H-S 为 5.20 ms，每轮 verify 用时与 R0 相同，差距只来自接受率。
+- 新增 [q4_cap1.sh](tools/q4/q4_cap1.sh)：用 H-S 省下的显存加大 200K 带草稿时的 prefill tmax，已在运行。
+
 ## v3.0.256 · 2026-12-08
 
 - **H2c 第 3 步**（fork `1f4237a`，[冒烟](tools/q4/results/h2c_20261208/h2c3_smoke/cmp.txt)、[kernel A/B](tools/q4/results/h2c_20261208/h2c_kab3/cmp.txt)）：IQ 网格值用位运算代替 I2F，逐位相同。IQ3_S decode GEMV 19.9 → 13.8 µs，grouped 79.9 → 57.9 µs；H-S 的 200K 带草稿 spec decode 5.95 → 5.21 ms（R0 4.83），65,536 plain 8.11 → 7.51 ms。
