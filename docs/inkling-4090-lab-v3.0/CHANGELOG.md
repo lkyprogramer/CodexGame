@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.267 · 2026-12-08
+
+- **Q4-18 P0 / P1 检查**（fork `38e1947`，[q4_r2_smoke.sh](tools/q4/q4_r2_smoke.sh)）：复用状态的 launch 序列重放 13 / 13 逐位相同；rewind 路径与冷启动逐位一致，continue 路径首 token KL ≤ 2.5e-5。
+
 ## v3.0.266 · 2026-12-08
 
 - τ 第二轮（[q4_f2_smoke.sh](tools/q4/q4_f2_smoke.sh)）：0.35 仍最好。
