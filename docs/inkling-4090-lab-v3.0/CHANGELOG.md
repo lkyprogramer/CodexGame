@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.272 · 2026-12-08
+
+- Q4-19b `ASTRAL_Q4_AHEAD_UP=1`（fork `8f6f0ed`，[q4_u2_smoke.sh](tools/q4/q4_u2_smoke.sh)）：配合 16 个 read-ahead block，plain −3 – −7%，投机 −2 – −3%，逐位不变。
+- H6 正式门合同（[q4_h6_gate.sh](tools/q4/q4_h6_gate.sh)），运行前冻结。
+
 ## v3.0.271 · 2026-12-08
 
 - h5 decode 归因（[q4_attr2.sh](tools/q4/q4_attr2.sh)）；**Q4-19** `ASTRAL_Q4_FAST_SMALL=1`（fork `fe71026`，[q4_s_smoke.sh](tools/q4/q4_s_smoke.sh)）：plain −5 – −7%，投机 −3 – −5%（204,800：4.714 → 4.523 ms/token），逐位不变；GEMV_NARROW 不采用。
