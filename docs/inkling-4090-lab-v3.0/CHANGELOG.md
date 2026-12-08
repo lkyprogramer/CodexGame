@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.248 · 2026-12-08
+
+- **Q4-17Q 评估**（[research/20261208/quant-migration-review.md](research/20261208/quant-migration-review.md)）：
+  - GPT 20261208 方案的核实与修正：H 路线来源前提基本成立；F0 可以借用现有的 llama.cpp 打分器与 n-gram 表，几乎零成本；跨引擎偏差已量过（0.9975）。
+  - 建议的质量门写于 F0 出结果之前、待用户确认：E1 pooled NLL 比值上界 ≤ 1.020，分组 ≤ 1.030，长文档 ≤ 1.020，needle 28 / 28，200K 带草稿余量 ≥ 4096 MiB。
+  - 另有 H 路线的实施计划与性能预期。
+
 ## v3.0.247 · 2026-12-08
 
 - **M4 两轮冒烟 C0 一致**（07 的 M4 一节；[A1 + A2 + B](tools/q4/results/m4ab_smoke_20261207/)，[B2 + D](tools/q4/results/m4bd_smoke_20261207/)；只探索，不判定）：
