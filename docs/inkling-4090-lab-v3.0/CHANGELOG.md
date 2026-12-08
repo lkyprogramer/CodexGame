@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.273 · 2026-12-08
+
+- **H6 PASS**（[结果](tools/q4/results/h6_gate_20261208/verdict.txt)）：与 H5 逐位相同，投机 0 – −1.6%（门内只计投机）；H-S 部署配置改为 h6（fork `8f6f0ed`）。
+
 ## v3.0.272 · 2026-12-08
 
 - Q4-19b `ASTRAL_Q4_AHEAD_UP=1`（fork `8f6f0ed`，[q4_u2_smoke.sh](tools/q4/q4_u2_smoke.sh)）：配合 16 个 read-ahead block，plain −3 – −7%，投机 −2 – −3%，逐位不变。
