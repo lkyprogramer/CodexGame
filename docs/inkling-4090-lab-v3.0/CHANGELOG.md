@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.250 · 2026-12-08
+
+- **Q4-17Q F0：IQ3_S**（[结果](tools/q4/results/qm_f0_20261208/)；只探索）：
+  - 完整 IQ3_S GGUF 在 llama.cpp 上的 E1 NLL 对 R0 为 1.00558（95% 区间 1.00349 – 1.00786），对同引擎的 UD-Q4_K_M 为 1.00764；最敏感的分组是 Java（+2.0%）。
+  - 没有明显下降，开始实现 H-S。
+  - 长文档门建议修订为每个 bin ≤ 1.040，理由是单样本 bin 的跨资产噪声（UD-Q4_K_M 对 R0 已达 1.0255）；与其他质量门一起待用户确认。
+- **M4-E**：
+  - 第 0 步 nsys 显示 prefill 块间 GPU 空闲中，PLE 逐行读取约占 23.6 / 25.6 ms。
+  - fork `140edbe`（C0）：PLE 分片在载入时定位，prefill 用多线程读。
+  - [q4_m4e_smoke.sh](tools/q4/q4_m4e_smoke.sh) 与 [nsys_gaps.py](tools/q4/nsys_gaps.py)。
+
 ## v3.0.249 · 2026-12-08
 
 - **M4-C D0**（[结果](tools/q4/results/m4c_d0_20261208/)；只探索）：
