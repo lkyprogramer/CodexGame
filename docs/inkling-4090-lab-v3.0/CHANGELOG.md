@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.258 · 2026-12-08
+
+- **容量 C1**（[结果](tools/q4/results/cap1_20261208/cmp.txt)）：H-S + DFlash2 在 204,800 用 tmax 1024，prefill 97.7 → 57.9 s，余量 4,664 MiB，输出与 tmax 128 相同；R0 tmax 128 为 100.2 s、余量 532 MiB。H-S 的 200K 带草稿配置改用 tmax 1024。
+- **H2c 第 5 步**（Q8_0 去 I2F）：逐位相同但无收益，Q8 稠密 GEMV 受带宽限制，丢弃。
+
 ## v3.0.257 · 2026-12-08
 
 - **H2c 第 4 步**（fork `94122c5`，[冒烟](tools/q4/results/h2c_20261208/h2c4_smoke/cmp.txt)）：IQ 网格字节用 PRMT，NVFP4 e2m1 去掉 I2F，逐位相同。IQ3_S decode 12.5 µs，NVFP4 decode 11.6 → 10.2 µs、grouped 62.2 → 58.2 µs。R0 的 L 204,800 spec 5.00 → 4.73 ms；H-S 为 5.20 ms，每轮 verify 用时与 R0 相同，差距只来自接受率。

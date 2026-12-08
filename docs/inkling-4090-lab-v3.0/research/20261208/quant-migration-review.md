@@ -185,6 +185,8 @@ H1 + H2 估计 2–4 个工作日，主要耗在远端构建与测试的往返�
 
 [事实，v3.0.255] 同一会话背靠背测时 plain decode 只慢 6.9%（65,536）和 2.8%（204,800），上表的 a1 与 L 两行是跨会话的数，偏大；IQ3_S decode GEMV 每次 20.0 µs，NVFP4 为 11.6 µs。[事实，v3.0.256] H2c 第 3 步（去 I2F，逐位相同）后，IQ3_S decode GEMV 13.8 µs，grouped verify 57.9 µs（快于 NVFP4 的 62.1）；200K 带草稿 spec 5.21 ms（R0 4.83）。下面是第 3 步之前的分析。[推断] decode 的差距来自通用 IQ GEMV（解码时逐字节读块、每单元查表）对比 R0 优化过的 NVFP4 decode kernel；第 1 步的 grouped kernel 只在 verify（2 – 64 slot）时共享解码。H2c 先用 nsys 量化各 kernel 的占比再定方案。
 
+**容量换速度**（v3.0.258）[事实]：H-S 在 200K 带 DFlash2 时把 tmax 提到 1024，prefill 57.9 s（R0 在 tmax 128 为 100.2 s，余量只有 532 MiB），结束余量仍有 4,664 MiB，输出不变。这是 H-S 相对 R0 最明显的实际收益。
+
 **主要剩余风险**：
 - java 分组 1.0277 离门 1.030 只有 0.2%，后续任何数值改动（如 decode kernel 改用 f16 或 int8 激活）都要重跑 E1。
 - 质量门只覆盖 E1、长文档 NLL 和 needle；对生成质量没有任务级评测 [待验证]。
