@@ -1,6 +1,6 @@
 # NInfer 执行方案与 Hybrid 方案评审（GPT 20261208）
 
-**v3.0.262 · 2026-12-08。** 评审对象：[NInfer 执行方案](../../../Qwen4_4090_NInfer_Execution_Plan_20261208.md)（全文已读）、[Hybrid 方案](../../../Qwen4_4090_Hybrid_Exploration_Plan_20261208.md)（子代理全文阅读并核实，见 [hybrid-plan-review.md](hybrid-plan-review.md)）、NInfer-all 源码（`iamwavecut/ninfer-all@051c2646`，Apache-2.0，只读，未构建或运行；子代理报告见 [ninfer-source-review.md](ninfer-source-review.md)，关键位置已抽查）。
+**v3.0.262 · 2026-12-08。** 评审对象：[NInfer 执行方案](https://github.com/lkyprogramer/CodexGame/blob/df8cf49/docs/Qwen4_4090_NInfer_Execution_Plan_20261208.md)（全文已读）、[Hybrid 方案](https://github.com/lkyprogramer/CodexGame/blob/df8cf49/docs/Qwen4_4090_Hybrid_Exploration_Plan_20261208.md)（子代理全文阅读并核实，见 [hybrid-plan-review.md](hybrid-plan-review.md)）、NInfer-all 源码（`iamwavecut/ninfer-all@051c2646`，Apache-2.0，只读，未构建或运行；子代理报告见 [ninfer-source-review.md](ninfer-source-review.md)，关键位置已抽查）。
 
 ## 0. 结论
 
