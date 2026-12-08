@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.262 · 2026-12-08
+
+- **评审**：[NInfer 执行方案与 Hybrid 方案](research/20261208/ninfer-plan-review.md)，附 [NInfer-all 源码报告](research/20261208/ninfer-source-review.md) 与 [Hybrid 评审](research/20261208/hybrid-plan-review.md)（子代理撰写，关键位置已抽查）。
+- **decode 归因**（[q4_q8attr.sh](tools/q4/q4_q8attr.sh)）：稠密 Q8 约 2.55 ms/步、BF16 HC 约 0.62 ms、IQ 专家约 0.97 ms，均接近带宽上限。
+- 台账更正：17.9 ms 是整轮均摊；带草稿首 token 时间 H-S 59.58 s、R0 101.69 s。
+
 ## v3.0.261 · 2026-12-08
 
 - **H4：PASS**（[判定](tools/q4/results/h4_gate_20261208/verdict.txt)）：H-S + M4-C f16 + tmax 1024，G1 上界 1.00922、java 1.02661，needle 28 / 28，余量 4664.5 MiB。M4-C 使 200K prefill 57.0 → 54.5 s，但 5 个输入的草稿轮数都略增（L 74 → 78），只对长输入开启。
