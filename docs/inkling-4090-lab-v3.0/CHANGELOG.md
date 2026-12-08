@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.259 · 2026-12-08
+
+- **容量 C2**（[结果](tools/q4/results/cap2_20261208/cmp.txt)）：H-S 上 DFlash2 用 BF16 与 Q8_0 的接受轮数完全相同，保持 Q8_0。
+
 ## v3.0.258 · 2026-12-08
 
 - **容量 C1**（[结果](tools/q4/results/cap1_20261208/cmp.txt)）：H-S + DFlash2 在 204,800 用 tmax 1024，prefill 97.7 → 57.9 s，余量 4,664 MiB，输出与 tmax 128 相同；R0 tmax 128 为 100.2 s、余量 532 MiB。H-S 的 200K 带草稿配置改用 tmax 1024。
