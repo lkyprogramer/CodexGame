@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.251 · 2026-12-08
+
+- **H0**：用户确认质量门并冻结，写入 [07](docs/07_tasks.md) 与 review §4。
+- **Q4-17Q F0：IQ3_XXS**（[cmp](tools/q4/results/qm_f0_20261208/IQ3_XXS_cmp.txt)）：E1 对 IQ3_S 为 1.00384，差 0.38%，超过 0.3% 的换用规则，继续用 IQ3_S。
+- **H1**：fork `000c3ae` / `a0cbc3d`，6 种 IQ 格式的 CPU 解码与 llama.cpp 逐位相同（24 / 24）；工具 [iq_tables_gen.py](tools/q4/iq_tables_gen.py)、[iq_fixture.py](tools/q4/iq_fixture.py)。
+- **H2a**：fork `7671454`，通用 IQ GEMV、`ASTRAL_Q4_EXPERTS_GGUF` 载入与 selftest；早期检查（nvcc、fmt、clippy）通过；GPU 验证 [q4_h2a_check.sh](tools/q4/q4_h2a_check.sh) 排在 M4-E 冒烟之后。
+
 ## v3.0.250 · 2026-12-08
 
 - **Q4-17Q F0：IQ3_S**（[结果](tools/q4/results/qm_f0_20261208/)；只探索）：
