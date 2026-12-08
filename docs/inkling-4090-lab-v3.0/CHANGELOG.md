@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.266 · 2026-12-08
+
+- τ 第二轮（[q4_f2_smoke.sh](tools/q4/q4_f2_smoke.sh)）：0.35 仍最好。
+- **Q4-18 同会话前缀复用**（fork `a8b51b2`、`2ceab76`，`ASTRAL_Q4_REUSE=1` 默认关；[q4_r_smoke.sh](tools/q4/q4_r_smoke.sh)）：rewind 路径 204,800 一轮 prefill 23.8 s 对冷启动 59.6 s；continue 路径 1.1 s 对 10 – 12 s。
+
 ## v3.0.265 · 2026-12-08
 
 - **NX-03 第 0 步**（[q4_t_smoke.sh](tools/q4/q4_t_smoke.sh)）：verify(w) 每多一行约多 1 ms；selector chance 校准良好。

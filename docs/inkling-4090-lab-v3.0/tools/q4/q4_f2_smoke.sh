@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Q4-17T draft floor smoke 2 (exploration only, no verdict). F = fork $2 (d0e67d2). H-S + R4 + read-ahead 12, DFlash2 (q8), tmax 1024:
+# floor 0.35 (V 0), 0.45, 0.55, and 0.35 with verify read-ahead V 12; a1..l --n 512 x2 interleaved, 65,536 / 204,800 --n 256.
+# Every run must equal plain greedy (C0).
+# usage (from $LAB): (setsid bash scratch/q4_f2_smoke.sh <package commit> <F commit, full> > /dev/null 2>&1 < /dev/null &)
+set -u
+source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
+Q="$LAB/runs/q4/f2_smoke"; [ -e "$Q" ] && { echo "dir exists" >&2; exit 1; }; mkdir -p "$Q"
+log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$Q/STATUS"; }
+PC=${1:?package commit}; FC=${2:?F commit}
+F="$LAB/runs/q4/bin/astral-q4-${FC:0:8}"; F0="$LAB/runs/q4/bin/astral-q4-94122c59"
+QG="$LAB/runs/queue_20261207g"; R="$LAB/runs/q4/q417f_smoke"
+M="$MODELS/qwen4/radixark-qwen4-35b-a3b-nvfp4@7d83fac"; D="$MODELS/qwen4/radixark-qwen4-35b-a3b-dflash2@cb9d9b2"
+IQ="$MODELS/qwen4/ista-gsq-rco-gguf@44ffdcf/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf"
+cd "$LAB" || exit 1
+log "package $PC; F $FC; starting"
+bash scratch/safe_io.sh || { log "timing phase: not building"; exit 1; }
+B() { CARGO_TARGET_DIR="$LAB/build/q4m0-target" ASTRAL_CUDA_ARCHS=89 NVCC="$LAB/toolchains/cuda-12.8/bin/nvcc" \
+      CUDA_PATH="$LAB/toolchains/cuda-12.8" PATH="$LAB/toolchains/cuda-12.8/bin:$PATH" nice -n 19 "$@"; }
+[ -x "$F" ] || { log "no binary $F"; exit 1; }
+log "built $(sha256sum "$F" | cut -c1-16)"
+t0=$(date +%s); ionice -c3 nice -n 19 cat "$M"/*.safetensors "$IQ" > /dev/null; log "page cache: read in $(( $(date +%s) - t0 )) s"
+export CUDA_MODULE_LOADING=EAGER
+unset ASTRAL_SHARED_ROWS ASTRAL_STATE_COMMIT ASTRAL_GPU_GREEDY ASTRAL_MOE_GROUP ASTRAL_MOE_SORT ASTRAL_P1_PREFILL ASTRAL_HC_TILE ASTRAL_Q4_DENSE ASTRAL_Q4_KV ASTRAL_Q4_TMAX ASTRAL_Q4_PROFILE ASTRAL_Q4_DENSE_KEEP ASTRAL_Q4_ARENA ASTRAL_Q4_DRAFT ASTRAL_SPEC_LOG ASTRAL_SAMPLE ASTRAL_Q4_IDX_ROWS ASTRAL_Q4_SPARSE_G ASTRAL_GDN_TWOPASS ASTRAL_Q4_DENSE_MMA ASTRAL_Q4_PLE_READERS ASTRAL_Q4_EXPERTS_GGUF ASTRAL_Q4_IQ_MMA ASTRAL_Q4_AHEAD ASTRAL_Q4_AHEAD_MB
+g() { guard > "$Q/guard_$1.txt" 2>&1 || { log "guard rc=3 at $1"; exit 3; }; }
+E="ASTRAL_P1_PREFILL=all ASTRAL_Q4_DENSE=q8 ASTRAL_Q4_KV=fp8 ASTRAL_Q4_ARENA=1 ASTRAL_Q4_EXPERTS_GGUF=$IQ"
+run() {  # tag, stem, binary, extra env, astral words...
+  local tag=$1 stem=$2 bin=$3 xe=$4 used c; shift 4
+  used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1)
+  [ "$used" -lt 1024 ] || { log "$tag rc=98: GPU busy ($used MiB used)"; return; }
+  env $E $xe timeout 3600 "$bin" "$@" > "$Q/$stem.log" 2>&1; c=$?
+  log "$tag rc=$c: $(grep -E '^qwen4-spec|rror' "$Q/$stem.log" | tail -1 | cut -c1-200)"
+  g "$stem"
+}
+X="ASTRAL_Q8_WARP_ROWS=4 ASTRAL_Q4_AHEAD=12 ASTRAL_Q4_AHEAD_V=0 ASTRAL_Q4_DRAFT=q8"
+g before
+for r in 1 2; do for fl in 0.35 0.45 0.55 v12; do xf="ASTRAL_Q4_DRAFT_FLOOR=$fl"; [ $fl = v12 ] && xf="ASTRAL_Q4_DRAFT_FLOOR=0.35 ASTRAL_Q4_AHEAD_V=12"
+  for p in a1 a2 a3 l; do run "S $p $fl $r" "S_${p}_${fl}_$r" "$F" "$X $xf" qwen4-spec "$M" "$D" "$Q/S_${p}_${fl}_$r" --n 512 --tmax 1024 @"$QG/$p.ids"; done
+done; done
+for fl in 0.35 0.45 0.55 v12; do xf="ASTRAL_Q4_DRAFT_FLOOR=$fl"; [ $fl = v12 ] && xf="ASTRAL_Q4_DRAFT_FLOOR=0.35 ASTRAL_Q4_AHEAD_V=12"
+  run "S 65536 $fl" "S_L_${fl}" "$F" "$X $xf" qwen4-spec "$M" "$D" "$Q/S_L_${fl}" --n 256 --capacity 67584 --tmax 1024 @"$R/doc_65536.ids"
+  run "S 204800 $fl" "S_SL_${fl}" "$F" "$X $xf" qwen4-spec "$M" "$D" "$Q/S_SL_${fl}" --n 256 --capacity 206848 --tmax 1024 @"$QG/doc_204800.ids"
+done
+g after
+python3 -IB - "$Q" > "$Q/cmp.txt" 2>&1 <<'PY'
+import json, os, sys
+q = sys.argv[1]
+def ld(s):
+    try: return json.load(open(os.path.join(q, s + ".json")))
+    except (OSError, ValueError): return None
+stems = ["S_%s_%%s_%d" % (p, r) for r in (1, 2) for p in ("a1", "a2", "a3", "l")] + ["S_L_%s", "S_SL_%s"]
+for s in stems:
+    b = ld(s % "0.35")
+    for fl in ("0.35", "0.45", "0.55", "v12"):
+        j = ld(s % fl)
+        if not j or not b: print(s % fl, "MISSING"); continue
+        sp = j["spec"]; ms = sp["decode_ms"] / (len(sp["tokens"]) - 1); bm = b["spec"]["decode_ms"] / (len(b["spec"]["tokens"]) - 1)
+        print("%-16s" % (s % fl), "spec_ms %.3f (%+.1f%%) rounds %d" % (ms, (ms / bm - 1) * 100, len(sp["rounds"])),
+              "tokens", "EQUAL" if sp["equal_to_plain"] and sp["tokens"] == b["spec"]["tokens"] else "DIFFER")
+PY
+log "cmp: $(tr '\n' ';' < "$Q/cmp.txt" | cut -c1-600)"
+log "SMOKE_DONE"
