@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.274 · 2026-12-08
+
+- Q4-19c GEMV_ILP（[q4_i_smoke.sh](tools/q4/q4_i_smoke.sh)）在噪声内，不采用。
+- Q4-20 第 0 步（[q4_graph_gap.sh](tools/q4/q4_graph_gap.sh)）：每个小 kernel，stream 2.04 µs，graph 0.83 – 0.92 µs。
+
 ## v3.0.273 · 2026-12-08
 
 - **H6 PASS**（[结果](tools/q4/results/h6_gate_20261208/verdict.txt)）：与 H5 逐位相同，投机 0 – −1.6%（门内只计投机）；H-S 部署配置改为 h6（fork `8f6f0ed`）。
