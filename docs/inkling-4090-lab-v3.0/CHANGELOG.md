@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.287 · 2026-12-09
+
+- Q4-21 P3 正式门 PASS（[结果](tools/q4/results/q4_21f_20261209/p3_gate/verdict.txt)）：204,800 冷启动 prefill 31.3 → 29.5 s（−5.8%），32,768 与 131,072 −5.7% / −5.8%，E1 1.00670，decode 每 token −1.0%，Q4-18 回归逐位。H-S 部署配置改为 h9br（fork `4972f95`）。
+- INT8 dense / IQ3_S GEMM 与 idx_topk2 冒烟脚本（[q4_s8_smoke.sh](tools/q4/q4_s8_smoke.sh)），fork `3ca550a`。
+
 ## v3.0.286 · 2026-12-09
 
 - Q4-21 P3 正式门契约冻结（[q4_p3_gate.sh](tools/q4/q4_p3_gate.sh)）：h9b = h8b + BF16_L + HC_IRMS + PF_OVERLAP，fork `4972f95`。
