@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Q4-21 step 6 smoke (exploration only, no verdict): ASTRAL_Q4_IDX_MMA=1 on top of the three P1 options (p3 = ATTN_MMA + HC_MMA +
+# P1_ROUTER, p4 = p3 + IDX_MMA; fork 6f99ca3, the staged attention kernel): prefill ms at 32,768 / 131,072 / 204,800 x2 against
+# base, then E1 / N of p4 against E_k / N_k.
+# usage (from $LAB): (setsid bash scratch/q4_ix_smoke.sh <package commit> <F commit, full> > /dev/null 2>&1 < /dev/null &)
+set -u
+source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
+Q="$LAB/runs/q4/ix_smoke"; [ -e "$Q" ] && { echo "dir exists" >&2; exit 1; }; mkdir -p "$Q"
+log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$Q/STATUS"; }
+PC=${1:?package commit}; FC=${2:?F commit}
+F="$LAB/runs/q4/bin/astral-q4-${FC:0:8}"; F0=""
+QG="$LAB/runs/queue_20261207g"; R="$LAB/runs/q4/q417f_smoke"
+M="$MODELS/qwen4/radixark-qwen4-35b-a3b-nvfp4@7d83fac"; D="$MODELS/qwen4/radixark-qwen4-35b-a3b-dflash2@cb9d9b2"
+IQ="$MODELS/qwen4/ista-gsq-rco-gguf@44ffdcf/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf"
+cd "$LAB" || exit 1
+log "package $PC; F $FC; starting"
+git -C src/astral fetch -q "$LAB/scratch/q4r_ix.bundle" +q4-m0:refs/heads/q4-m0; sleep 2
+bash scratch/q4_precheck.sh "$LAB/scratch/q4r_ix.bundle" "$FC" "$Q/precheck" > "$Q/precheck.out" 2>&1
+log "precheck rc=$?: $(grep -E '^(fmt|clippy|diag)' "$Q/precheck/precheck.txt" 2>/dev/null | tr '\n' ' ')"
+bash scratch/safe_io.sh || { log "timing phase: not building"; exit 1; }
+B() { CARGO_TARGET_DIR="$LAB/build/q4m0-target" ASTRAL_CUDA_ARCHS=89 NVCC="$LAB/toolchains/cuda-12.8/bin/nvcc" \
+      CUDA_PATH="$LAB/toolchains/cuda-12.8" PATH="$LAB/toolchains/cuda-12.8/bin:$PATH" nice -n 19 "$@"; }
+( cd src/q4m0 && [ "$(git rev-parse HEAD)" = "$FC" ] && B cargo build --release -j 2 -p astral-cli > "$Q/build.log" 2>&1 \
+    && cp -p "$LAB/build/q4m0-target/release/astral" "$F" ) || { log "build failed (build.log)"; exit 1; }
+log "built $(sha256sum "$F" | cut -c1-16)"
+t0=$(date +%s); ionice -c3 nice -n 19 cat "$M"/*.safetensors "$IQ" > /dev/null; log "page cache: read in $(( $(date +%s) - t0 )) s"
+export CUDA_MODULE_LOADING=EAGER
+unset ASTRAL_SHARED_ROWS ASTRAL_STATE_COMMIT ASTRAL_GPU_GREEDY ASTRAL_MOE_GROUP ASTRAL_MOE_SORT ASTRAL_P1_PREFILL ASTRAL_HC_TILE ASTRAL_Q4_DENSE ASTRAL_Q4_KV ASTRAL_Q4_TMAX ASTRAL_Q4_PROFILE ASTRAL_Q4_DENSE_KEEP ASTRAL_Q4_ARENA ASTRAL_Q4_DRAFT ASTRAL_SPEC_LOG ASTRAL_SAMPLE ASTRAL_Q4_IDX_ROWS ASTRAL_Q4_SPARSE_G ASTRAL_GDN_TWOPASS ASTRAL_Q4_DENSE_MMA ASTRAL_Q4_PLE_READERS ASTRAL_Q4_EXPERTS_GGUF ASTRAL_Q4_IQ_MMA ASTRAL_Q4_AHEAD ASTRAL_Q4_AHEAD_MB ASTRAL_Q4_AHEAD_V ASTRAL_Q4_AHEAD_UP ASTRAL_Q4_FAST_SMALL ASTRAL_Q4_GRAPH ASTRAL_Q4_REUSE ASTRAL_Q4_HC_Q8 ASTRAL_GEMV_NARROW ASTRAL_GEMV_ILP ASTRAL_Q8_WARP_ROWS ASTRAL_Q4_DRAFT_FLOOR
+g() { guard > "$Q/guard_$1.txt" 2>&1 || { log "guard rc=3 at $1"; exit 3; }; }
+E="ASTRAL_P1_PREFILL=all ASTRAL_Q4_DENSE=q8 ASTRAL_Q4_KV=fp8 ASTRAL_Q4_ARENA=1 ASTRAL_Q4_EXPERTS_GGUF=$IQ"
+run() {  # tag, stem, binary, extra env, astral words...
+  local tag=$1 stem=$2 bin=$3 xe=$4 used c; shift 4
+  used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1)
+  [ "$used" -lt 1024 ] || { log "$tag rc=98: GPU busy ($used MiB used)"; return; }
+  env $E $xe timeout 5400 "$bin" "$@" > "$Q/$stem.log" 2>&1; c=$?
+  log "$tag rc=$c: $(grep -E '^qwen4-spec|^xm-score|rror' "$Q/$stem.log" | tail -1 | cut -c1-200)"
+  g "$stem"
+}
+X="ASTRAL_Q4_DENSE_MMA=f16 ASTRAL_Q4_TMAX=1024 ASTRAL_Q8_WARP_ROWS=4 ASTRAL_Q4_AHEAD=16 ASTRAL_Q4_AHEAD_V=0 ASTRAL_Q4_FAST_SMALL=1 ASTRAL_Q4_AHEAD_UP=1 ASTRAL_Q4_GRAPH=2 ASTRAL_Q4_DRAFT=q8"
+g before
+X="$X ASTRAL_Q4_DRAFT_FLOOR=0.35"
+ax() { case $1 in base) echo "" ;; p3) echo "ASTRAL_Q4_ATTN_MMA=1 ASTRAL_Q4_HC_MMA=1 ASTRAL_Q4_P1_ROUTER=1" ;; p4) echo "ASTRAL_Q4_ATTN_MMA=1 ASTRAL_Q4_HC_MMA=1 ASTRAL_Q4_P1_ROUTER=1 ASTRAL_Q4_IDX_MMA=1" ;; esac; }
+for r in 1 2; do for a in base p3 p4; do for f in "$QG/doc_32768.ids" "$QG/doc_131072.ids" "$QG/doc_204800.ids"; do
+  n=$(basename "$f" .ids)
+  run "P $n $a $r" "P_${n}_${a}_$r" "$F" "$X ASTRAL_SPEC_HASH=1 $(ax $a)" qwen4-spec "$M" none "$Q/P_${n}_${a}_$r" --n 64 --capacity 206848 --tmax 1024 @"$f"
+done; done; done
+g after
+python3 -IB - "$Q" > "$Q/cmp.txt" 2>&1 <<'PY'
+import json, os, sys
+q = sys.argv[1]
+def ld(s):
+    try: return json.load(open(os.path.join(q, s + ".json")))
+    except (OSError, ValueError): return None
+for r in (1, 2):
+    for n in ("doc_32768", "doc_131072", "doc_204800"):
+        b = ld("P_%s_base_%d" % (n, r))
+        for a in ("base", "p3", "p4"):
+            j = ld("P_%s_%s_%d" % (n, a, r))
+            if not j or not b: print(n, a, r, "MISSING"); continue
+            p, bp = j["plain"], b["plain"]
+            agree = next((i for i, (x, y) in enumerate(zip(p["tokens"], bp["tokens"])) if x != y), len(p["tokens"]))
+            print("%-10s %-4s r%d prefill %8.0f ms (%+.1f%%) hash %s tokens agree %d/%d" % (n, a, r, p["prefill_ms"], (p["prefill_ms"] / bp["prefill_ms"] - 1) * 100,
+                  "SAME" if p["prefill_hash"] == bp["prefill_hash"] else "DIFF", agree, len(p["tokens"])))
+PY
+E7="$LAB/runs/queue_20261207e"; PY="$LAB/venv/bin/python"
+( export ASTRAL_Q4_PROFILE=P0 XM_ENGINE=astral XM_MODEL=qwen4-35b-a3b/radixark-nvfp4 XM_PROFILE=qwen4/astral/P0 XM_MODEL_ID=qwen4-35b-a3b/radixark-nvfp4 \
+    XM_ENGINE_COMMIT="$FC" XM_BINARY_SHA256="$(sha256sum "$F" | cut -d' ' -f1)" \
+    XM_ASSET_SHA256=b3251d9a02dbf8b02fafffc9debc92ee461a46841d4d5330f7834834cdd9aedf \
+    XM_TOKENIZER_SHA256=acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e
+  for a in p4; do
+    run "E1 $a" "E_$a" "$F" "$X $(ax $a)" xm-score "$M" "$E7/e1.jobs.jsonl" "$Q/E_$a.jsonl"
+    run "N $a" "N_$a" "$F" "$X $(ax $a)" xm-score "$M" "$E7/lb.jsonl" "$Q/N_$a.jsonl"
+  done )
+for a in p4; do
+  for s in E N; do nice -n 19 "$PY" -I scratch/q4_nll_compare.py "$E7/${s}_k.jsonl" "$Q/${s}_$a.jsonl" > "$Q/cmp_${s}_$a.json" 2> "$Q/cmp_${s}_$a.err"; log "cmp ${s}_$a: $("$PY" -I -c 'import json,sys; r=json.load(open(sys.argv[1])); x=r.get("result") or {}; print(r.get("errors") or {k: x[k] for k in x if k != "groups"}, "gmax", max((v["ratio"] for v in (x.get("groups") or {}).values()), default=None))' "$Q/cmp_${s}_$a.json" 2>&1 | cut -c1-400)"; done
+done
+g after2
+log "SMOKE_DONE"
