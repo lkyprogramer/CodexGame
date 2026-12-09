@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.291 · 2026-12-09
+
+- Q4-21 冒烟：BF16_M（BF16 小 grid 64 × 64 tile，逐位）204,800 −3.3%；ATTN_NS=4（张量核稀疏注意力每 block 4 个 split，P1）再 −4.3%；GDN chunk8 / recur16 正确但更慢；tmax 4096 −3.2% 但多占 1 GiB，继续搁置。结果在 [q4_21f_20261209](tools/q4/results/q4_21f_20261209/)，脚本 q4_s8g_smoke.sh、q4_s8g_attr.sh、q4_s8h_bench.sh、q4_s8i_smoke.sh、q4_s8j_smoke.sh。
+
 ## v3.0.290 · 2026-12-09
 
 - Q4-21 P4 正式门 PASS（[结果](tools/q4/results/q4_21f_20261209/p4_gate/verdict.txt)）：204,800 冷启动 prefill 29.5 → 26.2 s（−11.4%），32,768 / 131,072 −12.4% / −11.8%，E1 1.00675，decode 每 token −2.1%，Q4-18 回归逐位。H-S 部署配置改为 h10br（fork `52da05b`）。
