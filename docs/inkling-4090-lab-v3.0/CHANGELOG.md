@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.284 · 2026-12-09
+
+- Q4-21 P2b 正式门 PASS（[结果](tools/q4/results/q4_21d_20261209/)）：204,800 冷启动 prefill 从 54.7 s 降到 31.3 s，E1 1.00662，显存余量 4,202 MiB，decode 合计每 token −6.9%。H-S 部署配置改为 h8br（tmax 2048、八项 prefill 选项加 REUSE）。
+
 ## v3.0.283 · 2026-12-09
 
 - Q4-21 P2 正式门 FAIL（[结果](tools/q4/results/q4_21c_20261209/)）：prefill 与质量通过，但 G2 评分 OOM、G6 显存余量不足、G8 的单 prompt 比较受接受率影响。两次诊断后做了不改位的 scratch 瘦身，并加入 HC 融合。
