@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.278 · 2026-12-09
+
+- H7b 正式门 PASS（[结果](tools/q4/results/h7b_gate_20261209/verdict.txt)）：H-S 部署配置改为 h7（h6 + `ASTRAL_Q4_GRAPH=2`，fork `480d938`）；投机 −4.0 – −6.6%，逐位不变。
+
 ## v3.0.277 · 2026-12-09
 
 - H7 正式门 FAIL，只有 G8 未过：capture 计入了 decode 时间；保留 h6（[结果](tools/q4/results/h7_gate_20261208/verdict.txt)）。
