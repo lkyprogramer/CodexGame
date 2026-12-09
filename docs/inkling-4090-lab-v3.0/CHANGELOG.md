@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.293 · 2026-12-09
+
+- Q4-21 P5 FAIL（[结果](tools/q4/results/q4_21f_20261209/p5_gate/verdict.txt)）：只有 G8 失败（投机 decode 每 token +3.7%，每轮 −1.0%，两臂文本在 17 – 83 token 后分叉），prefill −7.5%，E1 1.00657。h10br 仍为部署配置。
+- SWQ8 冒烟 −0.7 – −1.1%（逐位）；S8_KS 无收益。P5b 契约冻结（[q4_p5b_gate.sh](tools/q4/q4_p5b_gate.sh)），G8 改为每轮耗时、plain 每步耗时和 L 端到端三项。
+
 ## v3.0.292 · 2026-12-09
 
 - Q4-21 P5 正式门契约冻结（[q4_p5_gate.sh](tools/q4/q4_p5_gate.sh)）：h11b = h10b + BF16_M + ATTN_NS=4，fork `75934df`。
