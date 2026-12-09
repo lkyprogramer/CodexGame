@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.280 · 2026-12-09
+
+- R1 正式门 PASS（[结果](tools/q4/results/r1_gate_20261209/verdict.txt)）：serve 配置改为 h7r（h7 + `ASTRAL_Q4_REUSE=1`）。
+- Q4-21 prefill 主线启动（[q4_pf_attr.sh](tools/q4/q4_pf_attr.sh)）。
+
 ## v3.0.279 · 2026-12-09
 
 - Q4-18 continue 路径 P1 数据（[q4_p1_smoke.sh](tools/q4/q4_p1_smoke.sh)、[q4_p1b_smoke.sh](tools/q4/q4_p1b_smoke.sh)）：复用的 NLL 偏差在 8 / 8 轮中都小于 P0 前缀。
