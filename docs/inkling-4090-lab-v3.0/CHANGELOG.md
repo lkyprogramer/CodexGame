@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.281 · 2026-12-09
+
+- Q4-21 第 1 – 4 步（[结果](tools/q4/results/q4_21_20261209/)）：完成 prefill 拆分。tmax 4096 逐位一致，204,800 快 5.7 – 6.5%。三个 P1 选项（HC MMA、router、注意力 MMA）合开快 10.4 – 11.6%，E1 / N 都在噪声内。实测注意力受访存限制。
+
 ## v3.0.280 · 2026-12-09
 
 - R1 正式门 PASS（[结果](tools/q4/results/r1_gate_20261209/verdict.txt)）：serve 配置改为 h7r（h7 + `ASTRAL_Q4_REUSE=1`）。

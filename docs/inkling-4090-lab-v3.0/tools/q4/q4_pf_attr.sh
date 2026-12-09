@@ -19,12 +19,12 @@ g() { guard > "$Q/guard_$1.txt" 2>&1 || { log "guard rc=3 at $1"; exit 3; }; }
 E="ASTRAL_P1_PREFILL=all ASTRAL_Q4_DENSE=q8 ASTRAL_Q4_KV=fp8 ASTRAL_Q4_EXPERTS_GGUF=$IQ ASTRAL_Q4_DENSE_MMA=f16 ASTRAL_Q4_TMAX=1024 ASTRAL_Q8_WARP_ROWS=4 ASTRAL_Q4_AHEAD=16 ASTRAL_Q4_AHEAD_V=0 ASTRAL_Q4_FAST_SMALL=1 ASTRAL_Q4_AHEAD_UP=1 ASTRAL_Q4_GRAPH=2"
 free_ok() { [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1)" -lt 1024 ]; }
 g before
-for r in 1 2; do for f in "$QG/doc_8192.ids" "$R/doc_32768.ids" "$R/doc_65536.ids" "$QG/doc_131072.ids" "$QG/doc_204800.ids"; do
+for r in 1 2; do for f in "$R/doc_8192.ids" "$QG/doc_32768.ids" "$QG/doc_65536.ids" "$QG/doc_131072.ids" "$QG/doc_204800.ids"; do
   n=$(basename "$f" .ids); free_ok || { log "T $n GPU busy"; continue; }
   env $E timeout 1800 "$F" qwen4-spec "$M" none "$Q/T_${n}_$r" --n 2 --capacity 206848 --tmax 1024 @"$f" > "$Q/T_${n}_$r.log" 2>&1
   log "T $n $r rc=$?: $(grep -E '^qwen4-spec' "$Q/T_${n}_$r.log" | tail -1 | cut -c1-150)"; g "T_${n}_$r"
 done; done
-for f in "$R/doc_32768.ids" "$QG/doc_204800.ids"; do
+for f in "$QG/doc_32768.ids" "$QG/doc_204800.ids"; do
   n=$(basename "$f" .ids); free_ok || { log "A $n GPU busy"; continue; }
   env $E timeout 3600 nsys profile --trace=cuda --sample=none --cpuctxsw=none --export=sqlite --force-overwrite true -o "$Q/A_$n" "$F" qwen4-spec "$M" none "$Q/A_$n" --n 2 --capacity 206848 --tmax 1024 @"$f" > "$Q/A_$n.log" 2>&1
   log "A $n rc=$?: $(grep -E '^qwen4-spec' "$Q/A_$n.log" | tail -1 | cut -c1-150)"; g "A_$n"
