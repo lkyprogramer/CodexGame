@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.285 · 2026-12-09
+
+- Q4-21 第 11 – 16 步探索（[结果](tools/q4/results/q4_21e_20261209/)）：PF_OVERLAP 逐位不变、204,800 冷启动 prefill −3.0%；HC_IRMS −1.6%（逐位）；BF16_L −1.6%（C1，E1 1.00670）；IQ_PIPE 撤回；chunk 间 host 上传空闲约 3.1 s。
+- Q4-18 修复（fork `4972f95`）：checkpoint 保存未补全 indexer 块的 raw key，修复长回复后 rewind 的块 key 污染（4090 复现并回归）。
+- GPT 三引擎融合方案评审：[ypf-plan-review.md](research/20261209/ypf-plan-review.md)。
+
 ## v3.0.284 · 2026-12-09
 
 - Q4-21 P2b 正式门 PASS（[结果](tools/q4/results/q4_21d_20261209/)）：204,800 冷启动 prefill 从 54.7 s 降到 31.3 s，E1 1.00662，显存余量 4,202 MiB，decode 合计每 token −6.9%。H-S 部署配置改为 h8br（tmax 2048、八项 prefill 选项加 REUSE）。
