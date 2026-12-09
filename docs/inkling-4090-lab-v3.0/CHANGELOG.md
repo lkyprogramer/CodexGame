@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.283 · 2026-12-09
+
+- Q4-21 P2 正式门 FAIL（[结果](tools/q4/results/q4_21c_20261209/)）：prefill 与质量通过，但 G2 评分 OOM、G6 显存余量不足、G8 的单 prompt 比较受接受率影响。两次诊断后做了不改位的 scratch 瘦身，并加入 HC 融合。
+- P2b 契约冻结（[q4_p2b_gate.sh](tools/q4/q4_p2b_gate.sh)）：tmax 2048，decode 与同一次运行内的对照比较。
+
 ## v3.0.282 · 2026-12-09
 
 - Q4-21 第 5 – 10 步（[结果](tools/q4/results/q4_21b_20261209/)）：注意力加载阶段改写、indexer 打分上张量核、GDN 8 lane、dense GEMM 大块、MoE 去复制。全配置下 204,800 冷启动 prefill 从 54.7 s 降到 30.6 s。
