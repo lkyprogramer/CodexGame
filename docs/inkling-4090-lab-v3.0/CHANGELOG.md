@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.286 · 2026-12-09
+
+- Q4-21 P3 正式门契约冻结（[q4_p3_gate.sh](tools/q4/q4_p3_gate.sh)）：h9b = h8b + BF16_L + HC_IRMS + PF_OVERLAP，fork `4972f95`。
+
 ## v3.0.285 · 2026-12-09
 
 - Q4-21 第 11 – 16 步探索（[结果](tools/q4/results/q4_21e_20261209/)）：PF_OVERLAP 逐位不变、204,800 冷启动 prefill −3.0%；HC_IRMS −1.6%（逐位）；BF16_L −1.6%（C1，E1 1.00670）；IQ_PIPE 撤回；chunk 间 host 上传空闲约 3.1 s。
