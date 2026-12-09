@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.279 · 2026-12-09
+
+- Q4-18 continue 路径 P1 数据（[q4_p1_smoke.sh](tools/q4/q4_p1_smoke.sh)、[q4_p1b_smoke.sh](tools/q4/q4_p1b_smoke.sh)）：复用的 NLL 偏差在 8 / 8 轮中都小于 P0 前缀。
+- R1 正式门合同（[q4_r1_gate.sh](tools/q4/q4_r1_gate.sh)），运行前冻结。
+
 ## v3.0.278 · 2026-12-09
 
 - H7b 正式门 PASS（[结果](tools/q4/results/h7b_gate_20261209/verdict.txt)）：H-S 部署配置改为 h7（h6 + `ASTRAL_Q4_GRAPH=2`，fork `480d938`）；投机 −4.0 – −6.6%，逐位不变。
