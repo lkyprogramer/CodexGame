@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.277 · 2026-12-09
+
+- H7 正式门 FAIL，只有 G8 未过：capture 计入了 decode 时间；保留 h6（[结果](tools/q4/results/h7_gate_20261208/verdict.txt)）。
+- Q4-20 改为预捕获（`warm_graphs`），graph 只覆盖不超过 16 token 的启动（[q4_g4_smoke.sh](tools/q4/q4_g4_smoke.sh)）；H7b 合同冻结（[q4_h7b_gate.sh](tools/q4/q4_h7b_gate.sh)）。
+
 ## v3.0.276 · 2026-12-08
 
 - Q4-20 graph 覆盖 DFlash2 propose（[q4_g3_smoke.sh](tools/q4/q4_g3_smoke.sh)）：投机相对 eager −2 – −8%，逐位不变。
