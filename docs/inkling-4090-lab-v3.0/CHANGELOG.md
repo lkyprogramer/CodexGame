@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.288 · 2026-12-09
+
+- Q4-21 INT8 prefill 探索（[结果](tools/q4/results/q4_21f_20261209/s8b_smoke/cmp.txt)，fork `93d90cd`，opt-in）：DENSE_S8 + IQ_S8 + TOPK2 合开 204,800 冷启动 prefill 29.5 → 26.4 s（−10.4%），E1 1.00675，N 1.00119；TOPK2 逐位不变。新增 [q4_s8b_smoke.sh](tools/q4/q4_s8b_smoke.sh)、[q4_pf_attr5.sh](tools/q4/q4_pf_attr5.sh)。
+
 ## v3.0.287 · 2026-12-09
 
 - Q4-21 P3 正式门 PASS（[结果](tools/q4/results/q4_21f_20261209/p3_gate/verdict.txt)）：204,800 冷启动 prefill 31.3 → 29.5 s（−5.8%），32,768 与 131,072 −5.7% / −5.8%，E1 1.00670，decode 每 token −1.0%，Q4-18 回归逐位。H-S 部署配置改为 h9br（fork `4972f95`）。
