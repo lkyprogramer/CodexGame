@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.294 · 2026-12-09
+
+- Q4-21 P5b PASS（[结果](tools/q4/results/q4_21f_20261209/p5b_gate/verdict.txt)）：204,800 冷启动 prefill 26.1 → 24.0 s（−8.2%），32,768 / 131,072 −7.7% / −8.0%，E1 1.00657；decode 每轮 −1.3%，plain 每步 ±0.1%。H-S 部署配置改为 h11br（fork `283a7e9`）。
+- dense q8b（每 128 共享 scale）冒烟脚本（[q4_s8l_smoke.sh](tools/q4/q4_s8l_smoke.sh)），fork `b44877b`。
+
 ## v3.0.293 · 2026-12-09
 
 - Q4-21 P5 FAIL（[结果](tools/q4/results/q4_21f_20261209/p5_gate/verdict.txt)）：只有 G8 失败（投机 decode 每 token +3.7%，每轮 −1.0%，两臂文本在 17 – 83 token 后分叉），prefill −7.5%，E1 1.00657。h10br 仍为部署配置。
