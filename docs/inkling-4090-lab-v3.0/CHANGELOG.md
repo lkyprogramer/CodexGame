@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.290 · 2026-12-09
+
+- Q4-21 P4 正式门 PASS（[结果](tools/q4/results/q4_21f_20261209/p4_gate/verdict.txt)）：204,800 冷启动 prefill 29.5 → 26.2 s（−11.4%），32,768 / 131,072 −12.4% / −11.8%，E1 1.00675，decode 每 token −2.1%，Q4-18 回归逐位。H-S 部署配置改为 h10br（fork `52da05b`）。
+- BF16 小 grid 64 × 64 tile 冒烟脚本（[q4_s8f_smoke.sh](tools/q4/q4_s8f_smoke.sh)），fork `9386693`。
+
 ## v3.0.289 · 2026-12-09
 
 - Q4-21 IQ int8 核：提前两级读取原始权重（iq3_s −5%），新增 opt-in IQ_T128（128 slot 的 work item，逐位），dense 3 级流水线变慢已撤回；DENSE_S8 + IQ_S8 + TOPK2 + IQ_T128 合开 204,800 冷启动 prefill 29.5 → 26.1 s（−11.4%）（[结果](tools/q4/results/q4_21f_20261209/s8e_smoke/cmp.txt)，fork `52da05b`）。新增 [q4_s8c_smoke.sh](tools/q4/q4_s8c_smoke.sh)、[q4_s8d_smoke.sh](tools/q4/q4_s8d_smoke.sh)、[q4_s8e_smoke.sh](tools/q4/q4_s8e_smoke.sh)。
