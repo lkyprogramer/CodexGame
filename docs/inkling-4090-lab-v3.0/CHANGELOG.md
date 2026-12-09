@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.289 · 2026-12-09
+
+- Q4-21 IQ int8 核：提前两级读取原始权重（iq3_s −5%），新增 opt-in IQ_T128（128 slot 的 work item，逐位），dense 3 级流水线变慢已撤回；DENSE_S8 + IQ_S8 + TOPK2 + IQ_T128 合开 204,800 冷启动 prefill 29.5 → 26.1 s（−11.4%）（[结果](tools/q4/results/q4_21f_20261209/s8e_smoke/cmp.txt)，fork `52da05b`）。新增 [q4_s8c_smoke.sh](tools/q4/q4_s8c_smoke.sh)、[q4_s8d_smoke.sh](tools/q4/q4_s8d_smoke.sh)、[q4_s8e_smoke.sh](tools/q4/q4_s8e_smoke.sh)。
+- P4 正式门契约冻结（[q4_p4_gate.sh](tools/q4/q4_p4_gate.sh)）：h10b = h9b + DENSE_S8 + IQ_S8 + TOPK2 + IQ_T128。
+
 ## v3.0.288 · 2026-12-09
 
 - Q4-21 INT8 prefill 探索（[结果](tools/q4/results/q4_21f_20261209/s8b_smoke/cmp.txt)，fork `93d90cd`，opt-in）：DENSE_S8 + IQ_S8 + TOPK2 合开 204,800 冷启动 prefill 29.5 → 26.4 s（−10.4%），E1 1.00675，N 1.00119；TOPK2 逐位不变。新增 [q4_s8b_smoke.sh](tools/q4/q4_s8b_smoke.sh)、[q4_pf_attr5.sh](tools/q4/q4_pf_attr5.sh)。
