@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.296 · 2026-12-10
+
+- Q4-21 P6 契约冻结（[q4_p6_gate.sh](tools/q4/q4_p6_gate.sh)）：h12b = h11b + `ASTRAL_Q4_SCRATCH_ALIAS=1 ASTRAL_Q4_TMAX=4096`，对照 h11b。G7 为 9 对逐位检查，G9 三种长度都要求 ≤ 0.98。
+
 ## v3.0.295 · 2026-12-10
 
 - Q4-21 scratch 别名（`ASTRAL_Q4_SCRATCH_ALIAS=1`，fork `87624438`）冒烟（[结果](tools/q4/results/q4_21f_20261209/s8n_smoke/cmp.txt)）：与 tmax 4096 合开时 prefill hash 与 token 逐位一致，204,800 prefill −3.9%（24.0 → 23.0 s），结束 free 4,160.5 MiB。P6 待做。
