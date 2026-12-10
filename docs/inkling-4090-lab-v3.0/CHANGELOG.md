@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.307 · 2026-12-10
+
+- Q4-21 P7 门契约冻结：h13b（h12b + 九项逐位 opt-in）对 h12b，门脚本 [q4_p7_gate.sh](tools/q4/q4_p7_gate.sh)。
+
 ## v3.0.306 · 2026-12-10
 
 - Q4-21：`ASTRAL_Q4_IQ_SWQ`（IQ gate_up 核尾部直接做 SwiGLU + 每 32 值量化）逐位一致，prefill 204,800 −1.1%。九项累计约 20.0 s（−13.3%）。selftest 有 2 项是测试阈值问题，已修。冒烟脚本 [s8ab](tools/q4/q4_s8ab_smoke.sh)。
