@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.302 · 2026-12-10
+
+- Q4-21：`ASTRAL_Q4_HC_MIX2`（hc_mix_mma 双 block）逐位一致，核快 31%，prefill 204,800 −1.7%。五项累计约 21.3 s。冒烟脚本 [s8w](tools/q4/q4_s8w_smoke.sh)。
+
 ## v3.0.301 · 2026-12-10
 
 - Q4-21：`ASTRAL_Q4_ATTN_KV1`（sparse 注意力共享 K / V smem，38 → 21 KB）逐位一致，prefill 204,800 −1.6%。四项累计约 21.7 s。冒烟脚本 [s8v](tools/q4/q4_s8v_smoke.sh)。
