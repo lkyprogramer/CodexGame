@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.316 · 2026-12-10
+
+- Q4-21：`ASTRAL_Q4_IDX_G=1`（索引器分组按 128 对齐）在 204,800 下 −1.6% / −1.9%；`ASTRAL_Q4_TOPK3=1` 再 −1.1% / −1.0%。两项输出均一致，冒烟约 18.4 s。附 nsys5（204,800 每核占比）和 ncu5 / ncu6。脚本 [nsys5](tools/q4/q4_nsys5.sh)、[ncu5](tools/q4/q4_ncu5.sh)、[ncu6](tools/q4/q4_ncu6.sh)、[s8ai](tools/q4/q4_s8ai_smoke.sh)、[s8aj](tools/q4/q4_s8aj_smoke.sh)。
+
 ## v3.0.315 · 2026-12-10
 
 - Q4-21：`ASTRAL_Q4_S8_LW=1`（dense int8 GEMM 每 stage 读 64 字节行段）逐位一致，204,800 −3.1% / −3.4%（约 19.0 s）。=2 / =4 两个变体无收益。ncu3 / ncu4 瓶颈表。脚本 [s8af](tools/q4/q4_s8af_smoke.sh)、[s8ag](tools/q4/q4_s8ag_smoke.sh)、[s8ah](tools/q4/q4_s8ah_smoke.sh)、[ncu3](tools/q4/q4_ncu3.sh)、[ncu4](tools/q4/q4_ncu4.sh)。
