@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.310 · 2026-12-10
+
+- Q4-21 P7 PASS（10 / 10 门）：h13br 成为 H-S 部署配置，204,800 prefill 20.06 s（h12b 23.30 s，−13.9%），所有计时对逐位一致。[结果](tools/q4/results/q4_21f_20261209/p7_gate/verdict.txt)
+
 ## v3.0.309 · 2026-12-10
 
 - LQ-V22a 契约冻结：[队列](tools/q4/lq_v22a_queue.sh)、[检查器](tools/q4/lq_v22a_check.py)（v2.2 adapter 走 R01 短段的 S0–S5，另报告 s_hat 差异和成本）。
