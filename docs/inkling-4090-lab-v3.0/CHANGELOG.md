@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.311 · 2026-12-10
+
+- Q4-21：`ASTRAL_Q4_COMB_INJ`（MoE combine 融进 lazy 注入）逐位一致，在 h13b 上 204,800 −0.7%。冒烟脚本 [s8ac](tools/q4/q4_s8ac_smoke.sh)。
+
 ## v3.0.310 · 2026-12-10
 
 - Q4-21 P7 PASS（10 / 10 门）：h13br 成为 H-S 部署配置，204,800 prefill 20.06 s（h12b 23.30 s，−13.9%），所有计时对逐位一致。[结果](tools/q4/results/q4_21f_20261209/p7_gate/verdict.txt)
