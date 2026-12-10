@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.295 · 2026-12-10
+
+- Q4-21 scratch 别名（`ASTRAL_Q4_SCRATCH_ALIAS=1`，fork `87624438`）冒烟（[结果](tools/q4/results/q4_21f_20261209/s8n_smoke/cmp.txt)）：与 tmax 4096 合开时 prefill hash 与 token 逐位一致，204,800 prefill −3.9%（24.0 → 23.0 s），结束 free 4,160.5 MiB。P6 待做。
+- q8b 无收益（[结果](tools/q4/results/q4_21f_20261209/s8l_smoke/cmp.txt)）；mma.sync 峰值与 int8 占用率测量（[结果](tools/q4/results/q4_21f_20261209/s8m_bench/STATUS)）：dense int8 约为峰值的 22.5%，瓶颈未定位 [待验证]。
+
 ## v3.0.294 · 2026-12-09
 
 - Q4-21 P5b PASS（[结果](tools/q4/results/q4_21f_20261209/p5b_gate/verdict.txt)）：204,800 冷启动 prefill 26.1 → 24.0 s（−8.2%），32,768 / 131,072 −7.7% / −8.0%，E1 1.00657；decode 每轮 −1.3%，plain 每步 ±0.1%。H-S 部署配置改为 h11br（fork `283a7e9`）。
