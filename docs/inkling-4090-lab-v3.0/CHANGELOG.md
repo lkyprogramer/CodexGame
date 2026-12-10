@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.315 · 2026-12-10
+
+- Q4-21：`ASTRAL_Q4_S8_LW=1`（dense int8 GEMM 每 stage 读 64 字节行段）逐位一致，204,800 −3.1% / −3.4%（约 19.0 s）。=2 / =4 两个变体无收益。ncu3 / ncu4 瓶颈表。脚本 [s8af](tools/q4/q4_s8af_smoke.sh)、[s8ag](tools/q4/q4_s8ag_smoke.sh)、[s8ah](tools/q4/q4_s8ah_smoke.sh)、[ncu3](tools/q4/q4_ncu3.sh)、[ncu4](tools/q4/q4_ncu4.sh)。
+
 ## v3.0.314 · 2026-12-10
 
 - Q4-21：`ASTRAL_Q4_PF_PIN` 无收益（204,800 ±0.1%，逐位一致）。nsys4 更正 v3.0.312：那些约 5 ms 的空隙是 decode 步的 CUDA graph，不是上传。脚本 [s8ae](tools/q4/q4_s8ae_smoke.sh)、[nsys4](tools/q4/q4_nsys4.sh)。
