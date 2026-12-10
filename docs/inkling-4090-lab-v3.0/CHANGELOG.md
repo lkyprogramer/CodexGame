@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.303 · 2026-12-10
+
+- Q4-21：`ASTRAL_Q4_HC_LAZY`（inject 只写 1 / rms，dz GEMM 与 mix 读时归一化）逐位一致，prefill 204,800 −1.4%。六项累计约 21.0 s。冒烟脚本 [s8x](tools/q4/q4_s8x_smoke.sh)。
+
 ## v3.0.302 · 2026-12-10
 
 - Q4-21：`ASTRAL_Q4_HC_MIX2`（hc_mix_mma 双 block）逐位一致，核快 31%，prefill 204,800 −1.7%。五项累计约 21.3 s。冒烟脚本 [s8w](tools/q4/q4_s8w_smoke.sh)。
