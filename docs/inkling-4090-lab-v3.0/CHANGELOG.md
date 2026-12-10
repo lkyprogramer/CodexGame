@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.320 · 2026-12-10
+
+- Q4-21：`ASTRAL_Q4_IQ_LB=1` 把 IQ2_XS / IQ2_S / IQ1_M 专家接入 int8（每 16 个权重一个 scale，用 k16 mma，属 P1），204,800 −1.4% / −1.5%。P9 契约冻结，脚本 [p9](tools/q4/q4_p9_gate.sh)，冒烟脚本 [s8an](tools/q4/q4_s8an_smoke.sh)。
+
 ## v3.0.319 · 2026-12-10
 
 - Q4-21：P8 部署臂 h14b 的 204,800 热点表（[nsys6](tools/q4/q4_nsys6.sh)），附下一步候选排序。推荐先把低位 IQ（IQ2_S / IQ2_XS / IQ1_M，占 3.3%）接入 int8 路径。
