@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.298 · 2026-12-10
+
+- Q4-21 P6b PASS（[结果](tools/q4/results/q4_21f_20261209/p6b_gate/verdict.txt)）：H-S 部署配置改为 h12br（+ scratch 别名 + tmax 4096，fork `8762443`），204,800 冷启动 prefill 23.06 s（−4.0%），逐位与 h11b 相同；投机每轮 +1.9%（上限 2%，原因待查）。
+- ncu 剖析脚本（[q4_ncu1.sh](tools/q4/q4_ncu1.sh)）。
+
 ## v3.0.297 · 2026-12-10
 
 - Q4-21 P6 FAIL（[结果](tools/q4/results/q4_21f_20261209/p6_gate/verdict.txt)）：只有 G8(a) 失败（投机每轮 +3.6%，轮数相同）；prefill −3.7 – −4.1%，逐位 9 / 9，E1 1.00655，结束 free 4,160.5 MiB。h11br 仍为部署配置。
