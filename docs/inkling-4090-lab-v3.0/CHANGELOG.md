@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.305 · 2026-12-10
+
+- Q4-21：`ASTRAL_Q4_PREQ`（GDN 输出 norm / QSA 输出门直接量化进输出投影的 int8 工作区）逐位一致，prefill 204,800 −1.0%。八项累计约 20.23 s（−12.3%）。冒烟脚本 [s8aa](tools/q4/q4_s8aa_smoke.sh)。
+
 ## v3.0.304 · 2026-12-10
 
 - Q4-21 ncu2 复测（[瓶颈表](tools/q4/results/q4_21f_20261209/ncu2/summary.md)）；HC_LAZY 的 dz 归一化挪到 store（−2.0%）；`ASTRAL_Q4_IQ_W8`（IQ 专家核 8 warp，−2.3%）。七项全部逐位一致，204,800 约 20.46 s（−11.3%）。脚本 [ncu2](tools/q4/q4_ncu2.sh) / [s8y](tools/q4/q4_s8y_smoke.sh) / [s8z](tools/q4/q4_s8z_smoke.sh)。
