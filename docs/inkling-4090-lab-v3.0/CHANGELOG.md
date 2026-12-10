@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.314 · 2026-12-10
+
+- Q4-21：`ASTRAL_Q4_PF_PIN` 无收益（204,800 ±0.1%，逐位一致）。nsys4 更正 v3.0.312：那些约 5 ms 的空隙是 decode 步的 CUDA graph，不是上传。脚本 [s8ae](tools/q4/q4_s8ae_smoke.sh)、[nsys4](tools/q4/q4_nsys4.sh)。
+
 ## v3.0.313 · 2026-12-10
 
 - LQ-V22a：合同判定 FAIL（只因成本报告的 T3 在 32,768 OOM）；S2–S5 正确性 24 项全过；T3 成本在 16,384 上复跑（prefill 1.82 倍，decode 1.64 倍）。脚本 [成本复跑](tools/q4/lq_v22a_cost.sh)。
