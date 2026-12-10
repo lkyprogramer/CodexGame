@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.300 · 2026-12-10
+
+- Q4-21 按 ncu 瓶颈修复（逐位一致，默认关闭）：`ASTRAL_Q4_IQ_RAW`（IQ 原始块合并读取，prefill −2.2%）、`ASTRAL_Q4_S8_SC`（dense scale 分块读取，−0.8%）、`ASTRAL_GDN_R8V`（GDN float4 smem 读取，−1.6%）。三项合计 204,800 约 22.05 s。三级 dense ring 无收益。冒烟脚本 [s8r](tools/q4/q4_s8r_smoke.sh) / [s8s](tools/q4/q4_s8s_smoke.sh) / [s8t](tools/q4/q4_s8t_smoke.sh) / [s8u](tools/q4/q4_s8u_smoke.sh)。
+
 ## v3.0.299 · 2026-12-10
 
 - Q4-21 ncu 全量瓶颈剖析（[瓶颈表](tools/q4/results/q4_21f_20261209/ncu1/summary.md)）：dense int8 受 barrier 与不合并读取限制，IQ MoE 原始权重读取 68% 多余，GDN 受 MIO 限制，约 11% 时间在带宽受限的逐元素核上。
