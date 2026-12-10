@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.308 · 2026-12-10
+
+- loopedqwen v2.2 核实（S78，[核实](research/20261210/loopedqwen-v22-review.md)）：性能基准不换；新增 LQ-V22a 校验（T=1 逐位一致、引擎与 loop_ref 一致、两种 s_hat 的差异、visit 隔离、T=3 的长上下文成本）；LQ-R03 合同修订为 v2.2 主臂并借用作者的评测协议；PLE 同步 H2D 拷贝列为 prefill 候选。
+
 ## v3.0.307 · 2026-12-10
 
 - Q4-21 P7 门契约冻结：h13b（h12b + 九项逐位 opt-in）对 h12b，门脚本 [q4_p7_gate.sh](tools/q4/q4_p7_gate.sh)。
