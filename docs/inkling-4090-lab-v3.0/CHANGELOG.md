@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.318 · 2026-12-10
+
+- Q4-21 P8 PASS（10 / 10）：h14br（fork `77262bb`）成为 H-S 部署配置。204,800 prefill 18.48 s（h13br 为 20.05 s），131,072 −6.8%，32,768 −5.3%，逐位一致。[结果](tools/q4/results/q4_21f_20261209/p8_gate/verdict.txt)。
+
 ## v3.0.317 · 2026-12-10
 
 - Q4-21：IDX_MMA2、IDX_PF、S8_LWS=3/4 均逐位一致但无收益（204,800 慢 0.4–1.4%），保持关闭。新增 ncu7（204,800 后段 4 个 kernel 的瓶颈）。P8 契约冻结，脚本 [p8](tools/q4/q4_p8_gate.sh)：h14b = h13b + COMB_INJ、QX_SHARE、MIX_Q、S8_LW、IDX_G、TOPK3。冒烟脚本 [s8ak](tools/q4/q4_s8ak_smoke.sh)、[s8al](tools/q4/q4_s8al_smoke.sh)、[s8am](tools/q4/q4_s8am_smoke.sh)。
