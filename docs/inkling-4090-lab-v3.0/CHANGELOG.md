@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.312 · 2026-12-10
+
+- Q4-21：nsys3 复测（GPU 忙 98.1%，上传空隙约 1.4%）；`ASTRAL_Q4_QX_SHARE` + `ASTRAL_Q4_MIX_Q` 逐位一致，在 h13b + COMB_INJ 上 204,800 −0.7%。冒烟脚本 [s8ad](tools/q4/q4_s8ad_smoke.sh)。
+
 ## v3.0.311 · 2026-12-10
 
 - Q4-21：`ASTRAL_Q4_COMB_INJ`（MoE combine 融进 lazy 注入）逐位一致，在 h13b 上 204,800 −0.7%。冒烟脚本 [s8ac](tools/q4/q4_s8ac_smoke.sh)。
