@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.324 · 2026-12-10
+
+- Q4-21 P10 PASS（10 / 10）：h16br（fork `bf4e98e`）成为 H-S 部署配置，204,800 prefill 17.76 s（h15br 为 18.18 s），逐位一致。[结果](tools/q4/results/q4_21f_20261209/p10_gate/verdict.txt)。
+
 ## v3.0.323 · 2026-12-10
 
 - Q4-21：P10 契约冻结，见 [p10](tools/q4/q4_p10_gate.sh)。h16b = h15b + ATTN_VT=3，逐位改动。
