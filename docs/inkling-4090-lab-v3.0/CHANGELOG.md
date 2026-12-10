@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.321 · 2026-12-10
+
+- Q4-21 P9 PASS（10 / 10）：h15br（fork `b18bff7`）成为 H-S 部署配置，204,800 prefill 18.18 s（h14br 为 18.48 s），E1 1.00627。[结果](tools/q4/results/q4_21f_20261209/p9_gate/verdict.txt)。
+
 ## v3.0.320 · 2026-12-10
 
 - Q4-21：`ASTRAL_Q4_IQ_LB=1` 把 IQ2_XS / IQ2_S / IQ1_M 专家接入 int8（每 16 个权重一个 scale，用 k16 mma，属 P1），204,800 −1.4% / −1.5%。P9 契约冻结，脚本 [p9](tools/q4/q4_p9_gate.sh)，冒烟脚本 [s8an](tools/q4/q4_s8an_smoke.sh)。
