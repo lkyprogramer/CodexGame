@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.317 · 2026-12-10
+
+- Q4-21：IDX_MMA2、IDX_PF、S8_LWS=3/4 均逐位一致但无收益（204,800 慢 0.4–1.4%），保持关闭。新增 ncu7（204,800 后段 4 个 kernel 的瓶颈）。P8 契约冻结，脚本 [p8](tools/q4/q4_p8_gate.sh)：h14b = h13b + COMB_INJ、QX_SHARE、MIX_Q、S8_LW、IDX_G、TOPK3。冒烟脚本 [s8ak](tools/q4/q4_s8ak_smoke.sh)、[s8al](tools/q4/q4_s8al_smoke.sh)、[s8am](tools/q4/q4_s8am_smoke.sh)。
+
 ## v3.0.316 · 2026-12-10
 
 - Q4-21：`ASTRAL_Q4_IDX_G=1`（索引器分组按 128 对齐）在 204,800 下 −1.6% / −1.9%；`ASTRAL_Q4_TOPK3=1` 再 −1.1% / −1.0%。两项输出均一致，冒烟约 18.4 s。附 nsys5（204,800 每核占比）和 ncu5 / ncu6。脚本 [nsys5](tools/q4/q4_nsys5.sh)、[ncu5](tools/q4/q4_ncu5.sh)、[ncu6](tools/q4/q4_ncu6.sh)、[s8ai](tools/q4/q4_s8ai_smoke.sh)、[s8aj](tools/q4/q4_s8aj_smoke.sh)。
