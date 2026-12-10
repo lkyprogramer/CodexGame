@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.297 · 2026-12-10
+
+- Q4-21 P6 FAIL（[结果](tools/q4/results/q4_21f_20261209/p6_gate/verdict.txt)）：只有 G8(a) 失败（投机每轮 +3.6%，轮数相同）；prefill −3.7 – −4.1%，逐位 9 / 9，E1 1.00655，结束 free 4,160.5 MiB。h11br 仍为部署配置。
+- 顺序诊断（s8o / s8p / s8q）：脚本首批投机运行偏慢，与配置无关。P6b 契约冻结（[q4_p6b_gate.sh](tools/q4/q4_p6b_gate.sh)）：预读草稿、预热、ABBA。
+
 ## v3.0.296 · 2026-12-10
 
 - Q4-21 P6 契约冻结（[q4_p6_gate.sh](tools/q4/q4_p6_gate.sh)）：h12b = h11b + `ASTRAL_Q4_SCRATCH_ALIAS=1 ASTRAL_Q4_TMAX=4096`，对照 h11b。G7 为 9 对逐位检查，G9 三种长度都要求 ≤ 0.98。
