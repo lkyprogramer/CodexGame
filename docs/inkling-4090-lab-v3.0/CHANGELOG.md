@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.313 · 2026-12-10
+
+- LQ-V22a：合同判定 FAIL（只因成本报告的 T3 在 32,768 OOM）；S2–S5 正确性 24 项全过；T3 成本在 16,384 上复跑（prefill 1.82 倍，decode 1.64 倍）。脚本 [成本复跑](tools/q4/lq_v22a_cost.sh)。
+
 ## v3.0.312 · 2026-12-10
 
 - Q4-21：nsys3 复测（GPU 忙 98.1%，上传空隙约 1.4%）；`ASTRAL_Q4_QX_SHARE` + `ASTRAL_Q4_MIX_Q` 逐位一致，在 h13b + COMB_INJ 上 204,800 −0.7%。冒烟脚本 [s8ad](tools/q4/q4_s8ad_smoke.sh)。
