@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.299 · 2026-12-10
+
+- Q4-21 ncu 全量瓶颈剖析（[瓶颈表](tools/q4/results/q4_21f_20261209/ncu1/summary.md)）：dense int8 受 barrier 与不合并读取限制，IQ MoE 原始权重读取 68% 多余，GDN 受 MIO 限制，约 11% 时间在带宽受限的逐元素核上。
+
 ## v3.0.298 · 2026-12-10
 
 - Q4-21 P6b PASS（[结果](tools/q4/results/q4_21f_20261209/p6b_gate/verdict.txt)）：H-S 部署配置改为 h12br（+ scratch 别名 + tmax 4096，fork `8762443`），204,800 冷启动 prefill 23.06 s（−4.0%），逐位与 h11b 相同；投机每轮 +1.9%（上限 2%，原因待查）。
