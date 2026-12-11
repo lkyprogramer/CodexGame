@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.331 · 2026-12-11
+
+- BF16_MW=2（倒序行 tile）与 mw1 相同，均约 −0.5%（[s8az](tools/q4/results/q4_21f_20261209/s8az_smoke/cmp.txt)），不采用。P12 门脚本：h18b = h17b + BF16_MW=1。
+
 ## v3.0.330 · 2026-12-11
 
 - tmax 8192：逐位，204,800 约 −4%（[s8aw](tools/q4/results/q4_21f_20261209/s8aw_smoke/cmp.txt)），但带草稿 200K 结束余量 2,914.5 MiB，低于 G6 的 4 GiB 规则（[s8ax](tools/q4/results/q4_21f_20261209/s8ax_probe/STATUS)），列为待用户决定事项。IQ_T256 慢 3–5%，NO_GO（[s8ay](tools/q4/results/q4_21f_20261209/s8ay_smoke/cmp.txt)）。
