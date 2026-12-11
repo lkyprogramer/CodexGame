@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.335 · 2026-12-11
+
+- decode 归因（[nsys11](tools/q4/results/q4_21f_20261209/nsys11/dec_32768.txt)、[ncu9](tools/q4/results/q4_21f_20261209/ncu9/details.txt)）：dz GEMV 延迟受限，专家 iq3_s GEMV 受指令限制。
+- GPT arXiv 综述（15 篇）评审：[arxiv-synthesis-review](research/20261211/arxiv-synthesis-review.md)。
+
 ## v3.0.334 · 2026-12-11
 
 - ncu8：s8_lw 的大形状受 L2 带宽限制（85%）。128 × 256 tile 的 s8_lwn 逐位一致，但寄存器溢出，端到端慢 0.7–1.7%（[s8bb](tools/q4/results/q4_21f_20261209/s8bb_smoke/cmp.txt)），NO_GO。
