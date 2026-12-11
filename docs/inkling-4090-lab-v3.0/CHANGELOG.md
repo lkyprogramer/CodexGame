@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.330 · 2026-12-11
+
+- tmax 8192：逐位，204,800 约 −4%（[s8aw](tools/q4/results/q4_21f_20261209/s8aw_smoke/cmp.txt)），但带草稿 200K 结束余量 2,914.5 MiB，低于 G6 的 4 GiB 规则（[s8ax](tools/q4/results/q4_21f_20261209/s8ax_probe/STATUS)），列为待用户决定事项。IQ_T256 慢 3–5%，NO_GO（[s8ay](tools/q4/results/q4_21f_20261209/s8ay_smoke/cmp.txt)）。
+
 ## v3.0.329 · 2026-12-11
 
 - nsys8（h17b）热点；HC dz GEMM 宽块 `ASTRAL_Q4_BF16_MW=1`（逐位，204,800 −0.4%，[s8av](tools/q4/results/q4_21f_20261209/s8av_smoke/cmp.txt)）；`=3` 无收益。
