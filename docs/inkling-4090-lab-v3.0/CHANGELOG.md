@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.334 · 2026-12-11
+
+- ncu8：s8_lw 的大形状受 L2 带宽限制（85%）。128 × 256 tile 的 s8_lwn 逐位一致，但寄存器溢出，端到端慢 0.7–1.7%（[s8bb](tools/q4/results/q4_21f_20261209/s8bb_smoke/cmp.txt)），NO_GO。
+
 ## v3.0.333 · 2026-12-11
 
 - IQ_T256 复核：改用 256 个线程解码后仍慢约 5%（[s8ba](tools/q4/results/q4_21f_20261209/s8ba_smoke/cmp.txt)），瓶颈不在解码，结案 NO_GO。
