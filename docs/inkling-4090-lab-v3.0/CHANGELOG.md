@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.329 · 2026-12-11
+
+- nsys8（h17b）热点；HC dz GEMM 宽块 `ASTRAL_Q4_BF16_MW=1`（逐位，204,800 −0.4%，[s8av](tools/q4/results/q4_21f_20261209/s8av_smoke/cmp.txt)）；`=3` 无收益。
+
 ## v3.0.328 · 2026-12-11
 
 - 核实 QSA 稀疏注意力与低位 KV 方案（[核实](research/20261211/qsa-kv-plan-review.md)）。诊断 s8at 显示 QK 和 PV 只占稀疏注意力内核的 10.8% 和 0.9%，A 线 NO_GO；B 线与 200K / KV4 决定冲突，DEFERRED。
