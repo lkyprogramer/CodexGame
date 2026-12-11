@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.325 · 2026-12-11
+
+- Q4-21：int8 GEMM 的 mma 累加器以 0x4B400000 为初值（m2f）；GDN 递推展开（`ASTRAL_GDN_R8U=4`）。两者逐位一致，204,800 −1.0%（s8as）。
+
 ## v3.0.324 · 2026-12-10
 
 - Q4-21 P10 PASS（10 / 10）：h16br（fork `bf4e98e`）成为 H-S 部署配置，204,800 prefill 17.76 s（h15br 为 18.18 s），逐位一致。[结果](tools/q4/results/q4_21f_20261209/p10_gate/verdict.txt)。
