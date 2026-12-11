@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.333 · 2026-12-11
+
+- IQ_T256 复核：改用 256 个线程解码后仍慢约 5%（[s8ba](tools/q4/results/q4_21f_20261209/s8ba_smoke/cmp.txt)），瓶颈不在解码，结案 NO_GO。
+
 ## v3.0.332 · 2026-12-11
 
 - Q4-21 P12 PASS（[STATUS](tools/q4/results/q4_21f_20261209/p12_gate/STATUS)）：h18br（h17br + BF16_MW=1，fork `9fac610`）成为 H-S 部署配置。逐位一致，204,800 prefill 17,486 ms（−0.5%）。
