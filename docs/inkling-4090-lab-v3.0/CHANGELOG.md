@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.339 · 2026-12-11
+
+- s8bg：spec 回退归因到 GEMV_ST；候选改为 h19c（TOPK_SEG + ARGMAX_MB + NOREP1）。新增 HTTP 体验门 HX1 与客户端 q4_http_ux.py，并启动。
+
 ## v3.0.338 · 2026-12-11
 
 - P13 FAIL：G8 spec 每轮 +4.8%，G9 prefill +0.1% 触及 1.000 限值；h18br 保持部署。新增 s8bf（ARGMAX_MB、NOREP1）、s8bg（spec 拆分诊断）脚本与 P13 归档。
