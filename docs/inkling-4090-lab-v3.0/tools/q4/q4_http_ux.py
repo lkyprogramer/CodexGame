@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q4-21 HTTP user-experience probe (v3.0.339; v3.0.340: shared tags, renumbered tool ids, followup before rewrite): what a real client sees from an astral serve-qwen4 server.
+"""Q4-21 HTTP user-experience probe (v3.0.339; v3.0.340: shared tags, renumbered tool ids, followup before rewrite; v3.0.341: tools_sha over name and arguments, not the boot-dependent ids): what a real client sees from an astral serve-qwen4 server.
 
 Usage: q4_http_ux.py <url> <corpus.txt> <tokens> <tag> <out.jsonl> [--effort off|low|high] [--max-tokens N] [--offset CHARS]
 
@@ -156,7 +156,7 @@ def main(argv):
                "ttfb_ms": r["ttfb_ms"], "first_valid_ms": r["first_valid_ms"], "first_content_ms": r["first_content_ms"],
                "first_reasoning_ms": r["first_reasoning_ms"], "tool_call_ms": r["tool_call_ms"], "tool_args_json": args_ok,
                "total_ms": r.get("total_ms"), "usage": r["usage"], "finish": r["finish"], "n_tool_calls": len(calls),
-               "content_sha": sha(r["content"]), "reasoning_sha": sha(r["reasoning"]), "tools_sha": sha(json.dumps(calls, sort_keys=True)),
+               "content_sha": sha(r["content"]), "reasoning_sha": sha(r["reasoning"]), "tools_sha": sha(json.dumps([[c["function"]["name"], c["function"]["arguments"]] for c in calls])),
                "content": r["content"][:600], "tool_calls": calls, "error": r.get("error")}
         recs.append(rec)
         with open(outp, "a") as f:
