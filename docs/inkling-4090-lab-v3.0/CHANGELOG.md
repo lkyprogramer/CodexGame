@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.344 · 2026-12-11
+
+- HX5 PASS 归档；新增 P14 门（h19b = h18b + TOPK_SEG + ARGMAX_MB + NOREP1，needle 用 h19br + REUSE_CK）并启动。
+
 ## v3.0.343 · 2026-12-11
 
 - HX4 归档；REUSE_CK v4（非对齐起点按 launch 边界打点）；新增 HX5 门（每个服务先预热）。
