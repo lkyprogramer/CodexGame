@@ -1,0 +1,39 @@
+HX1 PASS 32 of 32 requests, all 200 with a finish: True
+HX2 FAIL B's answers equal A's in 0 of 16; different: [(32768, 'cold'), (32768, 'cold'), (32768, 'tool'), (32768, 'tool'), (32768, 'rewrite'), (32768, 'rewrite'), (32768, 'followup'), (32768, 'followup'), (204800, 'cold'), (204800, 'cold'), (204800, 'tool'), (204800, 'tool'), (204800, 'rewrite'), (204800, 'rewrite'), (204800, 'followup'), (204800, 'followup')]
+HX3 FAIL reuse below the floor: ['A r1 32768 rewrite 0/32744', 'A r1 32768 followup 0/32865', 'A r1 204800 rewrite 0/204364', 'A r1 204800 followup 0/204593', 'A r2 32768 rewrite 0/32744', 'A r2 32768 followup 0/32907', 'A r2 204800 rewrite 0/204364', 'A r2 204800 followup 0/204566', 'B r1 32768 rewrite 0/32736', 'B r1 32768 followup 0/32877', 'B r1 204800 rewrite 0/204364', 'B r1 204800 followup 0/204593', 'B r2 32768 rewrite 0/32736', 'B r2 32768 followup 0/32868', 'B r2 204800 rewrite 0/204372', 'B r2 204800 followup 0/204659']
+HX4 PASS first valid output B vs A: 32768 cold 3027 vs 3099 ms (-2.3%); 32768 tool 84 vs 89 ms (-5.7%); 32768 rewrite 2893 vs 2885 ms (+0.3%); 32768 followup 2940 vs 2935 ms (+0.2%); 204800 cold 19210 vs 19249 ms (-0.2%); 204800 tool 381 vs 379 ms (+0.6%); 204800 rewrite 19195 vs 19201 ms (-0.0%); 204800 followup 19281 vs 19263 ms (+0.1%)
+HX1-4 FAIL
+
+a  r  tokens  req       prompt  reused    srv_pf      ttfb     valid      tool     total reuse      compl finish     content
+A  1  32768   cold       32661       0      3254        43      3300      3477      3477 cold          34 tool_calls I'll fetch the archive record first.
+A  1  32768   followup   32865       0      2873        46      2921         -      3061 cold          26 stop       The record only gives a catalog number, year, chapter count,
+A  1  32768   rewrite    32744       0      2829        44      2876         -      3340 cold         108 stop       Here are the three most important people or places mentioned
+A  1  32768   tool       32744   32661        46        45        91         -       531 rewind        90 stop       The text is a pull request template and contributor guidelin
+A  1  204800  cold      204289       0     18693       341     19175     19175     19175 cold          26 tool_calls 
+A  1  204800  followup  204593       0     18851       346     19200         -     19508 cold          62 stop       The record only gives a catalog number, date, chapter count,
+A  1  204800  rewrite   204364       0     18774       353     19130         -     19977 cold         182 stop       I looked up the archive record with key "chapter-index": it 
+A  1  204800  tool      204364  204289        43       337       381         -      1284 rewind       198 stop       The archive record for key "chapter-index" returned: "Archiv
+A  2  32768   cold       32661       0      2852        43      2898      3077      3077 cold          34 tool_calls I'll fetch the archive record first.
+A  2  32768   followup   32907       0      2902        44      2949         -      3094 cold          27 stop       I would read Chapter 1 first because it typically establishe
+A  2  32768   rewrite    32744       0      2848        43      2894         -      3541 cold         154 stop       Archive record retrieved: "Archive record 4471: catalogued 1
+A  2  32768   tool       32744   32661        42        44        87         -       714 rewind       132 stop       The text is a llama.cpp pull request template combined with 
+A  2  204800  cold      204289       0     18818       338     19323     19323     19323 cold          26 tool_calls 
+A  2  204800  followup  204566       0     18979       344     19326         -     19537 cold          36 stop       The record only gives a catalog number, date, condition, and
+A  2  204800  rewrite   204364       0     18917       352     19271         -     20063 cold         180 stop       The archive record for key "chapter-index" returned: "Archiv
+A  2  204800  tool      204364  204289        43       334       378         -      1182 rewind       171 stop       I fetched the archive record for "chapter-index" (record 447
+B  1  32768   cold       32661       0      2854        43      3032      3032      3033 cold          26 tool_calls 
+B  1  32768   followup   32877       0      2892        44      2939         -      3161 cold          62 stop       The record only gives a catalog summary ("Archive record 447
+B  1  32768   rewrite    32736       0      2845        44      2891         -      3485 cold         124 stop       Based on the text provided, here are the three most importan
+B  1  32768   tool       32736   32661        41        44        86         -       611 rewind       110 stop       Here is a three-sentence summary of the text provided:  The 
+B  1  204800  cold      204289       0     18777       353     19270     19270     19270 cold          26 tool_calls 
+B  1  204800  followup  204593       0     18927       342     19272         -     19534 cold          54 stop       The record only gives a catalog number and chapter count (12
+B  1  204800  rewrite   204364       0     18847       335     19184         -     20005 cold         197 stop       The archive record for "chapter-index" returned: "Archive re
+B  1  204800  tool      204364  204289        43       343       386         -      1327 rewind       198 stop       I fetched the archive record for "chapter-index" (record 447
+B  2  32768   cold       32661       0      2859        42      3021      3021      3021 cold          26 tool_calls 
+B  2  32768   followup   32868       0      2894        44      2941         -      3077 cold          26 stop       I would read Chapter 1 first, because it typically establish
+B  2  32768   rewrite    32736       0      2848        43      2895         -      4092 cold         239 stop       Based on the text provided, here are the three most importan
+B  2  32768   tool       32736   32687        38        44        82         -       625 continue     101 stop       The provided text is a comprehensive Pull Request template a
+B  2  204800  cold      204289       0     18810       337     19150     19290     19290 cold          34 tool_calls I'll fetch the archive record first.
+B  2  204800  followup  204659       0     18950       332     19289         -     19520 cold          47 stop       The record only gives a chapter count (12) without titles, s
+B  2  204800  rewrite   204372       0     18871       333     19207         -     19775 cold         138 stop       The record for `chapter-index` returned: "Archive record 447
+B  2  204800  tool      204372  204289        44       333       377         -      1634 rewind       256 length     The archive record for key "chapter-index" returned: "Archiv

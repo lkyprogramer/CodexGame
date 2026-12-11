@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q4-21 HTTP user-experience probe (v3.0.339): what a real client sees from an astral serve-qwen4 server.
+"""Q4-21 HTTP user-experience probe (v3.0.339; v3.0.340: shared tags, renumbered tool ids, followup before rewrite): what a real client sees from an astral serve-qwen4 server.
 
 Usage: q4_http_ux.py <url> <corpus.txt> <tokens> <tag> <out.jsonl> [--effort off|low|high] [--max-tokens N] [--offset CHARS]
 
@@ -7,10 +7,11 @@ One conversation of four streamed /v1/chat/completions requests (temperature 0, 
 client with time.monotonic() from just before the request is sent:
   cold     system line (unique to <tag>, so no earlier prefix is reused) + a user turn of a corpus document (fitted to
            <tokens> prompt tokens by the server's /tokenize, tools included) asking to call lookup_record first;
-  tool     the same messages + the assistant's answer (its tool calls when it made any) + a tool result: the append a
-           tool loop sends;
-  rewrite  the tool request with the first user turn's closing question reworded: history edited near its end;
-  followup the tool request + its answer + a new user turn.
+  tool     the same messages + the assistant's answer (its tool calls, ids renumbered call_0.. so that the prompt does not
+           depend on the server's boot id) + a tool result: the append a tool loop sends;
+  followup the tool request + its answer + a new user turn;
+  rewrite  the followup request with the first user turn's closing question reworded: history edited near its end.
+<tag> goes into the system line: give both arms of a comparison the same tag (the same prompts), other runs other tags.
 Per request, one json line: ttfb_ms (first SSE event), first_valid_ms (first non-empty content, reasoning or tool call),
 first_content_ms, first_reasoning_ms, tool_call_ms (the chunk carrying complete tool calls; Qwen4's server sends them
 at the end) and whether every call's arguments parse as JSON, total_ms, prompt_tokens / completion_tokens (usage),
@@ -166,13 +167,14 @@ def main(argv):
     a = send("cold", m0)
     asst = {"role": "assistant", "content": a["content"] or None}
     if a["tool_calls"]:
-        asst["tool_calls"] = [{"id": c.get("id") or "call_0", "type": "function", "function": c["function"]} for c in a["tool_calls"]]
+        asst["tool_calls"] = [{"id": "call_%d" % i, "type": "function", "function": c["function"]} for i, c in enumerate(a["tool_calls"])]
         m1 = m0 + [asst, {"role": "tool", "tool_call_id": asst["tool_calls"][0]["id"], "content": TOOL_RESULT}]
     else:
         m1 = m0 + [asst, {"role": "user", "content": "Tool result for lookup_record: " + TOOL_RESULT}]
     b = send("tool", m1)
-    send("rewrite", first(chars, ASK2) + m1[2:])
-    send("followup", m1 + [{"role": "assistant", "content": b["content"]}, {"role": "user", "content": FOLLOWUP}])
+    m2 = m1 + [{"role": "assistant", "content": b["content"]}, {"role": "user", "content": FOLLOWUP}]
+    send("followup", m2)
+    send("rewrite", first(chars, ASK2) + m2[2:])
     return 0 if all(r["status"] == 200 for r in recs) else 2
 
 
