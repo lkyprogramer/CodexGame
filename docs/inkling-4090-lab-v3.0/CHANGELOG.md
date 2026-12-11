@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.328 · 2026-12-11
+
+- 核实 QSA 稀疏注意力与低位 KV 方案（[核实](research/20261211/qsa-kv-plan-review.md)）。诊断 s8at 显示 QK 和 PV 只占稀疏注意力内核的 10.8% 和 0.9%，A 线 NO_GO；B 线与 200K / KV4 决定冲突，DEFERRED。
+
 ## v3.0.327 · 2026-12-11
 
 - Q4-21 P11 PASS（10 / 10）：h17br（fork `d709164`）成为 H-S 部署配置，204,800 prefill 17.57 s（h16br 为 17.76 s），逐位一致。[结果](tools/q4/results/q4_21f_20261209/p11_gate/verdict.txt)。
