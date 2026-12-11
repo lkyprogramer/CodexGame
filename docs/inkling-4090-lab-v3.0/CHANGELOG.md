@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.347 · 2026-12-11
+
+- HX6 PASS 归档；H-S 部署配置加入 ASTRAL_Q4_TOK_CACHE=1（fork 2403ce4）。
+
 ## v3.0.346 · 2026-12-11
 
 - 新增 HX6 门（ASTRAL_Q4_TOK_CACHE：长数据段 token 缓存，对照部署配置 h18br + REUSE_CK）并启动。
