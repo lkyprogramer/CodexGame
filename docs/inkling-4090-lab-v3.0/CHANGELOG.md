@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.336 · 2026-12-11
+
+- Q4-21 decode：GEMV_ST 逐位相同，收益约 0.3–0.5%，在噪声内；TOPK_SEG 逐位相同，204,800 decode −3.9%（合用 −4.5%）。新增 s8bd、s8be 冒烟脚本及其结果。
+
 ## v3.0.335 · 2026-12-11
 
 - decode 归因（[nsys11](tools/q4/results/q4_21f_20261209/nsys11/dec_32768.txt)、[ncu9](tools/q4/results/q4_21f_20261209/ncu9/details.txt)）：dz GEMV 延迟受限，专家 iq3_s GEMV 受指令限制。
