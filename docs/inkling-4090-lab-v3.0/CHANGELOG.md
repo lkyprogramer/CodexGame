@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.332 · 2026-12-11
+
+- Q4-21 P12 PASS（[STATUS](tools/q4/results/q4_21f_20261209/p12_gate/STATUS)）：h18br（h17br + BF16_MW=1，fork `9fac610`）成为 H-S 部署配置。逐位一致，204,800 prefill 17,486 ms（−0.5%）。
+
 ## v3.0.331 · 2026-12-11
 
 - BF16_MW=2（倒序行 tile）与 mw1 相同，均约 −0.5%（[s8az](tools/q4/results/q4_21f_20261209/s8az_smoke/cmp.txt)），不采用。P12 门脚本：h18b = h17b + BF16_MW=1。
