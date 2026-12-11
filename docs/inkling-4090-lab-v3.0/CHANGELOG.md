@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.345 · 2026-12-11
+
+- P14 FAIL（G8a +0.1%）归档；H-S 部署配置改为 h18br + REUSE_CK=8192（fork 73b7a74）。
+
 ## v3.0.344 · 2026-12-11
 
 - HX5 PASS 归档；新增 P14 门（h19b = h18b + TOPK_SEG + ARGMAX_MB + NOREP1，needle 用 h19br + REUSE_CK）并启动。
