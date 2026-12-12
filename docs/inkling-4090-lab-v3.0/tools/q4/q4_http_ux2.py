@@ -132,7 +132,8 @@ def sha(s):
     return hashlib.sha256(s.encode()).hexdigest()[:16]
 
 
-def call_check(calls):
+def call_check(r):
+    calls = r["tool_calls"]
     got = []
     for c in calls:
         try:
