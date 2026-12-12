@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.363 · 2026-12-12
+
+- HX16 归档；部署加入 ASTRAL_Q4_GPU_SAMPLE=1（fork e799c2e）；SPEC_SAMPLE 不部署。
+
 ## v3.0.362 · 2026-12-12
 
 - HX15 归档（FAIL）；fork e799c2e 按行收窄采样 span；HX16 门。
