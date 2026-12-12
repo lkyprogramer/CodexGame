@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.386 · 2026-12-12
+
+- HX23 归档（floor 不变）；HX24 门（fork d5617f4，ASTRAL_Q4_PF_NL0）。
+
 ## v3.0.385 · 2026-12-12
 
 - P-H2 归档（SWIFT KEEP）；HX23 门（采样路径的 DRAFT_FLOOR 扫描）。

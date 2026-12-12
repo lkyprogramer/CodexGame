@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Q4-21 HX24 (v3.0.386): ASTRAL_Q4_PF_NL0 (fork 20). Every prefill launch ran the final mixer and the LM head for its last
+# row although only the last launch's logits are read (about 48 launches at 200K). launch_kernels already skips the head for
+# nl = 0; fork 20 passes nl = 0 for all but the last launch. Logits of the last launch, and so every token, unchanged.
+# Same binary F (fork 20) for both arms:
+#   A  the deployment (v3.0.383)      T  A + ASTRAL_Q4_PF_NL0=1
+# Rounds A1 T1 T2 A2 A3 T3: q4_http_ux2.py think 32768 and 204800 (--grow 4, --answer-tokens 4096) and greedy 32768 (--grow 4).
+# Decided before the run:
+#   HT1 every request 200 with its checks passed, the same number of records per round;
+#   HT2 the think 204800 cold request's server prefill (request_end prefill_ms), median of the rounds: T <= A;
+#   HT3 first valid output (median of the rounds) T <= 1.02 x A + 10 ms for cold / tool / followup / grow_rewrite / rewrite on
+#       each panel and length;
+#   HT4 greedy: every request (rewrite too) has equal prompt_tokens and content sha256 between A and T, round by round.
+#   T deploys on HT1-HT4.
+# usage (from $LAB): (setsid bash scratch/q4_hux24_gate.sh <package commit> <fork commit, full> <bundle, absolute> <overlay: keep|drop> > /dev/null 2>&1 < /dev/null &)
+set -u
+source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
+Q="$LAB/runs/q4/hux24_gate"; [ -e "$Q" ] && { echo "dir exists" >&2; exit 1; }; mkdir -p "$Q"
+log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$Q/STATUS"; }
+PC=${1:?package commit}; FC=${2:?fork commit}; BU=${3:?bundle}; OVK=${4:?keep or drop}
+F="$LAB/runs/q4/bin/astral-q4-${FC:0:8}"; F0="$F"
+CORPUS="$LAB/runs/t17/inputs/corpus.txt"
+M="$MODELS/qwen4/radixark-qwen4-35b-a3b-nvfp4@7d83fac"; D="$MODELS/qwen4/radixark-qwen4-35b-a3b-dflash2@cb9d9b2"
+IQ="$MODELS/qwen4/ista-gsq-rco-gguf@44ffdcf/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf"
+cd "$LAB" || exit 1
+git -C src/astral fetch -q "$BU" +q4-m0:refs/heads/q4-m0; sleep 2
+bash scratch/q4_precheck.sh "$BU" "$FC" "$Q/precheck" > "$Q/precheck.out" 2>&1
+log "precheck rc=$?: $(grep -E '^(fmt|clippy|diag)' "$Q/precheck/precheck.txt" 2>/dev/null | tr '\n' ' ')"
+bash scratch/safe_io.sh || { log "timing phase: not building"; exit 1; }
+B() { CARGO_TARGET_DIR="$LAB/build/q4m0-target" ASTRAL_CUDA_ARCHS=89 NVCC="$LAB/toolchains/cuda-12.8/bin/nvcc" \
+      CUDA_PATH="$LAB/toolchains/cuda-12.8" PATH="$LAB/toolchains/cuda-12.8/bin:$PATH" nice -n 19 "$@"; }
+( cd src/q4m0 && [ "$(git rev-parse HEAD)" = "$FC" ] && B cargo build --release -j 2 -p astral-cli > "$Q/build.log" 2>&1 \
+    && cp -p "$LAB/build/q4m0-target/release/astral" "$F" ) || { log "build failed (build.log)"; exit 1; }
+[ -x "$F" ] && [ -x "$F0" ] || { log "missing binary"; exit 1; }
+log "package $PC; F $FC $(sha256sum "$F" | cut -c1-16); F0 $(sha256sum "$F0" | cut -c1-16)"
+( cd src/q4m0 && ASTRAL_Q4_TOK_TEST_JSON="$M/tokenizer-compat/tokenizer.json" ASTRAL_Q4_TOK_TEST_TEXT="$CORPUS" B cargo test --release -j 2 -p astral-api -- --nocapture > "$Q/test_api.log" 2>&1 ); trc=$?
+log "cargo test astral-api rc=$trc: $(grep -E '^test result' "$Q/test_api.log" | tail -1); $(grep -E '^(par_pieces_keep_real_ids|prefix_reuse_keeps_real_ids)' "$Q/test_api.log" | tr '\n' ' ')"
+[ $trc = 0 ] && grep -q '^par_pieces_keep_real_ids: [0-9]* ids equal' "$Q/test_api.log" && grep -q '^prefix_reuse_keeps_real_ids: [0-9]* ids equal, 4 reused' "$Q/test_api.log" && grep -q 'end_point_is_the_last_launch_boundary_before_the_ask ... ok' "$Q/test_api.log" || { log "test failed or skipped: not timing"; exit 1; }
+t0=$(date +%s); ionice -c3 nice -n 19 cat "$M"/*.safetensors "$IQ" "$D"/*.safetensors > /dev/null; log "page cache: read in $(( $(date +%s) - t0 )) s"
+export CUDA_MODULE_LOADING=EAGER
+for v in $(compgen -v ASTRAL_); do unset "$v"; done
+g() { guard > "$Q/guard_$1.txt" 2>&1 || { log "guard rc=3 at $1"; exit 3; }; }
+HK="ASTRAL_P1_PREFILL=all ASTRAL_Q4_DENSE=q8 ASTRAL_Q4_KV=fp8 ASTRAL_Q4_EXPERTS_GGUF=$IQ ASTRAL_Q4_DENSE_MMA=f16 ASTRAL_Q8_WARP_ROWS=4 ASTRAL_Q4_AHEAD=16 ASTRAL_Q4_AHEAD_V=0 ASTRAL_Q4_FAST_SMALL=1 ASTRAL_Q4_AHEAD_UP=1 ASTRAL_Q4_GRAPH=2"
+H8="$HK ASTRAL_Q4_TMAX=2048 ASTRAL_Q4_ATTN_MMA=1 ASTRAL_Q4_HC_MMA=1 ASTRAL_Q4_P1_ROUTER=1 ASTRAL_Q4_IDX_MMA=1 ASTRAL_GDN_R8=1 ASTRAL_Q4_GEMM_L=1 ASTRAL_Q4_MOE_NOREP=1 ASTRAL_Q4_HC_FUSE=1"
+H9="$H8 ASTRAL_Q4_BF16_L=1 ASTRAL_Q4_HC_IRMS=1 ASTRAL_Q4_PF_OVERLAP=1"
+H10="$H9 ASTRAL_Q4_DENSE_S8=1 ASTRAL_Q4_IQ_S8=1 ASTRAL_Q4_TOPK2=1 ASTRAL_Q4_IQ_T128=1"
+H11="$H10 ASTRAL_Q4_BF16_M=1 ASTRAL_Q4_ATTN_NS=4 ASTRAL_Q4_SWQ8=1"
+H12="$H11 ASTRAL_Q4_SCRATCH_ALIAS=1 ASTRAL_Q4_TMAX=4096"
+H13="$H12 ASTRAL_Q4_IQ_RAW=1 ASTRAL_Q4_S8_SC=1 ASTRAL_GDN_R8V=1 ASTRAL_Q4_ATTN_KV1=1 ASTRAL_Q4_HC_MIX2=1 ASTRAL_Q4_HC_LAZY=1 ASTRAL_Q4_IQ_W8=1 ASTRAL_Q4_PREQ=1 ASTRAL_Q4_IQ_SWQ=1"
+H14="$H13 ASTRAL_Q4_COMB_INJ=1 ASTRAL_Q4_QX_SHARE=1 ASTRAL_Q4_MIX_Q=1 ASTRAL_Q4_S8_LW=1 ASTRAL_Q4_IDX_G=1 ASTRAL_Q4_TOPK3=1"
+H15="$H14 ASTRAL_Q4_IQ_LB=1"
+H16="$H15 ASTRAL_Q4_ATTN_VT=3"
+H17="$H16 ASTRAL_GDN_R8U=4"; H18="$H17 ASTRAL_Q4_BF16_MW=1"
+SD="ASTRAL_Q4_ARENA=1 ASTRAL_Q4_DRAFT=q8 ASTRAL_Q4_DRAFT_FLOOR=0.35"
+OV="$MODELS/qwen4/swift-attn-overlay@b4be5d4"
+[ -s "$OV/MANIFEST.json" ] || { log "no overlay"; exit 1; }
+OV="$MODELS/qwen4/swift-attn-overlay@b4be5d4"
+[ -s "$OV/MANIFEST.json" ] || { log "no overlay"; exit 1; }
+armenv() {
+  local e="$H18 $SD ASTRAL_Q4_REUSE=1 ASTRAL_Q4_REUSE_CK=8192 ASTRAL_Q4_TOK_CACHE=1 ASTRAL_Q4_DFEED_TAIL=1 ASTRAL_Q4_TOK_PAR=1 ASTRAL_Q4_REUSE_TAIL=2 ASTRAL_Q4_GPU_SAMPLE=1 ASTRAL_Q4_SPEC_SAMPLE=1 ASTRAL_Q4_PLE_WARM=1 ASTRAL_Q4_TOK_PAR_MIN=16384 ASTRAL_Q4_TOK_PREFIX=1 ASTRAL_Q4_REUSE_END=256"
+  [ "$OVK" = keep ] && e="$e ASTRAL_Q4_OVERLAY=$OV"
+  case $1 in A) echo "$e" ;; T) echo "$e ASTRAL_Q4_PF_NL0=1" ;; esac
+}
+arm() {  # arm, round
+  local a=$1 r=$2 SP up used
+  used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1)
+  [ "$used" -lt 1024 ] || { log "$a $r: GPU busy ($used MiB used)"; return; }
+  env $(armenv $a) ASTRAL_REQUEST_LOG="$Q/reqlog_${a}_$r.jsonl" "$F" serve-qwen4 "$M" --draft "$D" --ctx 206848 --tmax 4096 --port 8794 > "$Q/serve_${a}_$r.log" 2>&1 &
+  SP=$!
+  up=1; for _ in $(seq 1 600); do curl -sf localhost:8794/health > /dev/null && { up=0; break; }; kill -0 $SP 2>/dev/null || break; sleep 1; done
+  if [ $up = 0 ]; then
+    log "$a r$r up: $(grep -E 'loaded' "$Q/serve_${a}_$r.log" | cut -c1-220)"
+    for n in 32768 204800; do
+      timeout 3600 python3 -IB scratch/q4_http_ux2.py http://localhost:8794 "$CORPUS" $n "hx24-t-r$r-$n" "$Q/ux_${a}_$r.jsonl" --think --grow 4 --answer-tokens 4096 >> "$Q/ux.err" 2>&1
+      log "$a r$r think $n rc=$?"
+    done
+    timeout 1800 python3 -IB scratch/q4_http_ux2.py http://localhost:8794 "$CORPUS" 32768 "hx24-g-r$r" "$Q/ux_${a}_$r.jsonl" --grow 4 >> "$Q/ux.err" 2>&1
+    log "$a r$r greedy 32768 rc=$?"
+  else log "$a r$r: server did not come up: $(tail -2 "$Q/serve_${a}_$r.log" | tr '\n' ' ')"; fi
+  kill $SP 2>/dev/null; wait $SP 2>/dev/null
+  g "${a}_$r"
+}
+g before
+used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1)
+[ "$used" -lt 1024 ] || { log "GPU busy ($used MiB used)"; exit 1; }
+arm A 1; arm T 1; arm T 2; arm A 2; arm A 3; arm T 3
+g after
+python3 -IB - "$Q" > "$Q/verdict.txt" 2>&1 <<'PY'
+import json, os, statistics, sys
+q = sys.argv[1]
+RS = (1, 2, 3)
+def lines(p):
+    try: return [json.loads(l) for l in open(p) if l.strip()]
+    except (OSError, ValueError): return []
+U = {(a, r): lines(os.path.join(q, "ux_%s_%d.jsonl" % (a, r))) for a in "AT" for r in RS}
+pm = {}
+for a in "AT":
+    for r in RS:
+        for x in lines(os.path.join(q, "reqlog_%s_%d.jsonl" % (a, r))):
+            if x.get("event") == "request_prompt":
+                pm[(a, r, x["request_id"])] = x["data"]["prompt_ms"]
+bad = [(k, x["tag"], x["req"]) for k, v in U.items() for x in v if not (x["status"] == 200 and (x["check"] or {}).get("pass"))]
+n_ux = {k: len(v) for k, v in U.items()}
+ok1 = not bad and len(set(n_ux.values())) == 1 and min(n_ux.values()) > 0
+print("HT1", "PASS" if ok1 else "FAIL", "records %s; failed %s" % (n_ux, bad[:6]))
+fv, tot = {}, {}
+for (a, r), v in U.items():
+    for x in v:
+        k = (x["panel"], x["tokens_target"], x["req"])
+        if x["req"] in ("cold", "tool", "followup", "grow_rewrite", "rewrite") and x.get("first_valid_ms") is not None:
+            fv.setdefault((a,) + k, []).append(x["first_valid_ms"])
+            tot.setdefault((a,) + k, []).append(x.get("total_ms") or 0)
+over, rows = [], []
+for k in sorted({k[1:] for k in fv}):
+    A, T = fv.get(("A",) + k), fv.get(("T",) + k)
+    if not A or not T:
+        over.append("%s missing" % (k,)); continue
+    a, t = statistics.median(A), statistics.median(T)
+    rows.append("%s %d %s: first valid T %.0f vs A %.0f; total T %.0f vs A %.0f" % (k[0], k[1], k[2], t, a, statistics.median(tot[("T",) + k]), statistics.median(tot[("A",) + k])))
+    if t > 1.02 * a + 10: over.append("%s %d %s %.0f vs %.0f" % (k[0], k[1], k[2], t, a))
+for l in rows: print("  " + l)
+pf = {}
+for a in "AT":
+    for r in RS:
+        ends = {}
+        for x in lines(os.path.join(q, "reqlog_%s_%d.jsonl" % (a, r))):
+            if x.get("event") == "request_end":
+                ends[x["request_id"]] = x["data"]
+        for x in U[(a, r)]:
+            if x["panel"] == "think" and x["tokens_target"] == 204800 and x["req"] == "cold" and x["id"] in ends:
+                pf.setdefault(a, []).append(ends[x["id"]].get("prefill_ms"))
+okp = all(len(pf.get(a, [])) == len(RS) and None not in pf[a] for a in "AT")
+ok2 = okp and statistics.median(pf["T"]) <= statistics.median(pf["A"])
+print("HT2", "PASS" if ok2 else "FAIL", "think 204800 cold server prefill_ms T %s vs A %s" % ([round(v) for v in pf.get("T", []) if v], [round(v) for v in pf.get("A", []) if v]))
+print("HT3", "PASS" if not over else "FAIL", "over: %s" % (over or "none"))
+diff = []
+for r in RS:
+    ga = [x for x in U[("A", r)] if x["panel"] == "greedy"]
+    gt = [x for x in U[("T", r)] if x["panel"] == "greedy"]
+    if len(ga) != len(gt) or not ga:
+        diff.append((r, "count", len(ga), len(gt))); continue
+    for i, (x, y) in enumerate(zip(ga, gt)):
+        if x["req"] != y["req"]:
+            diff.append((r, i, "order")); continue
+        if (x["usage"] or {}).get("prompt_tokens") != (y["usage"] or {}).get("prompt_tokens") or x["content_sha"] != y["content_sha"]:
+            diff.append((r, i, x["req"]))
+print("HT4", "PASS" if not diff else "FAIL", "greedy differences %s" % (diff[:8] or "none"))
+print("PF_NL0", "DEPLOY" if ok1 and ok2 and not over and not diff else "HOLD")
+PY
+log "verdict: $(grep -E '^(HT|PF_)' "$Q/verdict.txt" | tr '\n' '|' | cut -c1-1500)"
+log "HX24_DONE"
