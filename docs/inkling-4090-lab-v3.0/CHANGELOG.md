@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.377 · 2026-12-12
+
+- P-H：更难的任务面板（q4_task_panel_h.py）与 q4_ph_gate.sh，判据运行前写定。
+
 ## v3.0.376 · 2026-12-12
 
 - SWD2 PASS；部署 Swift 注意力 overlay（fork f579a4f）；清理旧二进制。
