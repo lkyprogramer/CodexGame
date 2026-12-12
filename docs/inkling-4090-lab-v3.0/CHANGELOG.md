@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.367 · 2026-12-12
+
+- P-G：本地任务级质量面板（q4_task_panel.py 共 28 题，q4_pg_panel.sh 比较 H-S 与 R0），判据在运行前写定。
+
 ## v3.0.366 · 2026-12-12
 
 - HX18 PASS；部署 fork 89dda1c 加 ASTRAL_Q4_SPEC_SAMPLE=1。
