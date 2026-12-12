@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Q4-21 P-H3 (v3.0.390): audit F3 with a panel off the ceiling. P-G (28 items) found no signal between H-S and R0 but scored
+# Q4-21 P-H3 (v3.0.392): audit F3 with a panel off the ceiling. P-G (28 items) found no signal between H-S and R0 but scored
 # near full marks; P-H's harder items do not. A = the deployment without the Swift overlay (IQ3_S experts, original attention;
-# binary fork 20, astral-q4-d5617f44), R = R0 (M2a arm k: ASTRAL_P1_PREFILL=all ASTRAL_Q4_DENSE=q8 ASTRAL_Q4_KV=fp8, NVFP4 experts,
+# binary fork 22, astral-q4-5b140dfe), R = R0 (M2a arm k: ASTRAL_P1_PREFILL=all ASTRAL_Q4_DENSE=q8 ASTRAL_Q4_KV=fp8, NVFP4 experts,
 # --no-draft --ctx 40960, same binary). q4_task_panel_h.py --suite hmath-14,hcode-10,instr-6 (30 items; lret needs more than
 # R0's context), greedy + think seeds 1-8 (270 requests per arm, max_tokens 16384). R0 does not fit the 200K deployment, so the
 # result changes no deployment; it measures what the IQ3_S experts cost. Decided before the run:
@@ -14,7 +14,7 @@ source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
 Q="$LAB/runs/q4/ph3_gate"; [ -e "$Q" ] && { echo "dir exists" >&2; exit 1; }; mkdir -p "$Q"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$Q/STATUS"; }
 PC=${1:?package commit}
-F="$LAB/runs/q4/bin/astral-q4-d5617f44"
+F="$LAB/runs/q4/bin/astral-q4-5b140dfe"
 CORPUS="$LAB/runs/t17/inputs/corpus.txt"
 M="$MODELS/qwen4/radixark-qwen4-35b-a3b-nvfp4@7d83fac"; D="$MODELS/qwen4/radixark-qwen4-35b-a3b-dflash2@cb9d9b2"
 IQ="$MODELS/qwen4/ista-gsq-rco-gguf@44ffdcf/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf"
@@ -43,7 +43,7 @@ OV="$MODELS/qwen4/swift-attn-overlay@b4be5d4"
 [ -s "$OV/MANIFEST.json" ] || { log "no overlay"; exit 1; }
 armenv() {
   case $1 in
-    A) echo "$H18 $SD ASTRAL_Q4_REUSE=1 ASTRAL_Q4_REUSE_CK=8192 ASTRAL_Q4_TOK_CACHE=1 ASTRAL_Q4_DFEED_TAIL=1 ASTRAL_Q4_TOK_PAR=1 ASTRAL_Q4_REUSE_TAIL=2 ASTRAL_Q4_GPU_SAMPLE=1 ASTRAL_Q4_SPEC_SAMPLE=1 ASTRAL_Q4_PLE_WARM=1 ASTRAL_Q4_TOK_PAR_MIN=16384 ASTRAL_Q4_TOK_PREFIX=1 ASTRAL_Q4_REUSE_END=256 ASTRAL_Q4_PF_NL0=1" ;;
+    A) echo "$H18 $SD ASTRAL_Q4_REUSE=1 ASTRAL_Q4_REUSE_CK=8192 ASTRAL_Q4_TOK_CACHE=1 ASTRAL_Q4_DFEED_TAIL=1 ASTRAL_Q4_TOK_PAR=1 ASTRAL_Q4_REUSE_TAIL=2 ASTRAL_Q4_GPU_SAMPLE=1 ASTRAL_Q4_SPEC_SAMPLE=1 ASTRAL_Q4_PLE_WARM=1 ASTRAL_Q4_TOK_PAR_MIN=16384 ASTRAL_Q4_TOK_PREFIX=1 ASTRAL_Q4_REUSE_END=256 ASTRAL_Q4_PF_NL0=1 ASTRAL_Q4_REUSE_END_IN=1 ASTRAL_Q4_REUSE_END_IN_MIN=65536" ;;
     R) echo "ASTRAL_P1_PREFILL=all ASTRAL_Q4_DENSE=q8 ASTRAL_Q4_KV=fp8" ;;
   esac
 }
