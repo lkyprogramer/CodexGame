@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.376 · 2026-12-12
+
+- SWD2 PASS；部署 Swift 注意力 overlay（fork f579a4f）；清理旧二进制。
+
 ## v3.0.375 · 2026-12-12
 
 - SWD 归档（HOLD：SD4 think 32K rewrite）；SWD2 三轮重测门。
