@@ -95,8 +95,18 @@ TOOL = [
 ITEMS = ([("math-8", i, q + MATH_ASK, a) for i, q, a in MATH] + [("zh-4", i, q, a) for i, q, a in ZH]
          + [("code-8", i, "实现函数 " + q + CODE_ASK, t) for i, q, t in CODE] + [("ret-4", r[0], None, r) for r in RET]
          + [("tool-4", i, q, a) for i, q, a in TOOL])
-ITEMS_SHA = hashlib.sha256(json.dumps([[s, i, q, repr(sorted(a.items()) if isinstance(a, dict) else a)] for s, i, q, a in ITEMS],
-                                      ensure_ascii=False).encode()).hexdigest()
+def canon(x):
+    """A process-independent form of an answer (set order follows the string hash seed, so sets are sorted)."""
+    if isinstance(x, (set, frozenset)):
+        return sorted((canon(v) for v in x), key=repr)
+    if isinstance(x, dict):
+        return sorted([k, canon(v)] for k, v in x.items())
+    if isinstance(x, (list, tuple)):
+        return [canon(v) for v in x]
+    return x
+
+
+ITEMS_SHA = hashlib.sha256(json.dumps([[s, i, q, canon(a)] for s, i, q, a in ITEMS], ensure_ascii=False).encode()).hexdigest()
 
 
 def post_json(url, path, body, timeout=600):
