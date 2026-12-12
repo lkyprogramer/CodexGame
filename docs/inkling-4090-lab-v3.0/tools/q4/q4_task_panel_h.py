@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Q4-21 P-H: a harder task panel (Swift overlay W vs no overlay A) through the OpenAI-compatible HTTP endpoint.
 
-Usage: q4_task_panel_h.py <url> <corpus.txt> <arm> <out.jsonl> [--seeds 8] [--max-tokens 16384] | --self-check
+Usage: q4_task_panel_h.py <url> <corpus.txt> <arm> <out.jsonl> [--seeds 8] [--seed-from 1] [--suite S] [--no-greedy] [--max-tokens 16384]
+       | --self-check
 Suites (36 items, frozen here; answers computed in this file; the sha256 of the item list goes into every record):
   hmath-14  harder counting / number theory, integer answers on a last "答案：N" line;
   hcode-10  one Python function or class each, hidden asserts in a fresh python3 -I subprocess (10 s CPU, 1 GiB, empty temp dir);
@@ -376,20 +377,27 @@ def main(argv):
     if "--self-check" in argv:
         return self_check()
     url, corpus_path, arm, outp = argv[:4]
-    rest, seeds, maxt = argv[4:], 8, 16384
+    rest, seeds, maxt, first, only, greedy = argv[4:], 8, 16384, 1, None, True
     while rest:
         if rest[0] == "--seeds" and len(rest) > 1:
             seeds, rest = int(rest[1]), rest[2:]
+        elif rest[0] == "--seed-from" and len(rest) > 1:
+            first, rest = int(rest[1]), rest[2:]
+        elif rest[0] == "--suite" and len(rest) > 1:
+            only, rest = rest[1], rest[2:]
+        elif rest[0] == "--no-greedy":
+            greedy, rest = False, rest[1:]
         elif rest[0] == "--max-tokens" and len(rest) > 1:
             maxt, rest = int(rest[1]), rest[2:]
         else:
             raise SystemExit("unknown " + rest[0])
     corpus = open(corpus_path, encoding="utf-8").read()
-    ret = {r[0]: lret_prompt(url, corpus, r) for r in LRET}
+    items = [x for x in ITEMS if only is None or x[0] == only]
+    ret = {r[0]: lret_prompt(url, corpus, r) for r in LRET if only in (None, "lret-6")}
     n = fails = 0
     with open(outp, "a") as f:
-        for track, seed in [("greedy", None)] + [("think", s) for s in range(1, seeds + 1)]:
-            for suite, i, q, a in ITEMS:
+        for track, seed in [("greedy", None)] * greedy + [("think", s) for s in range(first, first + seeds)]:
+            for suite, i, q, a in items:
                 msgs = ret[i] if suite == "lret-6" else [{"role": "user", "content": q}]
                 body = {"model": "qwen4", "messages": msgs, "max_tokens": maxt, "reasoning_effort": "high" if track == "think" else "off"}
                 if track == "think":
