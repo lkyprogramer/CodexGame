@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.348 · 2026-12-12
+
+- 新增 HX7 门（ASTRAL_Q4_DFEED_TAIL：预填充只给 draft 喂最后一个 ring 内的 launch；/tokenize 不再填 TOK_CACHE）并启动。
+
 ## v3.0.347 · 2026-12-11
 
 - HX6 PASS 归档；H-S 部署配置加入 ASTRAL_Q4_TOK_CACHE=1（fork 2403ce4）。
