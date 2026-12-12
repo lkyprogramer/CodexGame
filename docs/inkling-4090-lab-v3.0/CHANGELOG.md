@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.361 · 2026-12-12
+
+- Swift BF16 张量差分归档；SPD 探针；P-D（fork fe246fe）与 HX15 门。
+
 ## v3.0.360 · 2026-12-12
 
 - HX14 PASS；部署加入 ASTRAL_Q4_REUSE_TAIL=2（fork 96e892d）。
