@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.360 · 2026-12-12
+
+- HX14 PASS；部署加入 ASTRAL_Q4_REUSE_TAIL=2（fork 96e892d）。
+
 ## v3.0.359 · 2026-12-12
 
 - HX13 归档（HX6 FAIL，服务器间噪声）；HX14 门（同二进制切换 REUSE_TAIL，三轮，HX6 改为合并每 token 解码时间）。
