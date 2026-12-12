@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.380 · 2026-12-12
+
+- HX21 门（fork 43cfdda，ASTRAL_Q4_TOK_PREFIX）。
+
 ## v3.0.379 · 2026-12-12
 
 - HX20 PASS；部署 TOK_PAR_MIN=16384（fork c27c4cf）。
