@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.371 · 2026-12-12
+
+- HX19 归档（FAIL：HW4 rewrite）；fork be71669 请求计时；HX19b 诊断复测门。
+
 ## v3.0.370 · 2026-12-12
 
 - P-E 探针 1/2 归档（PLE 页缓存缺页导致新文本 prefill 慢 3–8%）；fork cc11fad 加入 ASTRAL_Q4_PLE_WARM；HX19 门。
