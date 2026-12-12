@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.379 · 2026-12-12
+
+- HX20 PASS；部署 TOK_PAR_MIN=16384（fork c27c4cf）。
+
 ## v3.0.378 · 2026-12-12
 
 - P-H 归档（SWIFT KEEP）；HX20 门（fork c27c4cf，ASTRAL_Q4_TOK_PAR_MIN）。
