@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.365 · 2026-12-12
+
+- HX17 归档（FAIL）；fork 89dda1c 投机轮只提交已发出的 token；HX18 门；P-F：C_L.json → C_65536.json，README 版本头，check_package 检查大小写冲突和被忽略的链接文件。
+
 ## v3.0.364 · 2026-12-12
 
 - fork 9a0aa74（SPEC_SAMPLE 普通前导步）与 HX17 门。

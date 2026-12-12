@@ -42,7 +42,7 @@ g before
 run "P a1" P_a1 "$F" "$X" qwen4-prof "$M" "$Q/P_a1" --draft "$D" --verify 1,2,3,4,5,6,7,8 --reps 24 --gap-ms 100 @"$QG/a1.ids"
 run "P 65536" P_L "$F" "$X" qwen4-prof "$M" "$Q/P_L" --capacity 67584 --draft "$D" --verify 1,2,3,4,5,6,7,8 --reps 24 --gap-ms 100 @"$R/doc_65536.ids"
 for p in a1 a2 a3 l; do run "C $p" "C_$p" "$F" "$X ASTRAL_SPEC_CHANCE=1" qwen4-spec "$M" "$D" "$Q/C_$p" --n 512 --tmax 1024 @"$QG/$p.ids"; done
-run "C 65536" C_L "$F" "$X ASTRAL_SPEC_CHANCE=1" qwen4-spec "$M" "$D" "$Q/C_L" --n 256 --capacity 67584 --tmax 1024 @"$R/doc_65536.ids"
+run "C 65536" C_65536 "$F" "$X ASTRAL_SPEC_CHANCE=1" qwen4-spec "$M" "$D" "$Q/C_65536" --n 256 --capacity 67584 --tmax 1024 @"$R/doc_65536.ids"
 run "C 204800" C_SL "$F" "$X ASTRAL_SPEC_CHANCE=1" qwen4-spec "$M" "$D" "$Q/C_SL" --n 256 --capacity 206848 --tmax 1024 @"$QG/doc_204800.ids"
 g after
 python3 -IB - "$Q" > "$Q/cmp.txt" 2>&1 <<'PY'
@@ -52,7 +52,7 @@ for t in ("P_a1", "P_L"):
     try: j = json.load(open(os.path.join(q, t + ".json")))
     except (OSError, ValueError) as e: print(t, "MISSING", e); continue
     print(t, " ".join("%s:%.3f" % (p["name"], p["wall_ms"] / max(p["launches"], 1)) for p in j["phases"] if "launches" in p))
-for t in ("C_a1", "C_a2", "C_a3", "C_l", "C_L", "C_SL"):
+for t in ("C_a1", "C_a2", "C_a3", "C_l", "C_65536", "C_SL"):
     try: j = json.load(open(os.path.join(q, t + ".json")))
     except (OSError, ValueError) as e: print(t, "MISSING", e); continue
     r = j["spec"]["rounds"]

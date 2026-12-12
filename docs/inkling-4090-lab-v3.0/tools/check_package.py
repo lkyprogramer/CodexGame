@@ -11,6 +11,16 @@ import sys
 TOPICS = 10
 
 
+def git_ignored(p):
+    """Files under `p` that git ignores (absolute paths); None outside a repository or without git."""
+    try:
+        r = subprocess.run(["git", "-C", str(p), "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", "."],
+                           capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return {(p / x).resolve() for x in r.stdout.split("\0") if x}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--package", type=Path, default=Path(__file__).resolve().parents[1])
@@ -32,6 +42,13 @@ def main(argv=None):
     for f in shells:
         r = subprocess.run(["bash", "-n", str(f)], capture_output=True, text=True)
         ck(r.returncode == 0, "shell syntax %s: %s" % (f.relative_to(p), r.stderr))
+    # v3.0.365 (audit F7): no two files whose names differ only in case (they clash on case-insensitive file systems).
+    by_case = {}
+    for f in files:
+        by_case.setdefault(f.relative_to(p).as_posix().lower(), []).append(f.relative_to(p).as_posix())
+    for names in by_case.values():
+        ck(len(names) == 1, "names differ only in case: %s" % names)
+    ignored = git_ignored(p)
     checks["python_files"] = sum(f.suffix == ".py" for f in files)
     checks["shell_scripts"] = len(shells)
 
@@ -69,6 +86,8 @@ def main(argv=None):
             counts["links"] += 1
             ck(dest == p or p in dest.parents, "link escapes package %s %s" % (f.relative_to(p), target))
             ck(dest.exists(), "broken link %s %s" % (f.relative_to(p), target))
+            # v3.0.365 (audit F7): a linked file git ignores is never committed (the link breaks in the repository).
+            ck(ignored is None or dest not in ignored, "linked file ignored by git %s %s" % (f.relative_to(p), target))
     checks.update(counts)
 
     topics = sorted((p / "docs").glob("*.md"))
