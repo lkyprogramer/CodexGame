@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.355 · 2026-12-12
+
+- 新增 HX11 门（DFEED_TAIL v2：每个停点前只给 draft 喂 window + block = 2,056 行）并启动。
+
 ## v3.0.354 · 2026-12-12
 
 - HX10 PASS 归档；H-S 部署配置加入 ASTRAL_Q4_TOK_PAR=1（fork 6a9b3e2）。
