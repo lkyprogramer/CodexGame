@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.374 · 2026-12-12
+
+- SW 归档（SW2/SW3 PASS，SW1 因检查缺陷 FAIL）；fork f579a4f 的加载日志带上 dense/experts；SWD 部署门。
+
+## v3.0.373 · 2026-12-12
+
+- Swift overlay：ASTRAL_Q4_OVERLAY、下载与核对工具、SW 门。
+
 ## v3.0.372 · 2026-12-12
 
 - HX19b PASS；部署 ASTRAL_Q4_PLE_WARM=1（fork be71669）。
