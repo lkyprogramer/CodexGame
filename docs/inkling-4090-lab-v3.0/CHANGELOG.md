@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.378 · 2026-12-12
+
+- P-H 归档（SWIFT KEEP）；HX20 门（fork c27c4cf，ASTRAL_Q4_TOK_PAR_MIN）。
+
 ## v3.0.377 · 2026-12-12
 
 - P-H：更难的任务面板（q4_task_panel_h.py）与 q4_ph_gate.sh，判据运行前写定。
