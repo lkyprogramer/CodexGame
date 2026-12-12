@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.364 · 2026-12-12
+
+- fork 9a0aa74（SPEC_SAMPLE 普通前导步）与 HX17 门。
+
 ## v3.0.363 · 2026-12-12
 
 - HX16 归档；部署加入 ASTRAL_Q4_GPU_SAMPLE=1（fork e799c2e）；SPEC_SAMPLE 不部署。
