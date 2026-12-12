@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.391 · 2026-12-12
+
+- HX26 PASS；部署 REUSE_END_IN（fork 5b140df）。
+
 ## v3.0.390 · 2026-12-12
 
 - HX25 归档（HOLD）；HX26 门（fork 5b140df，REUSE_END_IN_MIN）；P-H3 门脚本。
