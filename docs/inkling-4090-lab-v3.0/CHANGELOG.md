@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.382 · 2026-12-12
+
+- HX22 门（fork 7b2e025，ASTRAL_Q4_REUSE_END）。
+
 ## v3.0.381 · 2026-12-12
 
 - HX21 PASS；部署 TOK_PREFIX（fork 43cfdda）；清理旧二进制。
