@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.375 · 2026-12-12
+
+- SWD 归档（HOLD：SD4 think 32K rewrite）；SWD2 三轮重测门。
+
 ## v3.0.374 · 2026-12-12
 
 - SW 归档（SW2/SW3 PASS，SW1 因检查缺陷 FAIL）；fork f579a4f 的加载日志带上 dense/experts；SWD 部署门。
