@@ -1,0 +1,89 @@
+{
+  "hx7script": {
+    "url": "https://github.com/lkyprogramer/CodexGame/blob/d5ddcd43/docs/inkling-4090-lab-v3.0/tools/q4/q4_hux7_gate.sh",
+    "blob": "a177d908bde9954f141d05a38e998685c3db860e",
+    "lines": [
+      [
+        21,
+        "F=\"$LAB/runs/q4/bin/astral-q4-${FC:0:8}\"; F0=\"$LAB/runs/q4/bin/astral-q4-73b7a746\""
+      ],
+      [
+        53,
+        "armenv() { case $1 in A) echo \"$H18 $SD ASTRAL_Q4_REUSE=1 ASTRAL_Q4_REUSE_CK=8192 ASTRAL_Q4_TOK_CACHE=1\" ;; B) echo \"$H18 $SD ASTRAL_Q4_REUSE=1 ASTRAL_Q4_REUSE_CK=8192 ASTRAL_Q4_TOK_CACHE=1 ASTRAL_Q4_DFEED_TAIL=1\" ;; esac; }"
+      ],
+      [
+        54,
+        "binof() { echo \"$F\"; }"
+      ],
+      [
+        61,
+        "  env $(armenv $a) ASTRAL_REQUEST_LOG=\"$Q/reqlog_${a}_$r.jsonl\" \"$(binof $a)\" serve-qwen4 \"$M\" --draft \"$D\" --ctx 206848 --tmax 4096 --port 8794 \\"
+      ]
+    ],
+    "sha256": "18375b7ff212ddc04dc54112e63a407f1b4b0b13e84584caf2cc0827392d4548"
+  },
+  "pfgscript": {
+    "url": "https://github.com/lkyprogramer/CodexGame/blob/19cdda43/docs/inkling-4090-lab-v3.0/tools/q4/q4_pfg_smoke.sh",
+    "blob": "b9291cee9ffd1befe616ce5f49f525b97b34e466",
+    "lines": [
+      [
+        14,
+        "F=\"$LAB/runs/q4/bin/astral-q4-${FC:0:8}\"; F0=\"$LAB/runs/q4/bin/astral-q4-73b7a746\""
+      ],
+      [
+        46,
+        "DEP=\"$H18 $SD ASTRAL_Q4_REUSE=1 ASTRAL_Q4_REUSE_CK=8192 ASTRAL_Q4_TOK_CACHE=1 ASTRAL_Q4_DFEED_TAIL=1\""
+      ],
+      [
+        47,
+        "armenv() { case $1 in D1|D2|P) echo \"$DEP\" ;; N) echo \"$DEP\" | sed 's/ ASTRAL_Q4_REUSE_CK=8192//' ;; esac; }"
+      ],
+      [
+        48,
+        "draftarg() { case $1 in P) ;; *) echo \"--draft $D\" ;; esac; }"
+      ],
+      [
+        49,
+        "binof() { echo \"$F\"; }"
+      ],
+      [
+        56,
+        "  env $(armenv $a) ASTRAL_REQUEST_LOG=\"$Q/reqlog_${a}_$r.jsonl\" \"$(binof $a)\" serve-qwen4 \"$M\" $(draftarg $a) --ctx 206848 --tmax 4096 --port 8794 \\"
+      ]
+    ],
+    "sha256": "85cc9b8a4d309a75127e18a7096d8ecc3ed46cec307b6b5f664d7c6c716fa2d1"
+  },
+  "lab": {
+    "sha": "076b2192a3f28c1e6244b44f373cd932464ab9b6",
+    "url": "https://github.com/lkyprogramer/CodexGame/commit/076b2192a3f28c1e6244b44f373cd932464ab9b6",
+    "title": "docs(lab): v3.0.351 PFG attribution (marks +0.85 s a 204,800 cold request; first server +3.2 s), REUSE_CK v5 and the HX8 gate"
+  },
+  "engine": {
+    "sha": "353e04d8e15e27120b5638ff126417161e748bc1",
+    "url": "https://github.com/lkyprogramer/inkling-4090-engine/commit/353e04d8e15e27120b5638ff126417161e748bc1",
+    "title": "perf(q4): REUSE_CK marks between the launches of one prefill pass, the host copy ordered by an event (PFG: 24 marks cost 0.85 s of a 204,800 cold prefill)"
+  },
+  "hx8script": {
+    "url": "https://github.com/lkyprogramer/CodexGame/blob/076b2192a3f28c1e6244b44f373cd932464ab9b6/docs/inkling-4090-lab-v3.0/tools/q4/q4_hux8_gate.sh",
+    "blob": "53818acd8c476f1b89290adfc5e3ffdef53ea7fd",
+    "lines": [
+      [
+        20,
+        "F=\"$LAB/runs/q4/bin/astral-q4-${FC:0:8}\"; F0=\"$LAB/runs/q4/bin/astral-q4-f8e09bf1\""
+      ],
+      [
+        52,
+        "armenv() { echo \"$H18 $SD ASTRAL_Q4_REUSE=1 ASTRAL_Q4_REUSE_CK=8192 ASTRAL_Q4_TOK_CACHE=1 ASTRAL_Q4_DFEED_TAIL=1\"; }"
+      ],
+      [
+        53,
+        "binof() { case $1 in A) echo \"$F0\" ;; B) echo \"$F\" ;; esac; }"
+      ],
+      [
+        60,
+        "  env $(armenv $a) ASTRAL_REQUEST_LOG=\"$Q/reqlog_${a}_$r.jsonl\" \"$(binof $a)\" serve-qwen4 \"$M\" --draft \"$D\" --ctx 206848 --tmax 4096 --port 8794 \\"
+      ]
+    ],
+    "sha256": "4afdddbd3513cae0ae4bc5c56b34c688bb596cedeb6466914f62a624d2dbae3a"
+  }
+}
