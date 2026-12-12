@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Q4-21 P-H: a harder task panel (Swift overlay W vs no overlay A) through the OpenAI-compatible HTTP endpoint.
 
-Usage: q4_task_panel_h.py <url> <corpus.txt> <arm> <out.jsonl> [--seeds 8] [--seed-from 1] [--suite S] [--no-greedy] [--max-tokens 16384]
+Usage: q4_task_panel_h.py <url> <corpus.txt> <arm> <out.jsonl> [--seeds 8] [--seed-from 1] [--suite S[,S...]] [--no-greedy] [--max-tokens 16384]
        | --self-check
 Suites (36 items, frozen here; answers computed in this file; the sha256 of the item list goes into every record):
   hmath-14  harder counting / number theory, integer answers on a last "答案：N" line;
@@ -384,7 +384,7 @@ def main(argv):
         elif rest[0] == "--seed-from" and len(rest) > 1:
             first, rest = int(rest[1]), rest[2:]
         elif rest[0] == "--suite" and len(rest) > 1:
-            only, rest = rest[1], rest[2:]
+            only, rest = set(rest[1].split(",")), rest[2:]
         elif rest[0] == "--no-greedy":
             greedy, rest = False, rest[1:]
         elif rest[0] == "--max-tokens" and len(rest) > 1:
@@ -392,8 +392,8 @@ def main(argv):
         else:
             raise SystemExit("unknown " + rest[0])
     corpus = open(corpus_path, encoding="utf-8").read()
-    items = [x for x in ITEMS if only is None or x[0] == only]
-    ret = {r[0]: lret_prompt(url, corpus, r) for r in LRET if only in (None, "lret-6")}
+    items = [x for x in ITEMS if only is None or x[0] in only]
+    ret = {r[0]: lret_prompt(url, corpus, r) for r in LRET if only is None or "lret-6" in only}
     n = fails = 0
     with open(outp, "a") as f:
         for track, seed in [("greedy", None)] * greedy + [("think", s) for s in range(first, first + seeds)]:
