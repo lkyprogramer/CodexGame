@@ -2533,6 +2533,11 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
     - 部署环境从此为 v3.0.366 + ASTRAL_Q4_PLE_WARM=1，二进制 fork be71669。回滚：去掉 PLE_WARM，二进制退回 astral-q4-89dda1c8。
     - 收益集中在重启后的新文本，也就是真实用户最常见的情况：20K 级冷请求约快 23%（重启后第一次），稳定状态下约快 7–12%。
     - 计时还暴露了新的可优化点：rewrite 和 cold 请求的模板 + tokenize 约 30 ms（TOK_CACHE 不命中），rewind 的 restore 约 9 ms。
+  - **SW：Swift 注意力叠加实验**（v3.0.373；fork 8344007 加入 ASTRAL_Q4_OVERLAY；[swift_overlay_fetch.py](../tools/q4/swift_overlay_fetch.py)，[swift_overlay_verify.py](../tools/q4/swift_overlay_verify.py)，[q4_sw_gate.sh](../tools/q4/q4_sw_gate.sh)）：
+    - 模型卡 [事实]：Swift 声称思考 token 少 48–54%，分数持平或更高，并说 MoE 块是主要改动对象。但 v3.0.361 的 BF16 差分只发现注意力投影有改动，专家没变。两者矛盾，记为 [待验证]。
+    - OVERLAY 的实现：用另一个 safetensors 集里同名的张量替换 checkpoint 中的张量，dtype 和 shape 必须一致。overlay 里有加载时没读到的张量就报错。dense 描述会记录 "+ overlay N"。
+    - 下载 [事实]：4090 连不上 huggingface.co（SYN-SENT，curl 000）。hf-mirror 只有 1.07 MB/s，ModelScope 24.5 MB/s。所以 Swift 的 130 个张量用 Range 从 ModelScope master 拉取；官方仓走 hf-mirror，用 3 个 64 KiB 样本核对本地 M 的这些张量是否等于官方 BF16。下载完成后再从控制机直连 huggingface.co，对全部 130 个张量各做 3 个样本的哈希比对，确认 ModelScope 的内容等于 HF b4be5d4。
+    - 门（运行前写定，探索性质）：H 为部署环境，W 为 H 加 OVERLAY，同一二进制。用 P-G 面板。SW1：日志报告 "+ overlay 130"，所有请求都返回 200。SW2：每个轨道 W 的通过数 ≥ H − max(2, ⌈0.1N⌉)。SW3：W 在 think 轨道的 completion token 总数 ≤ 0.85 × H。三项都过，Swift 才成为部署候选，之后还要过 UX 门和更大的质量面板；否则记录后放弃。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。
