@@ -206,6 +206,29 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.425 的结果与新顺序：**
+
+- **已上线：** 专家 int8 激活 IQ_DQ（B 类）。
+  - 质量门 HX31 EQ1/EQ2 通过；
+  - 速度门 HX33：HTTP greedy 解码 32K −2.8%，200K −7.6%；
+  - 首个有效输出不变（[HX31](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx31/README.md)、[HX33](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx33/README.md)）。
+- **B 类的速度门改为多回答汇总：** 每个长度 24 个不同回答，合计解码 ms/token。单条请求的比较对 B 类不适用，文本一变，轮数就跟着变。
+- **无收益：**
+  - 草稿 int8 tensor core（propose +6%）；
+  - GEMV NARROW / ILP。
+- **路由三合一：** 逐位一致，约 −0.4%（[窗口 10](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w10/README.md)）。说明每个 kernel 边界的代价不到 1 µs，**L3 持久 kernel 不做**（最多约 0.5 ms/轮，工程量大）。
+- **普查**（[v2](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/ncuv2/README.md)）：200K 宽度 4 的 kernel 合计 8.92 ms，下限约 4.6 ms。超出量：HC 1.08、注意力 / 索引 0.73、稠密 0.72、专家 0.68、MoE 小 kernel 0.57、GDN 0.39 ms。
+- **现在**（qwen4-prof / qwen4-spec，200K）：
+  - plain 5.90 ms/token；
+  - verify w4 8.71 ms；
+  - spec 256 token 803 ms（3.14 ms/token）；
+  - 冷启动 prefill 18.0 s。
+- **新顺序：**
+  1. 路由 top-k 改成 REDUX 选取（A 类，约 −1%），与路由三合一一起过 A 类门。
+  2. HC 的 dz / up 权重转 Q8（B 类，HC 字节减半，预计 plain −3 到 −5%），走 EQ 质量门和多回答速度门。
+  3. 后半段 prefill 普查（100K 以上的追加块）和 prefill 优化（冷启动目标 ≤11 s）。
+  4. 注意力 / 索引的小 kernel（idx_topk_merge 16.8 µs、attn_sparse8 0.15 TB/s）。
+
 **v3.0.424 的结果与新顺序：**
 
 - **已上线：** HX29（−10% / −20% 解码）与 HX30（PAR，再 −3%），输出与之前逐位相同。
