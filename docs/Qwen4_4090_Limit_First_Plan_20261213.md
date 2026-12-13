@@ -206,6 +206,17 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.424 的结果与新顺序：**
+
+- **已上线：** HX29（−10% / −20% 解码）与 HX30（PAR，再 −3%），输出与之前逐位相同。
+- **普查（200K 宽度 4）：** 9.45 ms 对下限 4.86 ms。超出量的主体是约 1,009 个串行 kernel 的固定开销（sm_89 没有 PDL），其次是 HC mix 每个 token 的归约。
+- **新顺序：**
+  1. 专家 int8 激活（B 类）走 EQ1/EQ2 质量门加 HTTP 门。
+  2. 草稿的 8 行 Q8 GEMV（0.49 ms，0.54 TB/s）和小 kernel，只影响接受率。
+  3. MoE 路由链与小 kernel 融合（router、top-k、rep_rows、swiglu、combine，每次 verify 约 0.48 ms）。
+  4. HC t = 1 的 dz_deep（plain 约 −2%）。
+  5. L3 持久 kernel 的决定：前几项做完后，按剩余的固定开销决定是否做。
+
 **L1 窗口 3–4 结果（v3.0.422，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w3/README.md)）：**
 
 - **草稿：** propose 每轮 1.58 → 1.00 ms。草稿注意力改成先读、算分 8 个 key 再按原顺序更新（逐位一致），LM 头只算 65,569 个高频 token 的行（只改变草稿）。

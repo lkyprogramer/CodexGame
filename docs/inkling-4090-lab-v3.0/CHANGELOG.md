@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.424 · 2026-12-13
+
+- E 阶段定标（q4_e_cal.sh、evalset_run.py）；部署配置 ncu 普查（l1_ncu_verify.sh）；层内并行 ASTRAL_Q4_PAR（fork 74b45fe，窗口 6 q4_l1_w6.sh）经 HX30（q4_hux30_gate.sh）上线（q4_deploy_hx30.sh，含续跑修正）；HC 融合微基准 l1_hc_fused_bench.cu 与窗口 7 q4_l1_w7.sh。
+
 ## v3.0.423 · 2026-12-13
 
 - HX29 HTTP 门 PASS 并上线：生产换成 fork c5e0b31 + ASTRAL_Q4_IQ_MRX / TOPK_SEG / DRAFT_ATTN2 / DRAFT_VOCAB（64K 词表），q4_deploy_hx29.sh；E 阶段运行器 evalset_run.py；ncu 普查脚本 l1_ncu_verify.sh。
