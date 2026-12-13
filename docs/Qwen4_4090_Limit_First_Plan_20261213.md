@@ -193,6 +193,19 @@
 - **草稿：** propose 每轮 1.6 ms，权重 0.545 GB（下限约 0.6 ms），列为 L1 之后的项。
 - **窗口 2：** decode/append 的 ncu、nsys 分相时间、NInfer 对照、轮换地址的读带宽，与 L1 的第一次 A/B 合并成一个窗口。
 
+**L1 窗口 2a 结果与新顺序（v3.0.421，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w2a/README.md)）：**
+
+- **专家 IQ kernel（A 类）：** 每 warp 2 或 4 行、x 在寄存器里跨行复用（`ASTRAL_Q4_IQ_MRX`），逐位一致。200K verify 宽度 1/4/8 由 6.41/10.27/14.59 降到 6.27/9.70/13.25 ms，plain 每步由 5.85 降到 5.68 ms。
+- **索引分段 top-k：** 在 MRX 之上，200K 再降到 plain 5.48 ms、spec 872 ms（共 −7.5%）；8K 慢约 0.6%，改成按上下文长度启用。
+- **候选：** E + IQ_MRX + TOPK_SEG，12 次运行的输出 token 完全相同。上生产前过 HTTP 门。
+- **改判：**
+  - HC 的 mix 多 token 版和 dz 的现成 shared kernel 都没有收益：HC 缺口在每 token 的串行归约，不在重复读权重，降为后排。
+  - 稠密 Q8 的现有选择在 t≤4 基本最优，只有 t=2–4 改用单行 shared kernel 有约 0.1 ms。
+- **新顺序：**
+  1. 草稿 propose（每轮 1.56 ms，下限约 0.84 ms）：注意力每层 60 µs，改成按 KV 头共享读取；8 行 Q8 GEMV 和小 kernel 也要压缩。只影响接受率，不影响输出。
+  2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
+  3. HC 和稠密 Q8 的 8 token 路径。
+
 **顺序**：L0（约 2–3 个 GPU 窗口）→ L1 → L2 → L4 → L3 决策 → L5。各阶段按已授权的方式停启生产。L 阶段总体约 4–8 周 [推断]。
 
 | 指标 | 现在 | L1–L4 目标 | 下限参照 |

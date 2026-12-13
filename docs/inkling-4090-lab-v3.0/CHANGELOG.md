@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.421 · 2026-12-13
+
+- L1 窗口 2a：专家 IQ kernel 多行化（fork 8265c13 / 7d1d1db，ASTRAL_Q4_IQ_MRX）与索引分段 top-k 的 A/B，HC、稠密 Q8 微基准，草稿 propose 分解；HC_MIX_MT（7026851）；新题集第 1 部分（tools/q4/evalset）。
+
 ## v3.0.420 · 2026-12-13
 
 - L0 窗口 1：verify 下限核对（ncu 字节账、专家数、MOE_GROUP 宽度对照、上限微基准）；fork 诊断开关 7372c6e / 36decd2；计划补充 L1 顺序。
