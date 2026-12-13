@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.419 · 2026-12-13
+
+- 核实 GPT Post-Iteration；新增 q4_byte_census.py 与字节统计（更正 plain 下限与带宽效率）；"先到硬件极限"计划，重开性能阶段。
+
 ## v3.0.418 · 2026-12-13
 
 - usage 返回 `prompt_tokens_details.cached_tokens`（fork 4dfa4c4 上线），pi 多轮能显示 cache read。

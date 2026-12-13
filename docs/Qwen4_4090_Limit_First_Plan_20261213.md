@@ -1,0 +1,276 @@
+# Qwen4 · 4090：先到硬件极限，再做 Loop
+
+2026-12-13 · 生产 fork 4dfa4c4（kernel 环境同 v3.0.406）· 台账 v3.0.419 · 核实对象：[Qwen4_4090_Post_Iteration_20261213](Qwen4_4090_Post_Iteration_20261213/README.md)（下称 GPT 文档）
+
+标注：[事实] 读过原文、代码或运行结果；[推断] 基于证据的估算；[待验证] 需要实测。外部来源由两个只读子代理逐条打开，作者自报的数字单独标明。
+
+## 结论
+
+1. **GPT 文档的数据基本可靠，但它的路线不满足"先到硬件极限"。**
+   - 能复算的都对得上：LQ-R03 统计、Q4-16 面板换算、容量 2,039、代码引用和外部引用。
+   - 它只安排了一个 ≤3% 的实验（MOE_GROUP 按宽度 A/B），megakernel 仍然暂缓。它没有定义什么叫"到极限"，也没有给退出条件。
+2. **极限的锚点要改。** 每步实际要读 3.23 GB 权重，外加 0.13 GB GDN 状态读写。
+   - 台账 v3.0.407/415 和 GPT 文档都按 2.4–2.6 GB 算，漏了 BF16 的 HC 矩阵（0.68 GB，每步 80 次）。
+   - 修正后 plain 下限约 3.55 ms/步（8K）、3.65 ms（200K）。现在是 5.19 / 5.91 ms，带宽效率约 68% / 62%，不是 45–50%。
+3. **最大的可回收时间在 spec 的 verify。** [推断]
+   - 200K 每轮 verify 实测 9.82 ms，按字节估算下限约 4.5–4.9 ms。整轮 11.7 ms，下限约 5.6–6.0 ms。
+   - plain 每步还有约 1.0–1.7 ms 可回收。
+   - prefill 在 17 s 的 kernel 时间里估计还能省 5–7 s。
+   - 同卡同模型的公开数据（NInfer 系，作者自报）：plain 3.7–3.9 ms、prefill 13.6–16K tok/s。我们的 prefill 是 11–12K tok/s。
+4. **新计划分 L 阶段（极限）和 Q 阶段（Loop），L 退出后才进 Q。**
+   - L0 先测：ncu 字节账、同卡天花板微基准、NInfer 同卡对照、spec 诊断、GPT §3.1 的 A/B。
+   - 然后按测出的缺口依次做 verify、小 kernel 融合、prefill。最后才做改数值的项。
+   - 收口不再用"单项 <3% 即结案"，改成每类对照可达上限的累计缺口账（§2.5）。
+5. **旧测题回答不了"循环有没有用"。**
+   - stock 只在 15/244 题上错过，没有一道三次全错，任何改进最多多对 2.19 pp。
+   - HumanEvalFix 已公开三年多。2,928 次 rollout 没有一次撞到思考预算。
+   - 作者的 p 值把同一题的 3 个种子当成独立样本。
+   - 新题集在 L 阶段并行建，主要用 CPU（§4）。它先作为改数值优化的质量门，再作为 Q 阶段的主测题。
+
+## 1. GPT 文档逐项核实
+
+| GPT 文档的说法 | 核实结果 | 依据 |
+|---|---|---|
+| §1 输入 204,800 时只剩 2,039 个输出位置 | 对。带草稿时余量为 k+2=9（DFlash2 每块 8 个，k=7），206,848−204,800−9=2,039 [事实] | [request_room](https://github.com/lkyprogramer/inkling-4090-engine/blob/4dfa4c4c37263fa187fb34a348604be43c9d151b/crates/api/src/engine.rs#L224-L231) |
+| §1 显存只余 690 MiB | 对（24,564−23,874）[事实] | [big.mem_peak](inkling-4090-lab-v3.0/tools/q4/results/q4_21f_20261209/pk_park/pk_gate/big.mem_peak.txt) |
+| §1.1 74 条请求：decode 占 68.9%；continue 占 prefill 80.3%；20% 的长输出请求占 69.2% decode；复用 90.2%；每轮接受 1.73 | 算术全部吻合 [事实]。这批请求大多是停放门和 pi 测试的流量，不代表日常分布（GPT 已注明） | [worker-aggregate.json](Qwen4_4090_Post_Iteration_20261213/worker-aggregate.json) |
+| §2.1 Q4-16 表、打平接受数，以及 300 / 400 tok/s 需要的条件 | 逐项复算吻合 [事实] | [q416 sum](inkling-4090-lab-v3.0/tools/q4/results/q4_21f_20261209/q416_panel/sum.txt) |
+| §2.1 活跃权重 2.4–2.6 GB，下限 2.54–2.75 ms | **不对**。沿用了台账 v3.0.407 的估算，漏了 HC 矩阵（BF16，0.685 GB）和 GDN 状态读写（0.126 GB）。按头文件统计，权重是 3.234 GB，下限约 3.55 ms [事实] | [byte_census](inkling-4090-lab-v3.0/tools/q4/results/q4_21f_20261209/byte_census/README.md) |
+| §2.2 D2/D2b 的间隙主要是追踪开销；HX23、AV 不再扫 | 对，与台账 v3.0.408/409 一致 [事实] | 07_tasks v3.0.408 |
+| §3.1 `ASTRAL_MOE_GROUP` 同时覆盖 NVFP4 和 IQ；t=2–8 走 grouped，>8 走 sorted/P1；注释只写了 NVFP4 | 对 [事实]。IQ grouped 只做过逐位检查（v3.0.252、v3.0.414），**没做过按宽度的计时 A/B** | [开关](https://github.com/lkyprogramer/inkling-4090-engine/blob/4dfa4c4c37263fa187fb34a348604be43c9d151b/crates/kernels/src/ops.rs#L1131-L1136)、[分派](https://github.com/lkyprogramer/inkling-4090-engine/blob/4dfa4c4c37263fa187fb34a348604be43c9d151b/crates/kernels/src/ops.rs#L2923-L2934)、[调用](https://github.com/lkyprogramer/inkling-4090-engine/blob/4dfa4c4c37263fa187fb34a348604be43c9d151b/crates/model/src/qwen4/session.rs#L4109-L4187) |
+| §3.1 引用的 MoE 投机解码论文 | 存在，归属准确。按专家去重的 kernel，有效带宽只有逐槽的 0.32–0.75 倍；只在每次验证 5–8 个 token 时才更快，有的配置一直不更快 [事实] | [arXiv 2610.34440](https://arxiv.org/abs/2610.34440v1) |
+| §3.2 草稿按累计 chance 和 floor 截短；judge 是单点草稿下正确的投机采样 | 对 [事实] | [draft.rs](https://github.com/lkyprogramer/inkling-4090-engine/blob/4dfa4c4c37263fa187fb34a348604be43c9d151b/crates/model/src/qwen4/draft.rs#L455-L468)、[judge](https://github.com/lkyprogramer/inkling-4090-engine/blob/4dfa4c4c37263fa187fb34a348604be43c9d151b/crates/api/src/qwen4engine.rs#L649-L667)、[Leviathan 2023](https://proceedings.mlr.press/v202/leviathan23a.html) |
+| §3.2 RadixArk / incoai 两个 DFlash2 草稿 | 都存在 [事实]。incoai 的 config 与 RadixArk 逐字节相同，"长上下文微调"没有给任何数字。RadixArk 的接受长度是在 GB300、NVFP4、并发 64、40,960 上下文下测的 | HF 卡片 |
+| §4.1/4.2 LQ-R03：15/244 题错过、0 题三次全错、共 16 次错误、上限 +2.19 pp、平移重试表、留一选择 | 全部复现 [事实]。本机 Python 3.11 的结果与它的 replay.json 只在浮点末位不同（3.12 起 `sum()` 改为补偿求和），所以它 §7 的 `cmp` 检查在 3.11 上会报不同 | [replay.py](Qwen4_4090_Post_Iteration_20261213/replay.py) 本地复跑 |
+| §4.3 作者受控复核 82.6% 对 82.0% | 对：W/L 31/28，p=0.795，作者原话"does not make Qwen 4 smarter overall" [事实] | [作者博客](https://blog.tiltastech.com/projects/looped-qwen4-controlled-reanalysis/) |
+| §5.1 上游 loop_math 的 rem 门控（T2 与 T3 第一次回环不同） | 对 [事实]。发布的 v2.2 是否开启 per_pass 未确认 [待验证] | [loop_math.py L105–114](https://github.com/jasontitus/loopedqwen-next/blob/8288d80a2ae6c81ce73a7fc45cfa6f6723b5f2fe/src/looped_qwen_next/loop_math.py#L105-L113) |
+| §5.1 Adaptive 版"选浅层输出却仍执行深层" | 对：`for p in range(1,T)` 对所有 token 跑完全部额外遍，只用 `torch.where` 换输出，一点计算都没省 [事实] | [modeling L1061–1097](https://huggingface.co/rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B/blob/9175c630a2eb2b78c59e54e668b29fe12a184fad/vllm_looped_qwen4_exp/modeling_looped_qwen4_exp.py#L1060) |
+| §5.2 引用的循环模型论文 | 全部存在 [事实]，有三处要限定：D-PACE 是动态位置权重，不是固定的"早拒位置"；2611.13378 是 encoder-decoder；Huginn 摘要里没有"以深度换推理"的说法 | arXiv 摘要页 |
+| §5.3 A 用 Inkling-2-Mini-Base 做深浅教师 | 这是 26.4B 的循环 MoE，固定 3 遍，卡片建议 ≥32 GB 显存，4090 跑不了，只能在 G4 上做。它也不是 Qwen4 的对照 [事实] | [HF 卡片](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base) |
+| §6.2 G4/Colab 排期 | 与既有约束冲突：未经你批准不启动 G4。本计划的 L 阶段和 Q1 都不依赖 G4 | — |
+
+**GPT 文档漏掉或低估的四点：**
+
+- **没有同卡的"可达上限"参照。**
+  - NInfer 系引擎跑同一模型、同型号卡，作者自报：plain 3.7–3.9 ms/token，约 2.8 GB/步，带宽约 76%；prefill 13.6–16K tok/s（[文档](https://github.com/iamwavecut/ninfer-all/blob/master/docs/qwen4-35b-a3b.md)、[4090 移植](https://github.com/JGamboa/ninfer-4090-windows)）。
+  - 它的镜像 `ninfer-all:cuda12.9` 和模型文件在 4090 上已经放了 9 天，从没跑过（XM-02，v3.0.192）。
+- **verify 的多行稠密 GEMV 没有被当作主要缺口。**
+  - 台账 v3.0.263 实测 x8 耗时是 x1 的 1.46 倍。
+  - 公开实现做到 1.05–1.12 倍：llama.cpp 5 列 1.05×；3-bit 每块只解码一次、各列复用后，3 token 从 1.55× 降到 1.12×。
+- **prefill 在 pi 用法里主要是 continue 追加。** 74 条中 continue 占 prefill 时间的 80%，平均每次追加约 6.4K token。应当测"追加 2–8K、上下文 100K 以上"的吞吐，不能只看 200K 冷启动。
+- **每步 1,035 个 kernel 的固定开销本身就是一项。**
+  - 公开测量：graph 内每个节点约 0.55 µs（RTX 3060，[NVIDIA](https://developer.nvidia.com/blog/constant-time-launch-for-straight-line-cuda-graphs-and-other-performance-enhancements)），再加 ramp 和尾部。
+  - 我们每个 kernel 平均摊到约 1.6–2.5 µs 的缺口。
+
+## 2. 修正后的极限模型
+
+### 2.1 plain 每步读的字节
+
+按 [q4_byte_census.py](inkling-4090-lab-v3.0/tools/q4/q4_byte_census.py) 统计，只读 GGUF 与 safetensors 头 [事实]：
+
+| 类 | 参数 | 部署精度 | 每步字节 |
+|---|---:|---|---:|
+| GDN 投影（30 层 qkv / z / out） | 1,011.6M | Q8_0 | 1.075 GB |
+| HC 矩阵（80 个子层的 down/inject 与 up，加末端 mixer） | 342.4M | BF16 | 0.685 GB |
+| LM head | 508.6M | Q8_0 | 0.540 GB |
+| 路由专家（40 层 × top-8/256，GSQ-RCO IQ3_S 系） | — | IQ 混合 | 0.410 GB |
+| QSA（10 层 q/k/v/o 与 indexer） | 285.7M | Q8_0 | 0.304 GB |
+| 共享专家 | 125.9M | Q8_0 | 0.134 GB |
+| router、PLE 投影与其余 | 42.7M | BF16 / F32 | 0.087 GB |
+| **权重合计** | | | **3.234 GB** |
+| GDN 递推状态（f32，读写各一次） | | | 0.126 GB |
+
+- **下限**：按实测读带宽 945.9 GB/s，8K 约 3.55 ms/步。200K 另加索引压缩键与选中 KV 约 0.09 GB，约 3.65 ms [推断]。
+- **效率**：Q4-16 面板是 5.19 / 5.91 ms，即 68% / 62%。
+- **目标**：带宽效率 85% 时为 4.2 / 4.3 ms。
+- **同卡参照**：NInfer 按作者自报约 76%，套到我们的字节上是 4.67 ms。
+
+### 2.2 plain 的缺口在哪
+
+台账 v3.0.262 的 decode 归因与 nsys11（32K，节点追踪）的数字合起来看 [推断，二进制不完全相同，L0a 用 ncu 重测]：
+
+| 部分 | 实测 ms/步 | 字节下限 ms | 缺口 ms |
+|---|---:|---:|---:|
+| 稠密 Q8 GEMV（含 LM head） | ~2.55 | ~2.16 | ~0.4 |
+| HC BF16（dz GEMV 只有 33 个 block，靠 L2 预读补） | ~0.62–0.77 | ~0.72 | ~0 |
+| IQ 专家 GEMV | ~0.91–0.97 | ~0.43 | ~0.5 |
+| 其余约 900 个小 kernel（norm、router、topk、swiglu、rep_rows、combine、GDN 递推、注意力） | ~1.0 | ~0.25 | ~0.75 |
+
+有两个缺口靠"逐个 kernel 调参"拿不回来：
+
+- **专家**：专家 GEMV 平均只到约 45% 带宽。down 投影的 K 只有 512，每行工作量很小；而选哪些专家要等 router 算完，没法提前预读。
+- **小 kernel**：约 900 个，每个只有 1–5 µs。
+
+对应的手段是融合、按专家权重组织的 kernel、按预测路由预读（NInfer PR 544 在 5090 上 +2–4%），最后才是 persistent kernel。
+
+### 2.3 spec 每轮（200K）
+
+| 阶段 | 实测 ms | 估计下限 ms | 依据 |
+|---|---:|---:|---|
+| draft（DFlash2，5 层 395M Q8 + 目标 LM head 读一次） | 1.57 | ~1.0 | 0.96 GB |
+| verify（t=1+K 行） | 9.82 | ~4.5–4.9 | 非专家 2.82 GB 读一次，加状态和注意力，加专家并集 |
+| commit | 0.32 | ~0.1 | state-only |
+| 合计 | 11.72 | ~5.6–6.0 | |
+
+- 专家并集按 NInfer 文档的 4/8 个 token 时 24/37 个专家估算，约 1.23–1.90 GB [待验证，本引擎没测过]。
+- 若接受数不变，整轮到下限的 75–85% 时为 6.6–8.0 ms/轮，即 2.0–2.5 ms/token，400–500 tok/s。现在是 279 tok/s [推断，L0a/L0d 定准]。
+- 这是 decode 最大的单项：每轮的绝对缺口约 4.9–5.3 ms，plain 每步约 1.6–2.3 ms。生产里 74/74 请求都走 spec。
+
+### 2.4 prefill（204,800 冷启动）
+
+| 类 | ncu10 实测 s | 工作量 | 可达参照 | 估计 s |
+|---|---:|---|---|---:|
+| 稠密 int8 | 2.97 | 5.9e14 int8 运算，约 199 TOPS | 4090 上 cuBLASLt 约 560 TOPS（[论坛实测](https://forums.developer.nvidia.com/t/ada-geforce-rtx-4090-fp8-cublaslt-performance/250737)） | 70% 时约 1.5 |
+| MoE 专家 | 3.74 | 4.1e14，加 IQ 解码；约 110 TOPS，issue 51–58% | 同上，扣除解码开销 | ~1.5–2.0 |
+| HC | 3.94 | f16 GEMM 1.4e14，加 f32 四流读写；combine/inject 已到 DRAM 95% | 946 GB/s | 逐位约 3.0（dz/mix 到 85% DRAM）；流改 bf16 约 2.2 |
+| 稀疏注意力 + indexer | 3.28 | 约 1.2e14，受 L2 tag 限制（72%） | 未知 | L0a 测 |
+| GDN | 2.40 | 串行递推（u5 后递推约 1.2 s） | FMA 下限约 128 周期/token | 逐位约 1.6；分块约 1.0 |
+
+[推断] 逐位路线约 11 s（约 18.6K tok/s），加上改数值的项约 9.8 s（约 21K tok/s）。现在 HTTP 冷启动 16.3 s。
+
+### 2.5 什么叫"到了极限"（替代冻结的 3% 规则）
+
+1. **按类**：每个占比 ≥2% 的类都要达到可达上限，否则写明物理原因（串行依赖、L2 tag、并行度由问题定死）。
+   - decode 的权重流：≥85% 的同卡实测读带宽。
+   - prefill GEMM：≥70% 的同形状 cuBLASLt/CUTLASS。
+2. **整体**：
+   - plain ≤ 下限 / 0.85；
+   - verify 每轮 ≤ 下限 / 0.75；
+   - prefill ≥ 各类可达值合成后的 0.7。
+3. **同卡外部对照**：每个指标都不差于 NInfer 在我们卡上的实测，或者差距能用字节和精度差解释。
+4. **收口**：剩余候选的累计估计收益 <5% 才收口。不再"单项 <3% 就结案"，因为 1–2% 的逐位项可以叠加。
+
+## 3. L 阶段：极限优化
+
+**三类改动：**
+
+| 类 | 定义 | 门 |
+|---|---|---|
+| A 逐位不变 | 输出 token 与改动前完全相同 | selftest 逐位 + spec 等于 plain |
+| A′ 只改浮点求和顺序 | 确定性的，差异在 fp32 舍入级，例如 GEMV 改 K 切分或 split-K | E1 NLL、needle、java 门 + spec 等于 plain |
+| B 改精度或算法 | 例如激活改 int8、HC 流改 bf16、分块 GDN、稠密改 K-quant | 原质量门 + §4 新题集的质量子集 |
+
+**不变量与测量规则：**
+
+- spec 与 plain 的 greedy 输出逐 token 相同，这是硬不变量。多行 kernel 的每一行，运算顺序必须与单行版相同。
+- AB/BA 交替，至少 5 对做筛选，另找一天用留出文本复验。
+- 用无探针版做判定，探针版只用来定位。
+- 不锁频（不能用 `nvidia-smi -lgc`），只记录时钟、功耗和温度。
+- 每次 GPU 运行：停生产，driver guard 前后各查一次，跑完恢复生产。
+- 部署候选照旧过 HTTP 体验门。
+
+| 编号 | 内容 | 预期 | 判据与依据 |
+|---|---|---|---|
+| **L0a** | ncu 字节与 FLOP 账：<br>• plain（8K/200K）<br>• verify（t=1…9 逐个宽度）<br>• draft、commit<br>• prefill（4096 满块，以及 100K+ 上下文下追加 512 / 2K / 8K）<br>每个 kernel 记 `dram__bytes`、时长、issue 和 occupancy | 产出"缺口账"，替代 §2 的估算 | 只测量，不改引擎 |
+| **L0b** | 同卡天花板微基准：<br>• 流式读按 launch 大小扫，得到单 kernel 的固定成本<br>• 我们 GEMV 形状的理想读<br>• 我们 prefill 形状的 cuBLASLt INT8/F16 GEMM | 每类的"可达上限" | 不改引擎 |
+| **L0c** | NInfer 同卡对照：用现成镜像，同一批提示（a1/a3/32K/200K），测 plain、spec、prefill | 外部锚点 | 镜像能否在现有驱动下跑 [待验证]。不碰驱动，跑不起来就记 BLOCKED |
+| **L0d** | spec 诊断（GPT §3.2）：K、chance 分箱、接受前缀、首拒位置、截断原因、t。另做诊断构建 | 区分"提得短""第一个就错""早停" | 计数脱敏落盘，不逐轮拷回 |
+| **L0e** | GPT §3.1：`ASTRAL_MOE_GROUP=0/1` 按宽度 A/B | 只改开关，零代码 | 部分宽度反转时，先算按 t 静态分派的上界 |
+| **L0f** | 两个 DFlash2 权重在 32K–200K 上的接受率 | 只影响速度，不改输出 | 配置相同，可以直接换 |
+| **L1** | verify（A）：<br>• 多行稠密 GEMV 每块只解码一次、各行复用，目标 x8 ≤ 1.15× x1（现在 1.46×）<br>• MoE 改按专家权重组织，按宽度分派<br>• verify 小 kernel 融合<br>• 在累计账里重新评估去掉快照（2–3%） | 每轮 −2.5～−4 ms [推断] | 每轮 ≤ 下限/0.75 |
+| **L2** | plain 与小 kernel 融合（A/A′）：<br>• 每步 kernel 数 1,035 → ≤400<br>• HC dz 等少 block 的 GEMV 加并行度（A′）<br>• 专家 down（K=512）kernel 重写<br>• 审计 graph 里的 memset 节点和假依赖（有移植版靠这一项 +11%）<br>• 按预测路由预读专家 | plain −0.8～−1.2 ms [推断] | plain ≤ 下限/0.85 |
+| **L3** | persistent kernel 决策点：L1/L2 之后，若 plain 或 verify 离目标还有 >15%，先把一个 GDN 层做成 persistent 原型（counter 同步、跨算子预读权重） | 外推 ≥10% 才继续 | 文献结论不一：Hazy 在 H100 上 78%；MPK 1.0–1.7×；也有拆回多 kernel 反而快 5.7% 的反例。sm_89 没有 PDL/TMA，smem 只有 100 KB |
+| **L4** | prefill（A 优先）：<br>• 稠密 int8 重排 tile（每个输出的 K 顺序不变即逐位）<br>• IQ 专家 mma 降低解码开销<br>• HC dz/mix 增加在途加载<br>• 注意力的 L2 tag<br>• GDN 的 conv/prep/norm 融合<br>• 追加长度路径 | 200K 冷启动 ≤11 s；追加吞吐由 L0a 定 | §2.4 |
+| **L5** | 改数值的项（B）：<br>• decode GEMV 的激活改 int8（Q8_1 式）。整数累加精确，多行与单行自然逐位一致，verify 也能用 IMMA<br>• HC 流改 bf16<br>• 分块 GDN<br>• 稠密改 GGUF K-quant（C1，曾测 java 1.0202）<br>• 重测 HC Q8（之前只有 −1%，受并行度限制）<br>• 草稿长上下文 | 逐项 | 原质量门 + §4.3 质量子集；收益 ≥5% 才进生产 |
+
+**顺序**：L0（约 2–3 个 GPU 窗口）→ L1 → L2 → L4 → L3 决策 → L5。各阶段按已授权的方式停启生产。L 阶段总体约 4–8 周 [推断]。
+
+| 指标 | 现在 | L1–L4 目标 | 下限参照 |
+|---|---:|---:|---:|
+| plain 8K（ms/步） | 5.19 | ≤4.4 | 3.55 |
+| plain 200K（ms/步） | 5.91 | ≤4.6 | 3.65 |
+| verify 200K（ms/轮） | 9.82 | ≤6.5 | 4.5–4.9 |
+| spec 200K（ms/token） | 3.59 | ≤2.7 | ~1.8 |
+| 200K 冷启动首个有效输出（HTTP） | 16.3 s | ≤11 s | ~6 s |
+
+## 4. 测题质量：诊断与新题集（E 阶段，与 L 并行，主要用 CPU）
+
+### 4.1 旧题集的问题（已核实）
+
+- **到顶了。**
+  - stock 正确率：agentic 96.7%，HumanEvalFix 98.4%。
+  - 244 题中只有 15 题错过，没有一题三次全错。保持 stock 已对的答案不变，最多只能多对 2.19 pp [事实，replay 复跑]。
+  - 作者公开的 SCORECARD 同样到顶：planner 97.5%、HumanEvalFix 98.2%、BFCL 92.5%、AIME25 95.6% [事实，子代理读取]。
+- **只能检出损害，检不出提升。**
+  - R03 的 H2 用"不显著"代表"没退步"，这不等于非劣。
+  - 规划题 T3 的配对区间为 [−6.25, +0.42] pp，与约 6 pp 的损失仍然相容。
+- **污染。** HumanEvalFix（2023）早已公开，median 思考只有 148 token，测的不是推理深度 [推断]。
+- **深度没有压力。**
+  - 规划题由一个模板生成：4–6 个服务、锁容量 1–2、DAG 每个节点最多 2 条依赖（[生成器](inkling-4090-lab-v3.0/tools/q4/lq_r03_suite.py)）。
+  - 我们 2,928 次 rollout 中强制截断为 0（[stats](inkling-4090-lab-v3.0/tools/q4/results/q4_21f_20261209/lqr03_run/stats.txt)），思考预算从未成为瓶颈。
+- **统计口径。**
+  - 作者的 p 值把 861 次按种子匹配的 rollout 池化做二项检验，同一题的 3 个种子被当成独立样本，p 值偏乐观 [事实，子代理读取]。
+  - 原生成器遍历字符串 set，题目随 hash 种子变化，作者的原题无法复现。我们已修复（v3.0.411）。
+
+### 4.2 新题集设计
+
+**题族。** 每个题族都有可调的串行深度 d，答案尽量短，都能用程序验收：
+
+| 题族 | 内容 | 深度旋钮 | 验收 |
+|---|---|---|---|
+| F1 状态追踪 | 置换复合、寄存器机执行轨迹（[Merrill 2024](https://arxiv.org/abs/2404.08819)、[Saunshi 2025](https://arxiv.org/abs/2502.17416)） | 步数 4–64 | 精确匹配 |
+| F2 多跳查表 | 上下文内的表加干扰项（Inkling 用过 N-hop 评测） | 跳数 2–10 | 精确匹配 |
+| F3 程序执行预测 | 生成的 Python 函数，含循环和分支（[CRUXEval](https://arxiv.org/abs/2401.03065) 式） | 循环次数、嵌套层数 | 实际运行 |
+| F4 规划 v2 | 扩展现有模拟器：6–14 个服务、锁容量 1、更深的 DAG、更多前置条件，多个模板 | 服务数、依赖深度 | 模拟器 |
+| F5 新鲜代码修复 | 生成函数后做变异，配隐藏测试，不用公开数据集 | 变异数、跨函数依赖 | 沙箱跑测试 |
+| F6 长上下文（贴近 pi） | 前后矛盾的 needle（后写的事实覆盖先写的），多文件契约变更 | 32K–200K | 精确匹配、测试 |
+| 负控 | 常识短答、不需要思考的题 | — | 精确匹配 |
+
+**测法与统计：**
+
+- **三种思考设置**：不输出思考、短预算、充分预算。循环的"潜在计算"应在前两种下最有区分度。
+- **难度校准**：每个题族先做 20 个开发原型，按深度分档；选 stock（部署配置、xhigh）通过率 30–70% 的档位，冻结生成器代码和参数。开发种子不复用，测试用留出种子。
+- **统计功效**：
+  - 按 [Miller 2024](https://arxiv.org/abs/2411.00640) 按题聚类，主指标在运行前登记。
+  - 3 pp、80% 功效时约需 1,000 题。难度校准后不一致率更高，检出 5 pp 约需 400–700 题，按开发集实测的不一致率确定。
+  - 每题 3 个种子，按题和题族做聚类 bootstrap。
+- **判分器校验**：
+  - 参考解 100% 通过，错误或变异解 100% 不通过。
+  - 答案抽取对格式稳健。
+  - 判定分三态：通过、失败、未知。未知按未通过计。
+- **对照臂**（采纳 GPT §6.1）：
+  - stock xhigh、stock low；
+  - stock 带验证器换种子重试、stock 带错误反馈修复、stock 加大思考预算（同墙钟）；
+  - T2、T3。
+  - 报正确率、每分钟正确数、P50/P95 时间。
+
+### 4.3 两个用途
+
+- **L5 的质量门**：F1–F3 与 F6 各取固定种子的小子集，greedy 加采样，一次约 1 小时 GPU。
+- **Q 阶段的主测题**：完整的校准集。
+
+**排期**：生成器、判分器和校验都在本机或 4090 的 CPU 上完成，与 L 并行。用 GPU 跑 stock 校准安排在 L5 之前。
+
+## 5. Q 阶段：Loop Qwen（L 退出后）
+
+| 步 | 内容 | 继续的条件 |
+|---|---|---|
+| Q1 | 在校准集上重测 v2.2 的 T2/T3，对照 §4.2 的全部对照臂，同墙钟预算。预计 600 题 × 3 种子 × 6 臂，约 30–40 GPU 小时 [推断] | 至少一个题族上，T2/T3 比同时间最强对照净多 ≥3 pp，配对区间下界 >0，并且这个题族能在生成前识别出来 |
+| Q2 | 有信号时：<br>• 归因（GPT §4.3）：模板对齐，H-S 与高精度的 ΔNLL，路由翻转<br>• 再决定是否给循环路径补 graph 和草稿（现在不走 graph、不带草稿、每 token 慢 1.9 倍） | 归因能定位，且工程收益能用 §2 的算术说清楚 |
+| Q3 | 结构研究（GPT §5.3 A/B/C）：深教师浅执行、短核心、条件执行 | 需要训练算力，见 §6 |
+
+没有信号就停掉 adapter 这条线，记入台账。旧的 244 题只作回归用，不再拿来报告提升。
+
+## 6. 需要你决定的事（附建议）
+
+1. **改数值的优化（A′/B）能否进生产？** 建议：允许，条件是过原质量门和 §4.3 的质量子集，且端到端收益 ≥5%。理由：plain 和 verify 都有一部分缺口只有改求和顺序或精度才拿得回来，比如少 block 的 GEMV 和 HC f32 流。
+2. **G4 / Colab。** 建议暂不启动。L 阶段和 Q1 都不需要它；Q3 要训练时再议，到时附预算。
+3. **GPU 窗口。** L 阶段要反复停生产，每次 10–60 分钟，按已授权的方式启停。建议：如果有不能停的固定时段请告诉我，其余时间我自己排。
+4. **F5 的代码来源。** 建议用生成器合成加变异，不用任何私有仓库。
+
+## 7. 证据、复算与未验证项
+
+- **字节统计**：[q4_byte_census.py](inkling-4090-lab-v3.0/tools/q4/q4_byte_census.py)，结果见 [census.json](inkling-4090-lab-v3.0/tools/q4/results/q4_21f_20261209/byte_census/census.json)。4090 上只读头文件，没有动生产。
+- **GPT 复算**：`python3 -IB docs/Qwen4_4090_Post_Iteration_20261213/replay.py`，在本机 Python 3.11 上数值全部吻合，只有浮点末位不同。
+- **子代理读取的外部来源**：GPT 引用的 17 组全部存在。另有：
+  - megakernel：[Hazy](https://hazyresearch.stanford.edu/blog/2025-05-27-no-bubbles)、[MPK](https://arxiv.org/html/2512.22219v1)、[Why Residency Can Mislead](https://arxiv.org/abs/2611.00495)、[Cohere MoE megakernel](https://cohere.com/blog/megakernels)；
+  - [PDL 需要 CC≥9.0](https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/programmatic-dependent-launch.html)；
+  - 评测方法：[Hochlehnert 2025](https://arxiv.org/abs/2504.07086)、[Reasoning Gym](https://arxiv.org/abs/2505.24760)、[LiveCodeBench](https://arxiv.org/abs/2403.07974)。
+- **[待验证]**：
+  - NInfer 的数字都是作者自报，测试条件不一，L0c 在我们卡上复测。
+  - verify 的专家并集、spec 和 prefill 的下限都是估算，L0a 用 ncu 定准。
+  - cuBLASLt 560 TOPS 来自论坛，L0b 在我们卡上复测。
+  - v2.2 是否开启 per_pass。
+- **排除项**：
+  - 有项目声称能"解锁" 4090 的张量吞吐，需要改驱动和固件，违反"不能动驱动"，不考虑。
+  - KV4 与 >200K 上下文仍不做。
