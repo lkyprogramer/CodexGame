@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.418 · 2026-12-13
+
+- usage 返回 `prompt_tokens_details.cached_tokens`（fork 4dfa4c4 上线），pi 多轮能显示 cache read。
+
 ## v3.0.417 · 2026-12-13
 
 - Q4-23 会话停放和 pi 接入：fork a82adce 上线（PARK=3400、CLAMP），pi 1.10.0 实测；更正部署指南中请求日志的说明。

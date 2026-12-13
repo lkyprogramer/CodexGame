@@ -1,6 +1,6 @@
 # openclaw/Qwen4-35B-A3B 部署与使用文档
 
-2026-12-13 · RTX 4090 24 GiB（sm_89）· Astral 引擎（fork `q4-m0` a82adce）· 对应台账 v3.0.406（配置）、v3.0.415（总验收）、v3.0.416（生产切换）、v3.0.417（会话停放、接入 pi）
+2026-12-13 · RTX 4090 24 GiB（sm_89）· Astral 引擎（fork `q4-m0` 4dfa4c4）· 对应台账 v3.0.406（配置）、v3.0.415（总验收）、v3.0.416（生产切换）、v3.0.417（会话停放、接入 pi）、v3.0.418（usage 报告缓存命中）
 
 ## 1. 概览
 
@@ -35,7 +35,7 @@
 | systemd unit | `/etc/systemd/system/openclaw-qwen38-next.service`（ExecStart 指向下一行的交接脚本） |
 | 交接脚本 | `/home/hhtele/strata-0.2.3/run-iq3_xxs.sh` → `exec /home/hhtele/qwen4-prod/run.sh` |
 | 生产目录 | `/home/hhtele/qwen4-prod/`：`bin/astral`、`run.sh`、`IDENTITY.json`、`logs/requests.jsonl` |
-| 二进制 | `bin/astral`，sha256 `658beac48b23e3f62df3a1cbd35e54b07caf71498f2cdfc5ef5e9ef82ae19411`（fork a82adce）；上一版保留为 `bin/astral.805bf505` |
+| 二进制 | `bin/astral`，sha256 `53a673873a0cd6f2781737e4321d178b71efeedea55d26c1ed36ff016839bdb7`（fork 4dfa4c4）；上一版保留为 `bin/astral.a82adce6`，再上一版为 `bin/astral.805bf505` |
 | 目标权重 | `/home/hhtele/inkling-lab-v3/models/qwen4/radixark-qwen4-35b-a3b-nvfp4@7d83fac`（结构、tokenizer、PLE/embedding；dense 在载入时转成 Q8_0） |
 | 专家权重 | `…/models/qwen4/ista-gsq-rco-gguf@44ffdcf/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-0000{1,2}-of-00002.gguf` |
 | attention overlay | `…/models/qwen4/swift-attn-overlay@b4be5d4`（130 个 BF16 attention 投影，sha256 `422657f1…`） |
@@ -72,7 +72,15 @@ tail -f /home/hhtele/strata-0.2.3/run-iq3xxs.out
 
 ### 2.3 回滚
 
-回到上一版 Qwen4（805bf50，无会话停放）：
+回到上一版（a82adce，usage 里没有 cached_tokens，其他相同）：
+
+```bash
+cd /home/hhtele/qwen4-prod
+cp bin/astral.a82adce6 bin/astral; cp run.sh.pre-cached-20261213 run.sh; cp IDENTITY.json.pre-cached-20261213 IDENTITY.json
+sudo -n /usr/bin/systemctl restart openclaw-qwen38-next.service
+```
+
+回到 805bf50（无会话停放）：
 
 ```bash
 cd /home/hhtele/qwen4-prod
@@ -159,6 +167,7 @@ astral serve-qwen4 "$M" --draft "$D" --ctx 206848 --tmax 4096 --host 127.0.0.1 -
 | `temperature`（0–2） | 缺省或 0 为 greedy；> 0 时启用 `top_p`（默认 1）、`top_k`（默认不启用）、`seed`（默认每个请求随机） |
 | `stop` | 字符串或字符串数组 |
 | `stream`、`stream_options.include_usage` | SSE 流式；最后发送 `data: [DONE]` |
+| 响应 `usage` | `prompt_tokens`、`completion_tokens`、`total_tokens`，以及 `prompt_tokens_details.cached_tokens`：本次复用的前缀 token 数（多轮续写时约等于上一轮的 prompt + 回答；冷算为 0）。pi 把它显示为 cache read |
 | `tools`、`tool_choice` | 支持 function tools；`tool_choice` 只支持 `"auto"`（或不填） |
 | `reasoning_effort` | `xhigh` / `high` / `low` / `off`（`none`）；也可以放在 `chat_template_kwargs` 里。`medium`、`minimal` 会返回 400（pi 需要配置映射，见 4.7） |
 | `enable_thinking` | `false` 等价于 effort off；与 `reasoning_effort: off` 同时设为 true 会报 400 |
