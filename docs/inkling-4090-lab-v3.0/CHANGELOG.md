@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.422 · 2026-12-13
+
+- L1 窗口 3–4：草稿注意力拆分与流水（fork 5847df8 / c5e0b31，ASTRAL_Q4_DRAFT_ATTN2）、草稿 LM 头子词表（ASTRAL_Q4_DRAFT_VOCAB，draft_vocab.py 与 64K 词表）、专家 int8 激活微基准；HTTP 门脚本 q4_hux29_gate.sh。
+
 ## v3.0.421 · 2026-12-13
 
 - L1 窗口 2a：专家 IQ kernel 多行化（fork 8265c13 / 7d1d1db，ASTRAL_Q4_IQ_MRX）与索引分段 top-k 的 A/B，HC、稠密 Q8 微基准，草稿 propose 分解；HC_MIX_MT（7026851）；新题集第 1 部分（tools/q4/evalset）。
