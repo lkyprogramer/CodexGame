@@ -14,7 +14,7 @@
 | 项 | 状态 | 证据 |
 |---|---|---|
 | 上下文 ≤ 204,800（ctx 206,848），带草稿 | 合格 | 面板 4 档 × 2 轮全部完成，spec 与 plain greedy 逐 token 相同（[sum](../../tools/q4/results/q4_21f_20261209/q416_panel/sum.txt)）；显存按 capacity 预分配，账本对得上（state 2,614,918,144 B，workspace 1,075,783,680 B）。 |
-| 显存余量 ≥ 4 GiB（G6） | 以往实测合格；本次面板未重测 | v3.0.295 测得 204,800 结束时 free 4,160 MiB。之后只加了 overlay（130 个张量），本面板没有记 nvidia-smi 峰值 [待验证]。 |
+| 显存余量 ≥ 4 GiB（G6） | 合格 | 部署配置，204,800 带草稿、tmax 4096、生成 512 个 token：nvidia-smi 峰值 19,954 MiB，卡总量 24,564 MiB，余 **4,610 MiB**（[STATUS](../../tools/q4/results/q4_21f_20261209/q416_mem/STATUS)，[q4_16_mem.sh](../../tools/q4/q4_16_mem.sh)）。 |
 | 质量 | 合格 | H-S 量化门（E1 NLL、needle 28/28，v3.0.25x）；spec 与 plain 等价；IQ grouped selftest 601/601（v3.0.414）。 |
 | HTTP 体验 | 合格 | HX28：200K 冷首个有效输出 16.3 s；后续轮次和工具续接 41–54 ms；rewrite 96–108 ms。 |
 | Loop（v2.2 adapter） | 不部署 | LQ-R03：t3 的 think 只少 16% 和 9%，wall 却多 72% 到 75%。 |
@@ -54,6 +54,6 @@
 
 ## 5. 未解决项与交接
 
-- [待验证] 部署配置下 204,800 带草稿的显存余量，需要重测 nvidia-smi 峰值；下次任何部署门顺带补上。
+- G6 余量已补测：4,610 MiB。
 - 未做：prefill 的 dense int8 效率（22.5% 峰值）瓶颈定位、megakernel、think 接受率。
 - 运维：服务启停只用 `systemctl start|stop|restart openclaw-qwen38-next.service`。当前生产服务仍是 Qwen3.8，切换到 Qwen4 由用户决定。

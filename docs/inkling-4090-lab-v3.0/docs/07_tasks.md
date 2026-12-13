@@ -2971,7 +2971,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
     - 面板（部署二进制 805bf505 + E，CLI）[事实]：8K、32K、128K、204,800 四档的 prefill 分别为 0.70、2.75、11.39、18.26 s；plain 为 5.1–5.3、5.2、5.6、5.8–6.0 ms/步；spec 为 4.8–4.9、3.3、3.3、3.5–3.6 ms/token。每档都是 spec 等于 plain。带宽实测为读 945.9 GB/s、D2D 931.8 GB/s。
     - roofline [推断]：plain 的带宽效率约 45–50%；prefill 约 70 TFLOP/s。
     - 收敛条件：所有 ≥3% 的候选都已结案，或写明了做不了的原因（报告 §4），3% 门槛冻结。megakernel 和 think 接受率记为 DEFERRED。
-    - 待验证：部署配置下 204,800 带草稿的显存余量没有重测，下次部署门顺带补上。
+    - G6 补测（[STATUS](../tools/q4/results/q4_21f_20261209/q416_mem/STATUS)）[事实]：部署配置下 204,800 带草稿、tmax 4096 时，峰值 19,954 MiB，余 4,610 MiB，不低于 4,096 MiB。
     - 普通 Qwen4 里程碑（M1–M6）至此全部收口。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
