@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.410 · 2026-12-13
+
+- LQ-R03 准备：serve-qwen4 --loop（fork 26）、lq_r03_suite.py、HumanEvalFix 数据、LS 冒烟。
+
 ## v3.0.409 · 2026-12-13
 
 - AV 冒烟噪声内；性能阶段收口，下一步 LQ-R03。
