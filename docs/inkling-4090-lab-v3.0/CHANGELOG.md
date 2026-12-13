@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.423 · 2026-12-13
+
+- HX29 HTTP 门 PASS 并上线：生产换成 fork c5e0b31 + ASTRAL_Q4_IQ_MRX / TOPK_SEG / DRAFT_ATTN2 / DRAFT_VOCAB（64K 词表），q4_deploy_hx29.sh；E 阶段运行器 evalset_run.py；ncu 普查脚本 l1_ncu_verify.sh。
+
 ## v3.0.422 · 2026-12-13
 
 - L1 窗口 3–4：草稿注意力拆分与流水（fork 5847df8 / c5e0b31，ASTRAL_Q4_DRAFT_ATTN2）、草稿 LM 头子词表（ASTRAL_Q4_DRAFT_VOCAB，draft_vocab.py 与 64K 词表）、专家 int8 激活微基准；HTTP 门脚本 q4_hux29_gate.sh。
