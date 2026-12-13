@@ -10,9 +10,10 @@ scripts/vllm_eval_v4_six_arm.py, scripts/vllm_eval_grid.py, scripts/eval_public_
   temperature 0.6, top_p 0.95, top_k 20, max_tokens 20480, seed = 42 + rep * 10000 + i; with a 28,672 think budget the
   effective budget is min(28672, max(2048, 20480 - 4096)) = 16384: a rollout still thinking there gets Qwen's early-stop text
   and </think>, then completes in the remaining room. A rollout counts only if it ended on a stop and the grader accepts it.
-Differences: the continuation is re-tokenized from the text of the first part (the server returns text, not ids); the
-think-token count is the token count of the text before </think> (by /tokenize). Every request goes to /v1/completions with
-the prompt ids /tokenize rendered from the chat messages (reasoning_effort from --effort).
+Differences: the first part goes to /v1/chat/completions (its reply split into reasoning_content and content; the text of
+/v1/completions drops the </think> token); a continuation goes to /v1/completions with the prompt ids /tokenize rendered from
+the chat messages plus the re-tokenized reasoning (the server returns text, not ids). The think-token count is the token count
+of the reasoning text (by /tokenize) plus </think>. reasoning_effort comes from --effort.
 
 Ported code: Copyright (c) 2026 Jason Titus, MIT License (see the repository's LICENSE); the notice applies to the marked parts.
 """
@@ -258,26 +259,31 @@ def grade(sname, item, full):
 
 
 def rollout(url, prompt, effort, seed):
-    ids = post(url, "/tokenize", {"messages": [{"role": "user", "content": prompt}], "reasoning_effort": effort})["tokens"]
+    msgs = [{"role": "user", "content": prompt}]
+    ids = post(url, "/tokenize", {"messages": msgs, "reasoning_effort": effort})["tokens"]
+    end_ids = post(url, "/tokenize", {"prompt": THINK_END})["tokens"]
     t0 = time.time()
-    r1 = post(url, "/v1/completions", dict(SAMPLING, prompt=ids, max_tokens=BUDGET, seed=seed))
+    # The chat endpoint parses the reply into reasoning and content (/v1/completions drops the </think> token from its text).
+    r1 = post(url, "/v1/chat/completions", dict(SAMPLING, messages=msgs, reasoning_effort=effort, max_tokens=BUDGET, seed=seed))
     c1 = r1["choices"][0]
-    text, fin, ctoks, forced = c1["text"], c1["finish_reason"], r1["usage"]["completion_tokens"], False
-    if fin == "length" and THINK_END not in text:
+    reason, content = c1["message"].get("reasoning_content") or "", c1["message"].get("content") or ""
+    fin, ctoks, forced = c1["finish_reason"], r1["usage"]["completion_tokens"], False
+    if fin == "length" and not content:
+        # Still thinking at the budget: the early-stop text and </think>, then the answer in the room left.
         forced = True
-        cont = ids + post(url, "/tokenize", {"prompt": text + EARLY_STOP})["tokens"] + post(url, "/tokenize", {"prompt": THINK_END})["tokens"]
+        reason = reason + EARLY_STOP
+        cont = ids + post(url, "/tokenize", {"prompt": reason})["tokens"] + end_ids
         r2 = post(url, "/v1/completions", dict(SAMPLING, prompt=cont, max_tokens=MAX_TOKENS - ctoks, seed=seed + 777777))
         c2 = r2["choices"][0]
-        text = text + EARLY_STOP + THINK_END + c2["text"]
-        fin, ctoks = c2["finish_reason"], ctoks + r2["usage"]["completion_tokens"]
+        content, fin, ctoks = c2["text"], c2["finish_reason"], ctoks + r2["usage"]["completion_tokens"]
     elif fin == "length" and ctoks < MAX_TOKENS:
-        cont = ids + post(url, "/tokenize", {"prompt": text})["tokens"]
+        # The answer ran past the first request's cap: carried on to max_tokens.
+        cont = ids + post(url, "/tokenize", {"prompt": reason})["tokens"] + end_ids + post(url, "/tokenize", {"prompt": content})["tokens"]
         r2 = post(url, "/v1/completions", dict(SAMPLING, prompt=cont, max_tokens=MAX_TOKENS - ctoks, seed=seed + 777777))
         c2 = r2["choices"][0]
-        text, fin, ctoks = text + c2["text"], c2["finish_reason"], ctoks + r2["usage"]["completion_tokens"]
-    full = text if text.lstrip().startswith("<think>") else "<think>\n" + text
-    think = ntok(url, full.split(THINK_END, 1)[0]) if THINK_END in full else ctoks
-    return {"prompt_tokens": len(ids), "completion_tokens": ctoks, "think_tokens": think, "forced": forced, "finish": fin,
+        content, fin, ctoks = content + c2["text"], c2["finish_reason"], ctoks + r2["usage"]["completion_tokens"]
+    full = "<think>\n" + reason + THINK_END + content
+    return {"prompt_tokens": len(ids), "completion_tokens": ctoks, "think_tokens": ntok(url, reason) + 1, "forced": forced, "finish": fin,
             "wall_ms": round((time.time() - t0) * 1e3, 1), "text": full}
 
 
