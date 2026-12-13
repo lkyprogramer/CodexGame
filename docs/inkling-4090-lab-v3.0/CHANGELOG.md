@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.411 · 2026-12-13
+
+- LQ-R03 LS 排查：评测器改为 chat 接口拆分，并固定 agentic 题目（作者生成器依赖 hash 种子）。
+
 ## v3.0.410 · 2026-12-13
 
 - LQ-R03 准备：serve-qwen4 --loop（fork 26）、lq_r03_suite.py、HumanEvalFix 数据、LS 冒烟。

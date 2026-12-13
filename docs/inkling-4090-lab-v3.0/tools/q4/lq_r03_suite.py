@@ -4,6 +4,7 @@
 usage:
   lq_r03_suite.py run <url> <arm> <out.jsonl> --hefix <humanevalpack python jsonl> [--suites a,b] [--reps 1] [--effort xhigh] [--limit n]
   lq_r03_suite.py stats <dir> [--base stock]
+  lq_r03_suite.py items [--hefix <jsonl>]   sha256 of the item prompts
 
 The suites, prompts, graders and the think-budget rule are the author's (jasontitus/loopedqwen 24e130a4,
 scripts/vllm_eval_v4_six_arm.py, scripts/vllm_eval_grid.py, scripts/eval_public_coding.py), ported verbatim where marked:
@@ -14,6 +15,10 @@ Differences: the first part goes to /v1/chat/completions (its reply split into r
 /v1/completions drops the </think> token); a continuation goes to /v1/completions with the prompt ids /tokenize rendered from
 the chat messages plus the re-tokenized reasoning (the server returns text, not ids). The think-token count is the token count
 of the reasoning text (by /tokenize) plus </think>. reasoning_effort comes from --effort.
+
+One change in the ported code: build_stateful_agent_bench drew stale_tx from list(needs_mig), the iteration order of a set of
+strings, which follows Python's per-process hash seed, so the author's 80 items are not reproducible; it is sorted(needs_mig)
+here (marked), which fixes the items (sha256 of their prompts printed by `items`).
 
 Ported code: Copyright (c) 2026 Jason Titus, MIT License (see the repository's LICENSE); the notice applies to the marked parts.
 """
@@ -75,7 +80,7 @@ def build_stateful_agent_bench(n: int = 80, seed: int = 2026) -> List[dict]:
         pre_locked = set(rng.sample(svcs, rng.randint(1, 2)))
         dirty_cfg = set(rng.sample(svcs, rng.randint(1, 2)))
         needs_mig = set(rng.sample(svcs, rng.randint(2, min(3, k))))
-        stale_tx = set(rng.sample(list(needs_mig), 1))
+        stale_tx = set(rng.sample(sorted(needs_mig), 1))  # LQ-R03: was list(needs_mig), hash-seed dependent
         max_concurrent_locks = 1 if (idx % 2 == 0) else 2
 
         env_spec = {
@@ -329,6 +334,15 @@ def median(xs):
     return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2
 
 
+def cmd_items(a):
+    import hashlib
+    opt = dict(zip(a[0::2], a[1::2]))
+    names = ["agentic_state_planner"] + (["humanevalfix_think"] if "--hefix" in opt else [])
+    for s, items in load_suites(opt.get("--hefix", ""), names).items():
+        h = hashlib.sha256("\n".join(p for _, _, p in items).encode()).hexdigest()
+        print(s, len(items), h)
+
+
 def cmd_stats(a):
     d = a[0]
     opt = dict(zip(a[1::2], a[2::2]))
@@ -362,6 +376,6 @@ def cmd_stats(a):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] not in ("run", "stats"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("run", "stats", "items"):
         sys.exit(__doc__)
-    (cmd_run if sys.argv[1] == "run" else cmd_stats)(sys.argv[2:])
+    {"run": cmd_run, "stats": cmd_stats, "items": cmd_items}[sys.argv[1]](sys.argv[2:])
