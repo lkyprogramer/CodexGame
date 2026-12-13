@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.414 · 2026-12-13
+
+- 外部方案评审；补 IQ grouped selftest（fork 222aea8f）；加入 Q4-16 验收面板脚本 q4_16_panel.sh 和 membw.cu。
+
 ## v3.0.413 · 2026-12-13
 
 - LQ-R03 第 1 部分：按合同 PASS，但不构成部署收益。归档结果，加入 lq_r03_verdict.py。
