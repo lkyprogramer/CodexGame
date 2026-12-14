@@ -33,4 +33,4 @@
 | rs_8192 | plain 617；spec 654 | plain 610；spec 657 | plain 613；spec 661 | −0.38% / +0.18% |
 
 - 200K plain：16,342 → 16,029 ms（−0.31 s，−1.9%），比 TOPK4 再快约 0.1 s；spec 的 prefill −0.25 s。32K 和 8K 在噪声内。
-- 结论：TOPK5 进入 A 类 HTTP 上线门 HX41（脚本 [q4_hux41_gate.sh](../../../q4_hux41_gate.sh)，结果见 v3.0.433）。
+- 结论：TOPK5 进入 A 类 HTTP 上线门 [HX41](../hx41/README.md)（DEPLOY，v3.0.433 上线）。

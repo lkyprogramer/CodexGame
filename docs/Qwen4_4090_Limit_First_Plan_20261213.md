@@ -206,6 +206,15 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.433 的结果：**
+- TOPK5 经 [HX41](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx41/README.md) 上线：200K 冷请求首个有效输出 −1.5%（greedy 16.36 → 16.12 s），输出不变。
+- Park 修复（fork beb0e0f）经 [park 回归](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/pk_regress/README.md)：交错会话 7 / 7 相同，196K 会话恢复 73 ms。
+- 生产现为 beb0e0f + PF_F16S + TOPK5。
+- 新顺序：
+  1. 在当前生产配置上重做 200K 冷 prefill 的分类时间线（nsys），按类记录时间与可达参照，判断 L 阶段离退出还有多远；
+  2. 依时间线选下一项（score 微基准只在索引仍是最大 A 类池时做）；
+  3. 客户端检查 9 / 11 的口径修正（CLAMP 开关分别期望、多轮用正常预算）。
+
 **v3.0.432 的结果：**
 - MoE 输出 y 改 f16（[窗口 28](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w28/README.md)，200K CLI −2.5%）：[HX40](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx40/README.md) EQ1 不过（greedy 356 → 342），HOLD；对固定锚点 HX36 T，think 已从 97 降到 94（生产），y16 再降到 92。不再重试。
 - 索引 top-k（A 类，输出不变）：TOPK4（[窗口 29](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w29/README.md)）200K −0.30 s；TOPK5（[窗口 30](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w30/README.md)）200K plain −1.9%，进入 HTTP 门 HX41。IDX_MMA3 无收益。

@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.433 · 2026-12-14
+
+- HX41（q4_hux41_gate.sh）通过，TOPK5 上线（q4_deploy_hx41.sh，fork beb0e0f）。Park 的三处修复（切换准入加查设备空闲显存、save_ring 先分配后发布、草稿 ring 实际字节），park 回归脚本 q4_pk_regress.sh / q4_pk_serve2.sh。
+
 ## v3.0.432 · 2026-12-14
 
 - L4 窗口 28（q4_l4_w28.sh，fork e4b7141）：MoE 输出 y 存 f16 ASTRAL_Q4_PF_Y16，经 HX40（q4_hux40_gate.sh）EQ1 不过，HOLD。窗口 29（q4_l4_w29.sh，fork d2d7782）：ASTRAL_Q4_TOPK4（A 类，200K −0.30 s）、ASTRAL_Q4_IDX_MMA3 无收益。ncu11（q4_l4_ncu11.sh）：索引三个核的剖析。窗口 30（q4_l4_w30.sh，fork b8d4f0b）：ASTRAL_Q4_TOPK5（A 类，200K −1.9%）；A 类 HTTP 门脚本 q4_hux41_gate.sh。核实 GPT 两份 2026-12-14 方案（research/20261214）。
