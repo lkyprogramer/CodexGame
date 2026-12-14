@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.432 · 2026-12-14
+
+- L4 窗口 28（q4_l4_w28.sh，fork e4b7141）：MoE 输出 y 存 f16 ASTRAL_Q4_PF_Y16，经 HX40（q4_hux40_gate.sh）EQ1 不过，HOLD。窗口 29（q4_l4_w29.sh，fork d2d7782）：ASTRAL_Q4_TOPK4（A 类，200K −0.30 s）、ASTRAL_Q4_IDX_MMA3 无收益。ncu11（q4_l4_ncu11.sh）：索引三个核的剖析。窗口 30（q4_l4_w30.sh，fork b8d4f0b）：ASTRAL_Q4_TOPK5（A 类，200K −1.9%）；A 类 HTTP 门脚本 q4_hux41_gate.sh。核实 GPT 两份 2026-12-14 方案（research/20261214）。
+
 ## v3.0.431 · 2026-12-14
 
 - L4：prefill 残差流改 16 位。BF16 版（fork 937b211，窗口 25 q4_l4_w25.sh）经 HX37（q4_hux37_gate.sh）HOLD；流幅值窗口 26（q4_l4_w26.sh）；f16 版 ASTRAL_Q4_PF_F16S（fork bfbf945，窗口 27 q4_l4_w27.sh）经 HX38（q4_hux38_gate.sh，HS1 内容噪声）与确认门 HX39（q4_hux39_gate.sh，HS1 改为同工作量口径）上线（q4_deploy_hx39.sh）；q4_deploy_hx37.sh 未执行。

@@ -206,6 +206,17 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.432 的结果：**
+- MoE 输出 y 改 f16（[窗口 28](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w28/README.md)，200K CLI −2.5%）：[HX40](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx40/README.md) EQ1 不过（greedy 356 → 342），HOLD；对固定锚点 HX36 T，think 已从 97 降到 94（生产），y16 再降到 92。不再重试。
+- 索引 top-k（A 类，输出不变）：TOPK4（[窗口 29](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w29/README.md)）200K −0.30 s；TOPK5（[窗口 30](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w30/README.md)）200K plain −1.9%，进入 HTTP 门 HX41。IDX_MMA3 无收益。
+- [ncu11](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/ncu11/README.md)：score 核约 110 TFLOPS，已在 f16→f32 张量峰值约 70%，再改最多省约 0.15 s。
+- 核实 GPT 两份方案（[记录](inkling-4090-lab-v3.0/research/20261214/qwen4-gpt-arch-cache-plans-review.md)）：W1 即 y16（已 HOLD）；W2（索引一次性 half 打包）降级；Park 的切换计费（F01）、ring 半分配（F03）、草稿 64 MiB 常量（F02）要修，共享 / VMM 无负载证据不做。
+- 新顺序：
+  1. HX41 通过则上线 TOPK5；
+  2. 修 Park 的 F01 / F03 / F02（一个 fork 提交，CPU 测试 + park 回放）；
+  3. 在当前生产配置上重做 200K 分类时间线，判断 L 阶段离退出还有多远；
+  4. 质量门以后同时报告相对固定锚点 HX36 T 的变化。
+
 **v3.0.431 的结果：**
 - prefill 的 HC 残差流改 16 位。
   - BF16 版（[窗口 25](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w25/README.md)）：[HX37](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx37/README.md) think 97 → 92，HOLD。
