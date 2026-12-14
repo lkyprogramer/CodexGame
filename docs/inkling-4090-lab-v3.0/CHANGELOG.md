@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.431 · 2026-12-14
+
+- L4：prefill 残差流改 16 位。BF16 版（fork 937b211，窗口 25 q4_l4_w25.sh）经 HX37（q4_hux37_gate.sh）HOLD；流幅值窗口 26（q4_l4_w26.sh）；f16 版 ASTRAL_Q4_PF_F16S（fork bfbf945，窗口 27 q4_l4_w27.sh）经 HX38（q4_hux38_gate.sh，HS1 内容噪声）与确认门 HX39（q4_hux39_gate.sh，HS1 改为同工作量口径）上线（q4_deploy_hx39.sh）；q4_deploy_hx37.sh 未执行。
+
 ## v3.0.430 · 2026-12-14
 
 - L1 窗口 24（q4_l1_w24.sh）：DFlash2 草稿下限 0.20–0.55 重调，无收益，保持 0.35；附全空草稿轮统计。

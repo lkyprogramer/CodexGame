@@ -206,6 +206,17 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.431 的结果：**
+- prefill 的 HC 残差流改 16 位。
+  - BF16 版（[窗口 25](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w25/README.md)）：[HX37](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx37/README.md) think 97 → 92，HOLD。
+  - f16 版（[窗口 26](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w26/README.md) 幅值 ≤ 2475，[窗口 27](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w27/README.md)）：经 [HX38](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx38/README.md) / [HX39](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx39/README.md) 上线。HTTP 冷 prefill 200K −3.3%（−0.56 s）、32K −4.6%，decode 不变。
+- 生产现为 bfbf945 + PF_F16S，叠加在 v3.0.428 的配置上。
+- 门的改进：B 类改动的 decode 判据以后用"相同输出请求 + 全部配对请求"的服务端口径（HX39 的 HS1a / HS1b）。24 个回答的比值只作粗界。
+- 新顺序：
+  1. MoE 输出 y 改 16 位（combine_inject 每 token 还读 64 KB f32）；
+  2. prefill 的索引（1.43 s）；
+  3. 注意力 / 索引小 kernel。
+
 **v3.0.430 的结果：** [窗口 24](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w24/README.md) 草稿下限重调无收益（0.30–0.45 平坦，保持 0.35）。顺序不变：prefill 的 HC 流改 bf16 → prefill 的索引 → 注意力 / 索引小 kernel。
 
 **v3.0.429 的结果与新顺序：**
