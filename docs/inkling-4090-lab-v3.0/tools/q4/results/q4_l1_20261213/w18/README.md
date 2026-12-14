@@ -26,6 +26,7 @@
 
 - **索引器随上下文增长最明显：** 最后 1/4 块占它总时间的 41%（`idx_score_mma` 334 / 821 ms，`idx_topk3` 252 / 590 ms）。其他类别的最后 1/4 都在 25–27%。
 - 8K 追加（上下文 196,608，[T_doc_204800_append.txt](T_doc_204800_append.txt)）：2 块 378 / 382 ms，共 759 ms，与冷 prefill 最后几块的单块耗时一致。
+  - 注（v3.0.428）：[STATUS](STATUS.txt) 中这一行的 "decode 792.72 ms/token" 是误标。qwen4-prof 在带 `--append` 时把第二个阶段（append）当成了 decode；fork 2338c94 已改为按名字查找。
 
 ## 实验室环境与生产的差别 [事实]
 

@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.428 · 2026-12-14
+
+- HX35（全 NVFP4 head）HOLD。L1 窗口 21：ASTRAL_Q4_HEAD_DRAFT=q8（fork da98b98 / 18727d4，q4_l1_w21.sh）无收益。窗口 22：混合 LM head ASTRAL_Q4_HEAD=hybrid（fork 79d47b7 / cd56e43，q4_l1_w22.sh），经 HX36（q4_hux36_gate.sh）上线（q4_deploy_hx36.sh）。核实 GPT SoloSpec 方案（research/20261214）。尾部重选原型和 profiler 计时修正（fork 2338c94），窗口 23 脚本 q4_l1_w23.sh。AGENTS 第 3 条与 08 对齐。
+
 ## v3.0.427 · 2026-12-14
 
 - L1 窗口 17–20：宽 verify 只预读 HC 权重（q4_l1_w17.sh，fork efe72fc）无收益；200K 冷 prefill 的 nsys 时间线（q4_l1_w18.sh、l1_nsys_prefill.py）；LM head 的 NVFP4 微基准（l1_head_nv_bench.cu、q4_l1_w19.sh）；LM head 改 NVFP4 并用 tensor core，开关 ASTRAL_Q4_HEAD=nvfp4（fork 2a7a5f4 / 88984c8，q4_l1_w20.sh）；B 类门脚本 q4_hux35_gate.sh。

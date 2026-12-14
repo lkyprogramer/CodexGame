@@ -8,7 +8,7 @@
 
 1. **不动驱动。** 不运行 apt/dpkg/dkms/modprobe/rmmod、NVIDIA 驱动安装器、`nvidia-smi -pl/-pm/-r/-ac`；不以 root 运行任何安装器；CUDA 编译工具只装在 hhtele 用户目录，版本不超过驱动支持的 CUDA 13.3。
 2. **每个安装/构建步骤前后跑 `tools/driver_guard.sh check`**；退出码 3（驱动指纹变化）或任何安装器输出提到 driver / kernel module / DKMS / nouveau，立即停止后续一切操作，保留现场输出，通知用户。
-3. **生产停启只用 `tools/lab_window.sh`**。只允许免密的 `systemctl start|stop|restart openclaw-qwen38-next.service`；禁止 kill/pkill 生产进程；生产忙（state 不是 idle）不进窗口。
+3. **生产停启以用户最新授权和现场状态为准**（[08](docs/08_runbooks.md) 开头）：窗口结束要自动恢复时用 `tools/lab_window.sh`；用户授权探索期间生产可以停时（2026-12-13 起），窗口脚本直接执行下面的命令，结束时再启动。只允许免密的 `systemctl start|stop|restart openclaw-qwen38-next.service`；禁止 kill/pkill 生产进程；生产忙（state 不是 idle）不进窗口。
 4. 不 drop page cache、不改 power limit/时钟、不改 systemd unit、不动 `/data/strata-data` 和生产目录。
 
 ## 工作规则

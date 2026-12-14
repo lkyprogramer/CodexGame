@@ -206,6 +206,21 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.428 的结果与新顺序：**
+
+- **已上线：混合 LM head**（[HX36](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx36/README.md)，B 类，`ASTRAL_Q4_HEAD=hybrid`）：
+  - 草稿词表的 65,536 行保持 Q8_0，其余行用 NVFP4 走 tensor core；
+  - HTTP greedy 解码 32K −2.5%，200K −3.1%；每轮 token 不变；EQ1 / EQ2 通过。
+- **HOLD：全 NVFP4 head**（[HX35](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx35/README.md)）：每轮 token 少 3–4%，200K 速度门不过。[窗口 21](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w21/README.md) 证明原因在目标的 head，不在草稿。
+- **核实 GPT SoloSpec 方案**（[记录](inkling-4090-lab-v3.0/research/20261214/qwen4-solospec-plan-review.md)）：
+  - 采用：profiler 计时修正；尾部重选的 CLI 原型。
+  - 暂缓：QSA qpair、MoE 诊断、GDN C32。
+- **新顺序：**
+  1. 窗口 23：尾部重选（`ASTRAL_Q4_DRAFT_TAIL`）；profiler verify 两种口径的差。
+  2. HC：verify 中 t ≥ 2 的 tensor core 路径（约占 verify_4 的 17%）；prefill 的 bf16 HC 流（B 类，约 1.3–1.5 s [推断]）。
+  3. prefill 的索引（1.43 s，随上下文增长）。
+  4. 注意力 / 索引的小 kernel。
+
 **v3.0.427 的结果与新顺序：**
 
 - **无收益：** 宽 verify 只预读 HC 权重（`AHEAD_VHC`，[窗口 17](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w17/README.md)）。宽度 ≥ 4 时反而慢 0.1–0.35 ms。
