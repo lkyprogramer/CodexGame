@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.427 · 2026-12-14
+
+- L1 窗口 17–20：宽 verify 只预读 HC 权重（q4_l1_w17.sh，fork efe72fc）无收益；200K 冷 prefill 的 nsys 时间线（q4_l1_w18.sh、l1_nsys_prefill.py）；LM head 的 NVFP4 微基准（l1_head_nv_bench.cu、q4_l1_w19.sh）；LM head 改 NVFP4 并用 tensor core，开关 ASTRAL_Q4_HEAD=nvfp4（fork 2a7a5f4 / 88984c8，q4_l1_w20.sh）；B 类门脚本 q4_hux35_gate.sh。
+
 ## v3.0.426 · 2026-12-14
 
 - L1 窗口 12–16：路由 top-k 改为 warp 归约 ASTRAL_Q4_ROUTER_FUSE=2（fork 36cd8ea，q4_l1_w12.sh，ncu 深度剖析）；nsys 真实时间线（q4_l1_w13.sh、l1_nsys_steps.py）；verify 的 L2 预读重测（q4_l1_w14.sh）与 ASTRAL_Q4_AHEAD_VMAX（fork aa15285，q4_l1_w15.sh）；A 类 HTTP 门 HX34（q4_hux34_gate.sh）通过并上线（q4_deploy_hx34.sh）；HC tensor core 微基准（l1_hc_mma_bench.cu，q4_l1_w16.sh）；窗口 17 脚本（q4_l1_w17.sh，ASTRAL_Q4_AHEAD_VHC，fork efe72fc）。

@@ -206,6 +206,23 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.427 的结果与新顺序：**
+
+- **无收益：** 宽 verify 只预读 HC 权重（`AHEAD_VHC`，[窗口 17](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w17/README.md)）。宽度 ≥ 4 时反而慢 0.1–0.35 ms。
+- **200K 冷 prefill 时间线**（[窗口 18](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w18/README.md)）：
+  - GPU 忙 17.9 s，空闲 < 1.3%。这是实验室数字；生产不把全文喂给草稿模型，约 16.7 s [推断]。
+  - 没有单一热点：专家 21.8%、稠密 Q8 GEMM 16.9%、HC 15.8%、GDN 11.7%、注意力 10.7%、索引 8.0%、BF16 GEMM 7.5%。
+  - 索引随上下文增长最快。
+- **LM head 改 NVFP4**（[窗口 19](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w19/README.md)、[窗口 20](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w20/README.md)，B 类，`ASTRAL_Q4_HEAD=nvfp4`）：
+  - tensor core kernel 在 t = 1..8 都约 295 µs（Q8_0 是 574–613 µs）。结果与 launch 宽度无关，所以 spec == plain 保持。
+  - plain −5.0% 到 −6.6%，每轮 verify −0.15 到 −0.39 ms。
+  - 正在过 B 类门 HX35。
+- **新顺序：**
+  1. HX35 通过则上线 NVFP4 head。
+  2. prefill：GDN 分块递推（递推 1.17 s）、索引（1.43 s，随上下文增长）。
+  3. HC 权重降精度（B 类）。
+  4. 注意力 / 索引的小 kernel。
+
 **v3.0.426 的结果与新顺序：**
 
 - **已上线**（[HX34](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx34/README.md)）：
