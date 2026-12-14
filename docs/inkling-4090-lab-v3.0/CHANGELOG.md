@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.434 · 2026-12-14
+
+- L4 窗口 31（q4_l4_w31.sh，200K prefill 分类时间线，环境取自生产 run.sh）、窗口 32（q4_l4_w32.sh，decode / verify 时间线）、窗口 33（q4_l4_w33.sh，NInfer 同卡对照，BLOCKED）。
+
 ## v3.0.433 · 2026-12-14
 
 - HX41（q4_hux41_gate.sh）通过，TOPK5 上线（q4_deploy_hx41.sh，fork beb0e0f）。Park 的三处修复（切换准入加查设备空闲显存、save_ring 先分配后发布、草稿 ring 实际字节），park 回归脚本 q4_pk_regress.sh / q4_pk_serve2.sh。

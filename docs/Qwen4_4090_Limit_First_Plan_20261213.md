@@ -206,6 +206,21 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.434 的结果：**
+- 当前生产配置的时间线（[窗口 31](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w31/README.md) prefill，[窗口 32](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w32/README.md) decode / verify）：
+  - 200K 冷 prefill kernel 15.75 s；
+  - plain 4.6–4.8 ms（8K），5.13 ms（200K）；
+  - verify 宽度 8 为 10.9 ms，每多一行约 +0.7 ms，按字节只需 0.21 ms。
+  - 三项都未到 §2.5 的退出条件。
+- 同卡对照（[窗口 33](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w33/README.md)）：本地 NInfer artifact 不完整，BLOCKED。按作者自报的同源 GSQ-RCO IQ3_S 数据，NInfer plain 3.73 ms，我们 prefill 更快、plain 慢 20–25%。
+  - 其中约一半来自字节：GSQ-RCO 的 GDN 投影是 Q4_K / Q5_K / Q6_K / IQ4_XS 混合，我们是 Q8_0。
+- 新顺序：
+  1. B 类：GDN 投影等稠密权重改用 6 位格式（每 32 个值一个 f16 scale，与 Q8_0 同样的整数点积）。
+     - decode GEMV 直接读 6 位；prefill 每层先展开成 Q8_0，s8_lw 不改。两条路径的数值相同。
+     - 预计 plain 与 verify 每步省约 0.35–0.4 ms（约 −8%）。5 位作为第二个臂。过 B 类质量门（含固定锚点 HX36 T）。
+  2. verify 多行边际成本：专家每行 0.30 ms。
+  3. 可选：下载 NInfer 的 GSQ-RCO IQ3_S artifact（17 GiB，约 11 小时），在本卡实测对照。
+
 **v3.0.433 的结果：**
 - TOPK5 经 [HX41](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx41/README.md) 上线：200K 冷请求首个有效输出 −1.5%（greedy 16.36 → 16.12 s），输出不变。
 - Park 修复（fork beb0e0f）经 [park 回归](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/pk_regress/README.md)：交错会话 7 / 7 相同，196K 会话恢复 73 ms。
