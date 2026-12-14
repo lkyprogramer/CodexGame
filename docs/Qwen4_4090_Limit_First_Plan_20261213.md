@@ -206,6 +206,8 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.430 的结果：** [窗口 24](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w24/README.md) 草稿下限重调无收益（0.30–0.45 平坦，保持 0.35）。顺序不变：prefill 的 HC 流改 bf16 → prefill 的索引 → 注意力 / 索引小 kernel。
+
 **v3.0.429 的结果与新顺序：**
 
 - **无收益：DFlash2 尾部重选**（[窗口 23](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w23/README.md)）。重选轮接受的草稿只有 fresh 的约 1/3，200K spec 慢 8–9%。

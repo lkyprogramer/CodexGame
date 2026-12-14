@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.430 · 2026-12-14
+
+- L1 窗口 24（q4_l1_w24.sh）：DFlash2 草稿下限 0.20–0.55 重调，无收益，保持 0.35；附全空草稿轮统计。
+
 ## v3.0.429 · 2026-12-14
 
 - L1 窗口 23（q4_l1_w23.sh，fork 2338c94）：DFlash2 尾部重选 ASTRAL_Q4_DRAFT_TAIL 无收益；profiler verify 两种口径（logits / greedy）实测；核实记录补上结果。
