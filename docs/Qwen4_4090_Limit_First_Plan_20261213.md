@@ -206,6 +206,27 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.426 的结果与新顺序：**
+
+- **已上线**（[HX34](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx34/README.md)）：
+  - 路由 top-k 改为 warp 归约，`ROUTER_FUSE=2`；
+  - verify 的 L2 预读只给不超过 3 个 token 的 launch，`AHEAD_V=16 AHEAD_VMAX=3`。
+  - 两项都是 A 类：输出逐位不变。HTTP greedy 解码 32K −4.1%，200K −2.7%。
+- **nsys 真实时间线**（[窗口 13](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w13/README.md)）：
+  - verify 时 GPU 98.6% 的时间在跑 kernel，所以只剩 kernel 本身可省。
+  - plain 的小 GEMV 靠预读已接近 DRAM 下限；宽 verify 的 HC 和稠密小 GEMV 没有预读，带宽只到 0.4–0.6 TB/s。
+- **HC 走 tensor core**（[窗口 16](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w16/README.md)，B 类）：只在 t ≥ 4 有利，t = 1 会变慢，不集成。
+- **现在**（qwen4-prof / qwen4-spec）：
+  - plain 8K 5.41 ms/token，200K 5.89 ms/token；
+  - 200K verify：w4 8.66 ms，w8 11.8 ms；
+  - spec 256 token：200K 789 ms（3.08 ms/token），8K 1057 ms；
+  - HTTP 200K 冷启动首个有效输出 17.0 s。
+- **新顺序：**
+  1. 宽 verify 只预读 HC 权重（`AHEAD_VHC`，窗口 17，A 类）。
+  2. 后半段 prefill 普查与 prefill 优化（冷启动目标 ≤ 11 s，是离目标最远的指标）。
+  3. 注意力 / 索引的小 kernel（`idx_topk_merge` 单 block 14.7 µs、`attn_sparse8`）。
+  4. B 类候选：HC 权重转 Q8、LM head 降精度。都要经过 EQ 质量门和多回答速度门。
+
 **v3.0.425 的结果与新顺序：**
 
 - **已上线：** 专家 int8 激活 IQ_DQ（B 类）。

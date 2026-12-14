@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.426 · 2026-12-14
+
+- L1 窗口 12–16：路由 top-k 改为 warp 归约 ASTRAL_Q4_ROUTER_FUSE=2（fork 36cd8ea，q4_l1_w12.sh，ncu 深度剖析）；nsys 真实时间线（q4_l1_w13.sh、l1_nsys_steps.py）；verify 的 L2 预读重测（q4_l1_w14.sh）与 ASTRAL_Q4_AHEAD_VMAX（fork aa15285，q4_l1_w15.sh）；A 类 HTTP 门 HX34（q4_hux34_gate.sh）通过并上线（q4_deploy_hx34.sh）；HC tensor core 微基准（l1_hc_mma_bench.cu，q4_l1_w16.sh）；窗口 17 脚本（q4_l1_w17.sh，ASTRAL_Q4_AHEAD_VHC，fork efe72fc）。
+
 ## v3.0.425 · 2026-12-13
 
 - L1 窗口 8–11：专家 int8 激活 ASTRAL_Q4_IQ_DQ（fork ae8b942，q4_l1_w8.sh）经 HX31（q4_hux31_gate.sh，EQ1/EQ2）与多回答速度门 HX32/HX33（q4_hux32_gate.sh、q4_hux33_gate.sh、q4_http_dec.py）上线（q4_deploy_hx31.sh）；草稿 int8 DRAFT_S8（38649fe，q4_l1_w9.sh）无收益；路由三合一 ROUTER_FUSE（bf264d5，q4_l1_w10.sh）；普查 v2（l1_ncu_v2.sh）；GEMV NARROW/ILP 对照（q4_l1_w11.sh）。
