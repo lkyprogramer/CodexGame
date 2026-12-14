@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.435 · 2026-12-14
+
+- HQ42（q4_hq42_gate.sh，fork 1224596）：稠密主干值限 6 / 5 位的质量探针，6 位 PASS、5 位 FAIL。
+- 窗口 34–37（q4_l4_w34.sh–q4_l4_w37.sh）：6 位打包格式 ASTRAL_Q4_DENSE_Q6，fork 依次为 69f27b4、c7791ea、169dedd、be27e83。
+- HTTP 门：HX42 / HX43（q4_hux42_gate.sh、q4_hux43_gate.sh）因 HS3 HOLD；HX44（q4_hux44_gate.sh）中止；HX45（q4_hux45_gate.sh）通过并上线（q4_deploy_hx45.sh）。
+
 ## v3.0.434 · 2026-12-14
 
 - L4 窗口 31（q4_l4_w31.sh，200K prefill 分类时间线，环境取自生产 run.sh）、窗口 32（q4_l4_w32.sh，decode / verify 时间线）、窗口 33（q4_l4_w33.sh，NInfer 同卡对照，BLOCKED）。

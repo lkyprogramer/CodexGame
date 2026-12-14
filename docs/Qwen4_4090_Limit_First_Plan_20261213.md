@@ -206,6 +206,19 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.435 的结果：**
+- 6 位稠密权重已上线：[HQ42](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hq42/README.md) 质量、[窗口 34](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w34/README.md) 打包、[HX45](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx45/README.md) HTTP 门。GDN、QSA、共享专家、PLE 四组全部改为 6 位，稠密组只剩 LM head（hybrid）。
+  - 5 位 FAIL（greedy 345、think 90），不再继续。
+  - plain：8K 4.77 → 4.27 ms，32K 4.69 → 4.34 ms，200K 约 5.1–5.3 → 4.77 ms。仍未到退出线（4.18 / 4.29），8K 只差 0.09 ms。
+  - spec：HTTP decode −1 到 −4%。verify 每轮只省约 0.1–0.3 ms，因为多行共享内核里解包的 ALU 开销摊得少。
+  - 冷 prefill 约 +0.8–1.6%：每个 chunk 解包一次。int8 GEMM 里融合解包会对每个 token tile 重复解包，反而更慢（[窗口 36](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w36/README.md)）。
+  - 显存 −360 MB。
+  - HX42 / HX43 卡在 HS3（[HX42](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx42/README.md)、[HX43](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx43/README.md)）。HX45 的 32K 冷请求比值 1.0096，属于擦线通过。
+- 新顺序：
+  1. verify 多行边际成本：专家每行 0.30 ms、HC 0.16 ms，先看专家 IQ 多行 kernel 的效率，这是 verify 宽度 8 距 7.47 ms 的主项。
+  2. 冷 prefill（15.75 s，目标 11 s）：专家 25% 和稠密 19% 是最大的两类。解包可以与前一层的 GEMM 重叠，或把 TMAX 提到 8192 减少解包次数（需要评估显存和数值）。
+  3. 可选：NInfer GSQ-RCO 对照 artifact。
+
 **v3.0.434 的结果：**
 - 当前生产配置的时间线（[窗口 31](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w31/README.md) prefill，[窗口 32](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w32/README.md) decode / verify）：
   - 200K 冷 prefill kernel 15.75 s；
