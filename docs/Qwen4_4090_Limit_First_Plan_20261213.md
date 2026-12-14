@@ -206,6 +206,15 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.429 的结果与新顺序：**
+
+- **无收益：DFlash2 尾部重选**（[窗口 23](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w23/README.md)）。重选轮接受的草稿只有 fresh 的约 1/3，200K spec 慢 8–9%。
+- **口径：** profiler verify 的整行 logits 拷回每行约 0.11 ms。HTTP 路径是 `verify_greedy`，以后报绝对值用 `ASTRAL_PROF_VERIFY=greedy`。
+- **新顺序：**
+  1. prefill 的 HC 流改 bf16（B 类，只改 t > 8 的 launch）：combine_inject、hc_inject 已到带宽上限，约 1.0–1.3 s [推断]。
+  2. prefill 的索引（1.43 s，随上下文增长）。
+  3. 注意力 / 索引的小 kernel。
+
 **v3.0.428 的结果与新顺序：**
 
 - **已上线：混合 LM head**（[HX36](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx36/README.md)，B 类，`ASTRAL_Q4_HEAD=hybrid`）：

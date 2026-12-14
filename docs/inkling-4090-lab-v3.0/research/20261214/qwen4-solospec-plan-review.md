@@ -31,6 +31,7 @@
   - 重选轮的成本约为正常轮的 0.88 / 0.90。要不亏，重选轮接受的草稿数需达到正常轮的约 73%（8K）/ 85%（200K）。
   - 上限约 5–6%。
 - 处理：不建 trace + 离线回放工具，直接做只接 CLI 的原型 `ASTRAL_Q4_DRAFT_TAIL=one|fb`（fork 2338c94），窗口 23 按上面的门槛判定。
+- **结果（v3.0.429，[窗口 23](../../tools/q4/results/q4_l1_20261213/w23/README.md)）：NO_BENEFIT** [事实]。重选轮接受的草稿只有 fresh 的 33–37%（中文约 67%）；spec ms/token 200K +7.7% 到 +8.9%，8K −0.1% 到 +3.7%。另实测 profiler verify 的整行 logits 拷回每行约多 0.11 ms。
 
 **B. QSA 相邻 query 共享 KV 读取（qpair）：不做**
 - verify_4 的 `attn_sparse8` 每层 25.5 µs，10 层约 255–260 µs/步，约占 verify_4 的 3%（[w13](../../tools/q4/results/q4_l1_20261213/w13/README.md)）。
