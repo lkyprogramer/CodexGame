@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.446 · 2026-12-15
+
+- L4 窗口 55（q4_l4_w55.sh）：v3.0.445 部署配置的 decode / verify 时间线。窗口 56（q4_l4_w56.sh、q4_l4_w56n.sh，fork ac68913）：张量核 GEMV 行分段 ASTRAL_Q4_MMA_STAGE，NO_GO。窗口 57（q4_l4_w57.sh，f67652b 未推送）：ASTRAL_Q4_Q6MMA_MT，NO_GO。
+
 ## v3.0.445 · 2026-12-15
 
 - L4 窗口 54（q4_l4_w54.sh，fork 4fdf4bf）：宽 verify 的 HC dz 投影走张量核 ASTRAL_Q4_BF16_TC_MIN；HX53（q4_hux53_gate.sh，B 类）通过，部署文件（q4_deploy_hx53.sh），生产保持停机。

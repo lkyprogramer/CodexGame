@@ -206,6 +206,15 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.446 的结果：**
+- [窗口 55](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w55/README.md)：宽度 8 / 200K 每步专家 3.29 ms、稠密 2.28、HC 1.49、注意力 1.23、GDN 0.70。
+- 张量核 GEMV 的两种访存改写（[窗口 56](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w56/README.md) 分段、[窗口 57](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w57/README.md) 每 block 多行块）输出逐位相同，但宽度 8 不快，NO_GO。
+- 当前部署（v3.0.445）宽度 8 verify：200K 9.78 ms，8K 9.23–9.26 ms；退出线 7.47 ms。
+- 下一步：
+  1. 用 ncu（`--clock-control none --cache-control none`）看 `astral_gemv_q6_mma` 12288 / 2048 行两个形状的寄存器、occupancy、stall 原因，按结果再改，不盲改。
+  2. 专家（3.3 ms）：按窗口 38–41 的方法，测宽度 8 时实际读的字节与不同专家数，确认离下限多远。
+  3. 冷 prefill（16.1 s → 11 s）：重算 200K 分类时间线。
+
 **v3.0.445 的结果：**
 - HC dz 投影走张量核（[窗口 54](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w54/README.md)）：宽度 8 −0.30 ms。[HX53](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx53/README.md)（B 类）DEPLOY：配对 spec decode ms/token −2.7%。
 - v3.0.442–445 累计：宽度 8 verify 200K 11.25 → 9.77 ms（−13%），8K 10.76 → 9.25 ms；退出线 7.47 ms。
