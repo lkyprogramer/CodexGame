@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.438 · 2026-12-15
+
+- L4 窗口 46（q4_l4_w46.sh）：spec 快照批量复制 ASTRAL_Q4_SNAP_BATCH（fork f8b1d34），经 HX47（q4_hux47_gate.sh）通过并上线（q4_deploy_hx47.sh）。
+- 窗口 47（q4_l4_w47.sh）：record 直写 ASTRAL_Q4_REC_DIRECT（fork 87031fb）；A 类 HTTP 门脚本 q4_hux48_gate.sh。
+
 ## v3.0.437 · 2026-12-15
 
 - L4 窗口 45（q4_l4_w45.sh，fork 8548ad1）：ASTRAL_Q4_HC_MMA_MIN 宽 verify 走 HC 张量核，NO_GO。

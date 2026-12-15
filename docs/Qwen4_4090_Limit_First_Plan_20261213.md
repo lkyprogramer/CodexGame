@@ -206,6 +206,15 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.438 的结果：**
+- spec 每轮的状态复制：
+  - 快照与恢复改为各一次分块复制 launch（[窗口 46](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w46/README.md)），经 [HX47](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx47/README.md) 上线。每轮 decode −1.7%（444 请求，输出全同），200K 服务端每轮 8.33 → 8.04 ms。
+  - record 直写（[窗口 47](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w47/README.md)）字节相同，热态约 −0.7%，HTTP 门 HX48 在跑。
+- 下一步：
+  1. HX48 判定；
+  2. 用 graph 级 nsys 重测当前生产 spec 每轮的剩余间隙，决定是否做 GDN / PLE 双缓冲（去掉快照的设备复制）；
+  3. LP-5 离线 suffix 草稿评估；测量脚本补 NVML 漂移门控与 ABBA 配对区间。
+
 **v3.0.437 的结果：**
 - [窗口 45](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w45/README.md)：宽 verify 复用 prefill 的 HC 张量核路径，宽度 8 只快 2–3%，宽度 4 慢 1%，而且会改变输出。NO_GO。
 - 评审 GPT Loopy 方案与 cuda-xray（详见 07 任务）：
