@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.444 · 2026-12-15
+
+- L4 窗口 53（q4_l4_w53.sh，fork 70f425a）：宽 verify 的 HC mix 走张量核 ASTRAL_Q4_HC_MIX_TC；HX52（q4_hux52_gate.sh，B 类）通过，部署文件（q4_deploy_hx52.sh），生产保持停机。
+
 ## v3.0.443 · 2026-12-15
 
 - L4 窗口 51（q4_l4_w51.sh）：v3.0.442 部署配置的 decode / verify 时间线。窗口 52（q4_l4_w52.sh，fork 3541145）：`astral_gemv_q6_mma` 展开与 16 / 32 warp 变体；HX51（q4_hux51_gate.sh，A 类）通过，部署文件（q4_deploy_hx51.sh），生产保持停机。
