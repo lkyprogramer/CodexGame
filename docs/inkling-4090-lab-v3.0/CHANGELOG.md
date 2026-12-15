@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.449 · 2026-12-15
+
+- L4 窗口 60（q4_l4_w60.sh）：200K prefill 分类重测。窗口 61（q4_l4_w61.sh）：宽度 2–3 verify 的时间线。都没有发现新的 A 类大项。
+
 ## v3.0.448 · 2026-12-15
 
 - L4 窗口 59（q4_l4_w59.sh，fork 427567e）：ASTRAL_Q4_IDX_K16，索引 block 键改成 f16。HX54（q4_hux54_gate.sh）和 HX54b（q4_hux54b_gate.sh）都是 HOLD，生产文件不变。

@@ -206,6 +206,18 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.449 的结果：**
+- [窗口 60](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w60/README.md)：200K 冷 prefill 15.79 s，与窗口 31 相同。
+- [窗口 61](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w61/README.md)：真实流量以宽度 2–3 的 verify 为主，这一段没有单项超过 0.2 ms 的 A 类空间。
+- **L4 收口评估** [推断]：
+  - v3.0.442–445 共 4 项改动已部署：宽度 8 verify 11.25 → 9.77 ms，spec ms/token 累计约 −16%。
+  - 之后的 A 类尝试（窗口 52–58）基本没有收益。B 类的 IDX_K16 只在长上下文有效，门控为 HOLD。
+  - 剩下的路线都是结构性的，各需数天：
+    1. decode 持久 kernel / megakernel：plain 5.0 → 约 4 ms 的潜力，最大，但风险也最大；
+    2. prefill 的 GDN 分块（约 −0.7 s）、专家输出 f16（约 −0.3 s）、稠密改 128 分组（约 −1 s，有质量风险）；
+    3. 状态双缓冲、topk_merge 多 block，各约 1–2%。
+  - **建议**：L 阶段在这里收口，记录剩余缺口，按原计划进入 Q 阶段（Loop）。理由是剩下每一项的投入都是数天，收益只有 1–8%；用户体验的瓶颈已经从 kernel 转到流程和生产流量本身。要不要先恢复生产、按 v3.0.445 的部署文件做 prod_check，由用户决定。
+
 **v3.0.448 的结果：**
 - [窗口 59](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w59/README.md)：索引 block 键改成 f16（IDX_K16，B 类），200K plain −0.27 ms。
 - [HX54](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx54/README.md) / [HX54b](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx54b/README.md)：200K 回答 decode 快 2–4%，短上下文判据没过，HOLD。
