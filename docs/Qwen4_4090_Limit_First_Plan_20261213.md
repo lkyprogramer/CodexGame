@@ -206,6 +206,13 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.447 的结果：**
+- [ncu12](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/ncu12/README.md)：`astral_gemv_q6_mma` 有 66 个寄存器，occupancy 49%，可调度 warp 0.61（1 token GEMV 分别为 40、80%、2.94）。
+- [窗口 58](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w58/README.md)：压寄存器后更慢，NO_GO。q6_mma 暂停改动。
+- 下一步：
+  1. 专家（宽度 8 为 3.3 ms）：测实际读的字节与不同专家数，对照字节下限。
+  2. 冷 prefill（16.1 s → 11 s）：重算 200K 分类时间线。
+
 **v3.0.446 的结果：**
 - [窗口 55](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w55/README.md)：宽度 8 / 200K 每步专家 3.29 ms、稠密 2.28、HC 1.49、注意力 1.23、GDN 0.70。
 - 张量核 GEMV 的两种访存改写（[窗口 56](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w56/README.md) 分段、[窗口 57](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w57/README.md) 每 block 多行块）输出逐位相同，但宽度 8 不快，NO_GO。
