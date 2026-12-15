@@ -206,6 +206,16 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.442 的结果：**
+- 宽 verify 的 6 位稠密走专用张量核 kernel（[窗口 50](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w50/README.md)）：宽度 8 −0.56 / −0.60 ms（200K / 8K），宽度 5–7 −0.3 到 −0.5 ms。
+- [HX50](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx50/README.md)（B 类）DEPLOY：配对 spec decode ms/token −5.5%，200K 服务端每轮 8.11 → 7.89 ms；EQ1 / EQ2 在预定范围内。
+- 已部署到 ~/qwen4-prod 的文件（fork 200be5a，`ASTRAL_Q4_DENSE_TC_MIN=2`），生产按用户要求停机，恢复时生效并跑 prod_check。
+- 宽度 8 verify 现在 200K 10.69 ms，退出线 7.47 ms。
+- 下一步：
+  1. 用 qwen4-prof / nsys 重测宽度 8 verify 的分类（稠密改张量核后），确认 HC、剩余 Q8_0 稠密、专家、注意力各占多少。
+  2. 宽 verify 的 HC：照 `astral_gemv_q6_mma` 的写法做 t ≤ 8 专用的张量核 kernel（B 类，上限约 −0.5 ms）。剩余 Q8_0 稠密若显著，同一 kernel 补 Q8_0 版。
+  3. 冷 prefill（16.1 s，退出线 11 s）：GDN 分块与稠密格式的上限。
+
 **v3.0.441 的结果：**
 - IQ3_XXS 的 dq3 写法（[窗口 49](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w49/README.md)）字节相同，但 [HX49](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx49/README.md) 每轮 1.004，HOLD。
 - A 类 decode 小项到此基本做完。当前生产（v3.0.439）200K 服务端每轮约 8.0–8.1 ms；真实流量中 ≤ 8K 提示约 6 token/轮，宽 verify 占主导。

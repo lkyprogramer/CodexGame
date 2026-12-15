@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.442 · 2026-12-15
+
+- L4 窗口 50（q4_l4_w50.sh、q4_l4_w50e.sh）：宽 verify 的 6 位稠密走张量核 ASTRAL_Q4_DENSE_TC_MIN（fork 200be5a）；HX50（q4_hux50_gate.sh，B 类）通过，部署文件（q4_deploy_hx50.sh），生产保持停机。
+
 ## v3.0.441 · 2026-12-15
 
 - L4 窗口 49（q4_l4_w49.sh，fork d1963e9）：IQ3_XXS 专家 dq3 ASTRAL_Q4_IQ_DQ3X；HX49（q4_hux49_gate.sh）HOLD，q4_deploy_hx49.sh 未执行。
