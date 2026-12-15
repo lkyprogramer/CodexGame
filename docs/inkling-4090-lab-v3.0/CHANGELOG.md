@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.439 · 2026-12-15
+
+- HX48（q4_hux48_gate.sh）通过，record 直写 ASTRAL_Q4_REC_DIRECT 上线（q4_deploy_hx48.sh，fork 87031fb）。
+- L4 窗口 48（q4_l4_w48.sh）：spec 每轮状态复制的 nsys 三臂对照。
+
 ## v3.0.438 · 2026-12-15
 
 - L4 窗口 46（q4_l4_w46.sh）：spec 快照批量复制 ASTRAL_Q4_SNAP_BATCH（fork f8b1d34），经 HX47（q4_hux47_gate.sh）通过并上线（q4_deploy_hx47.sh）。

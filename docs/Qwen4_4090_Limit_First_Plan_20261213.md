@@ -206,6 +206,15 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.439 的结果：**
+- record 直写经 [HX48](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx48/README.md) 上线：每轮 decode −1.0%，444 个请求输出全同。
+- 加上 v3.0.438 的 SNAP_BATCH，200K 服务端每轮从 8.33 ms 降到约 8.10 ms。
+- [窗口 48](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w48/README.md)：快照与 record 的复制提交都已去掉。剩余的快照设备复制约 1.7–2%，双缓冲要改 kernel 和 graph，暂缓。
+- 下一步：
+  1. LP-5（并入 T56）：在 4090 上用 CPU 离线评估 suffix / prompt-lookup 草稿，数据用 evalset、dec 和 pi 请求的贪心输出；看命中轮占比和命中后多接受的 token 数。
+  2. 测 draft 与 verify 之间的主机往返（约 0.45 ms/轮，待验证）：用 CUDA event 或 CLI 计时，不靠 nsys。
+  3. 测量脚本补 NVML 漂移门控和 ABBA 配对区间。
+
 **v3.0.438 的结果：**
 - spec 每轮的状态复制：
   - 快照与恢复改为各一次分块复制 launch（[窗口 46](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w46/README.md)），经 [HX47](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx47/README.md) 上线。每轮 decode −1.7%（444 请求，输出全同），200K 服务端每轮 8.33 → 8.04 ms。
