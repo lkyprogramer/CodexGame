@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.443 · 2026-12-15
+
+- L4 窗口 51（q4_l4_w51.sh）：v3.0.442 部署配置的 decode / verify 时间线。窗口 52（q4_l4_w52.sh，fork 3541145）：`astral_gemv_q6_mma` 展开与 16 / 32 warp 变体；HX51（q4_hux51_gate.sh，A 类）通过，部署文件（q4_deploy_hx51.sh），生产保持停机。
+
 ## v3.0.442 · 2026-12-15
 
 - L4 窗口 50（q4_l4_w50.sh、q4_l4_w50e.sh）：宽 verify 的 6 位稠密走张量核 ASTRAL_Q4_DENSE_TC_MIN（fork 200be5a）；HX50（q4_hux50_gate.sh，B 类）通过，部署文件（q4_deploy_hx50.sh），生产保持停机。

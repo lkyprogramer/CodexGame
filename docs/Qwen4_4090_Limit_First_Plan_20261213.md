@@ -206,6 +206,15 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.443 的结果：**
+- [窗口 51](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w51/README.md) 重测宽度 8 / 200K 每步：专家 3.23 ms、稠密 2.65、HC 2.29、注意力 1.22、GDN 0.59、head 0.30、状态复制 0.26。
+- 6 位 mma 展开（[窗口 52](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w52/README.md)，A 类，宽度 8 −0.14 ms）经 [HX51](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx51/README.md) 上线，每轮 decode −1.3%；16 / 32 warp 变体只多 −0.04 ms，不上。
+- 宽度 8 verify 现在 200K 约 10.58 ms。
+- 下一步：
+  1. HC mix 的张量核写法（B 类）：宽度 8 每次 14.8 µs，目标接近 plain 的 3.6 µs，上限约 −0.9 ms。
+  2. HC dz（`astral_gemv_bf16` 33 个 block）：宽度 8 每次 11.7 µs，plain 5.9 µs。
+  3. 冷 prefill。
+
 **v3.0.442 的结果：**
 - 宽 verify 的 6 位稠密走专用张量核 kernel（[窗口 50](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w50/README.md)）：宽度 8 −0.56 / −0.60 ms（200K / 8K），宽度 5–7 −0.3 到 −0.5 ms。
 - [HX50](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx50/README.md)（B 类）DEPLOY：配对 spec decode ms/token −5.5%，200K 服务端每轮 8.11 → 7.89 ms；EQ1 / EQ2 在预定范围内。
