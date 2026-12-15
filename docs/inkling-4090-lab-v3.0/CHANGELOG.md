@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.437 · 2026-12-15
+
+- L4 窗口 45（q4_l4_w45.sh，fork 8548ad1）：ASTRAL_Q4_HC_MMA_MIN 宽 verify 走 HC 张量核，NO_GO。
+- 评审 GPT Loopy 方案和 cuda-xray（结论见 07 任务与 LimitPlan）。
+
 ## v3.0.436 · 2026-12-15
 
 - L4 窗口 38–41（l4_iq_dq2_bench.cu，q4_l4_w38.sh–q4_l4_w41.sh）：专家 IQ3_S int8 激活 GEMV 的微基准与 ncu，结果是 fork b5d4f4b 的 ASTRAL_Q4_IQ_DQ3。

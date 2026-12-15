@@ -206,6 +206,19 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.437 的结果：**
+- [窗口 45](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w45/README.md)：宽 verify 复用 prefill 的 HC 张量核路径，宽度 8 只快 2–3%，宽度 4 慢 1%，而且会改变输出。NO_GO。
+- 评审 GPT Loopy 方案与 cuda-xray（详见 07 任务）：
+  - 方案里最有价值的方向是 spec 每轮的状态复制。台账 D2b（v3.0.408）已测到快照 D2D 之后的主机提交空闲：200K 0.45 ms/轮。
+  - cuda-xray 不引入，只借鉴测量与统计做法。
+- 新顺序（decode，A 类优先）：
+  1. 一个窗口，用 graph 级 nsys 测当前生产 spec 每轮的快照、record、上传间隙。
+  2. 快照改一次批量提交（一个 kernel 或一个 graph），去掉 61 次主机 D2D 调用。
+  3. LP-2 record 直写，去掉 verify graph 里的 61 个 memcpy 节点。
+  4. 若设备侧复制仍显著，GDN / PLE 状态改双缓冲：verify 写另一份，保留 S0，不增显存。
+  5. 并行：LP-5 用请求日志离线评估 suffix 草稿。
+- 测量工具顺带补两项：NVML 漂移门控、配对 log-ratio 区间。
+
 **v3.0.436 的结果：**
 - 专家 IQ3_S dq 内核（[窗口 38–41](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w38/README.md)）的瓶颈是整数指令，不在带宽。减指令后输出逐位相同，`ASTRAL_Q4_IQ_DQ3` 经 [HX46](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx46/README.md) 上线：
   - 每轮 decode −2.5%，444 个请求输出全同；
