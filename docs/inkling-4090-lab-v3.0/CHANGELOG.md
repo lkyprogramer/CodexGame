@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.436 · 2026-12-15
+
+- L4 窗口 38–41（l4_iq_dq2_bench.cu，q4_l4_w38.sh–q4_l4_w41.sh）：专家 IQ3_S int8 激活 GEMV 的微基准与 ncu，结果是 fork b5d4f4b 的 ASTRAL_Q4_IQ_DQ3。
+- 窗口 42（q4_l4_w42.sh）：selftest 与 qwen4-spec 对照。
+- HTTP 门：HX46（q4_hux46_gate.sh）通过并上线（q4_deploy_hx46.sh）。
+- 窗口 43–44（q4_l4_w43.sh、q4_l4_w44.sh、q4_pk_serve3.sh）：TMAX 8192 / 6144 与停放回归，NO_FIT。
+
 ## v3.0.435 · 2026-12-14
 
 - HQ42（q4_hq42_gate.sh，fork 1224596）：稠密主干值限 6 / 5 位的质量探针，6 位 PASS、5 位 FAIL。

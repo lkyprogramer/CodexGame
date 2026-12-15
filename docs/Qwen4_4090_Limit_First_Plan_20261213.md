@@ -206,6 +206,20 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.436 的结果：**
+- 专家 IQ3_S dq 内核（[窗口 38–41](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w38/README.md)）的瓶颈是整数指令，不在带宽。减指令后输出逐位相同，`ASTRAL_Q4_IQ_DQ3` 经 [HX46](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx46/README.md) 上线：
+  - 每轮 decode −2.5%，444 个请求输出全同；
+  - 200K dec −2.5%，32K 不变；
+  - 宽度 8 时 40 层专家 dq 2.74 → 2.38 ms（微基准），gate_up 约 0.83 TB/s，已接近带宽。
+- TMAX 8192（[窗口 43–44](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w43/README.md)）：200K 冷 prefill −3.5%，但 196K 主会话在子代理之后无法停放，恢复从 0.08 s 变为 15 s。NO_FIT。
+- 对退出条件的判断 [推断]：
+  - verify 宽度 8：专家已近带宽，剩余超出主要在 HC（2.27 ms，字节只需 0.84 ms）和稠密（3.02 ms，字节 2.26 ms）。在 spec == plain 的约束下，HC 的逐位改法已经试尽（窗口 11 的 NARROW / ILP 无收益）。要到 7.47 ms，必须放宽这一约束：verify 多行改用张量核，属 B 类。
+  - prefill 11 s：剩下的 A 类候选每项都 ≤3%，需要 B 类改动（稠密改格式、GDN 分块）。
+- 新顺序：
+  1. 宽 verify（宽度 ≥4）的 HC 与稠密改走张量核。这是 B 类：verify 行不再与 plain 逐位相同，要过 B 类质量门；宽度 8 的微基准快 26%（v3.0.426）。先在真实 verify 上测 HC dz + mix 张量核版本的收益，再决定是否立门。
+  2. IQ3_XXS 补同样的 dq3 写法（A 类）：gate_up 7 层、down 2 层，预计宽度 8 再省约 0.05 ms。
+  3. 可选：NInfer 对照 artifact；修正客户端检查的口径。
+
 **v3.0.435 的结果：**
 - 6 位稠密权重已上线：[HQ42](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hq42/README.md) 质量、[窗口 34](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w34/README.md) 打包、[HX45](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx45/README.md) HTTP 门。GDN、QSA、共享专家、PLE 四组全部改为 6 位，稠密组只剩 LM head（hybrid）。
   - 5 位 FAIL（greedy 345、think 90），不再继续。
