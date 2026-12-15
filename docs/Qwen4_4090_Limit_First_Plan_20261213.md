@@ -206,6 +206,14 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.448 的结果：**
+- [窗口 59](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w59/README.md)：索引 block 键改成 f16（IDX_K16，B 类），200K plain −0.27 ms。
+- [HX54](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx54/README.md) / [HX54b](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx54b/README.md)：200K 回答 decode 快 2–4%，短上下文判据没过，HOLD。
+- [推断] 宽度 8 verify 的剩余项大多已接近各自的字节下限：专家约为下限的 0.83 TB/s，HC dz 约 0.76 TB/s。
+- 下一步：
+  1. 冷 prefill（16.1 s → 11 s）：重算 200K 分类时间线（窗口 31 之后有 PF_F16S、DENSE_Q6 等改动），按 B 类候选排序：稠密改格式、GDN 分块。
+  2. 200K 的 `astral_q4_idx_topk_merge`：每行 1 个 block，每次 14 µs，10 层共 0.14 ms；先测能否多 block 并行。
+
 **v3.0.447 的结果：**
 - [ncu12](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/ncu12/README.md)：`astral_gemv_q6_mma` 有 66 个寄存器，occupancy 49%，可调度 warp 0.61（1 token GEMV 分别为 40、80%、2.94）。
 - [窗口 58](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w58/README.md)：压寄存器后更慢，NO_GO。q6_mma 暂停改动。

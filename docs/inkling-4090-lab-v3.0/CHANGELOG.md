@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.448 · 2026-12-15
+
+- L4 窗口 59（q4_l4_w59.sh，fork 427567e）：ASTRAL_Q4_IDX_K16，索引 block 键改成 f16。HX54（q4_hux54_gate.sh）和 HX54b（q4_hux54b_gate.sh）都是 HOLD，生产文件不变。
+
 ## v3.0.447 · 2026-12-15
 
 - L4 ncu12（q4_l4_ncu12.sh）：6 位稠密 GEMV 的 ncu。窗口 58（q4_l4_w58.sh，d956f16 未推送）：ASTRAL_Q4_Q6MMA_LB，NO_GO。
