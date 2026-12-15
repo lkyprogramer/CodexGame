@@ -206,6 +206,15 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.440 的结果：**
+- [LP-5](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/lp5/README.md)：suffix 草稿在文档复述类提示上的事后最优上限可观（+11 到 +44%），但按匹配长度门控、或在一致时延长，可实现的收益都在 ±6% 内，对话类为 0。DEFERRED，等有带提示 id 的真实 pi 轨迹再说。
+- 主机往返复核：200K 每轮非 kernel 时间约 0.13 ms（1.6%），decode 已基本是设备时间。
+- 目前 decode 的剩余空间都在 kernel 里：宽 verify 的 HC 与稠密（宽度 8 超出字节下限约 2.2 ms），以及冷 prefill（16.1 s，退出线 11 s）。
+- 下一步：
+  1. IQ3_XXS 专家补 dq3 写法（A 类，宽度 8 约 −0.05 ms）。
+  2. 宽 verify 的 HC：写小 t 专用的张量核 kernel（B 类，宽度 8 上限约 −0.5 ms），先做微基准，有收益再立门。
+  3. 冷 prefill：GDN 分块与稠密格式（B 类），先重算 200K 分类时间线上的上限。
+
 **v3.0.439 的结果：**
 - record 直写经 [HX48](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx48/README.md) 上线：每轮 decode −1.0%，444 个请求输出全同。
 - 加上 v3.0.438 的 SNAP_BATCH，200K 服务端每轮从 8.33 ms 降到约 8.10 ms。

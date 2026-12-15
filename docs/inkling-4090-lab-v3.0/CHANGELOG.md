@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.440 · 2026-12-15
+
+- LP-5 离线评估（lp5_oracle.py，CPU）：suffix / prompt-lookup 草稿的上限与成本模型，DEFERRED；复核 spec 每轮的主机往返。
+
 ## v3.0.439 · 2026-12-15
 
 - HX48（q4_hux48_gate.sh）通过，record 直写 ASTRAL_Q4_REC_DIRECT 上线（q4_deploy_hx48.sh，fork 87031fb）。
