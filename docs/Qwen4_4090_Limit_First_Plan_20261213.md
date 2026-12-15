@@ -206,6 +206,16 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.445 的结果：**
+- HC dz 投影走张量核（[窗口 54](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w54/README.md)）：宽度 8 −0.30 ms。[HX53](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx53/README.md)（B 类）DEPLOY：配对 spec decode ms/token −2.7%。
+- v3.0.442–445 累计：宽度 8 verify 200K 11.25 → 9.77 ms（−13%），8K 10.76 → 9.25 ms；退出线 7.47 ms。
+- 部署文件已更新（fork 4fdf4bf），生产停机。
+- 下一步：
+  1. 重测宽度 8 分类（窗口 55），按剩余量排序。
+  2. 专家（宽度 8 约 3.2 ms，最大的一类）：比较 dq3 多 token 路径与字节下限。
+  3. 注意力 / 索引（200K 宽度 8 约 1.2 ms）。
+  4. 冷 prefill。
+
 **v3.0.444 的结果：**
 - HC mix 走张量核（[窗口 53](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w53/README.md)）：宽度 8 −0.52 ms。[HX52](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx52/README.md)（B 类）DEPLOY：配对 spec decode ms/token −6.0%，200K 服务端每轮 8.09 → 7.78 ms。
 - v3.0.442–444 三步累计：宽度 8 verify 200K 11.25 → 10.06 ms，8K 10.76 → 9.53 ms；退出线 7.47 ms。

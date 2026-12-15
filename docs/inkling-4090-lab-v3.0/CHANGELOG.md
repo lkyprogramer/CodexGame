@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.445 · 2026-12-15
+
+- L4 窗口 54（q4_l4_w54.sh，fork 4fdf4bf）：宽 verify 的 HC dz 投影走张量核 ASTRAL_Q4_BF16_TC_MIN；HX53（q4_hux53_gate.sh，B 类）通过，部署文件（q4_deploy_hx53.sh），生产保持停机。
+
 ## v3.0.444 · 2026-12-15
 
 - L4 窗口 53（q4_l4_w53.sh，fork 70f425a）：宽 verify 的 HC mix 走张量核 ASTRAL_Q4_HC_MIX_TC；HX52（q4_hux52_gate.sh，B 类）通过，部署文件（q4_deploy_hx52.sh），生产保持停机。
