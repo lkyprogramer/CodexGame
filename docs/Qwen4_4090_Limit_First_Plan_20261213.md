@@ -206,6 +206,18 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.441 的结果：**
+- IQ3_XXS 的 dq3 写法（[窗口 49](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w49/README.md)）字节相同，但 [HX49](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/hx49/README.md) 每轮 1.004，HOLD。
+- A 类 decode 小项到此基本做完。当前生产（v3.0.439）200K 服务端每轮约 8.0–8.1 ms；真实流量中 ≤ 8K 提示约 6 token/轮，宽 verify 占主导。
+- 剩余空间（窗口 32 的分类，之后稠密改 6 位、专家改 dq3）：
+  - 宽度 8 的 verify：稠密约 2.7 ms、HC 2.27 ms，超出字节下限合计约 2 ms；
+  - 冷 prefill：16.1 s，退出线 11 s。
+  - 两项都要放宽 spec == plain（B 类），要过质量门。
+- 建议顺序：
+  1. 宽 verify 的稠密走张量核（B 类）。现有 `launch_tf32` 只支持 BF16 / Q8_0，6 位打包的稠密要先补解包或专用 kernel。先用微基准测宽度 4–8 的收益，宽度 8 能省 ≥ 0.5 ms 再接进 verify 并立 B 类门。
+  2. 宽 verify 的 HC：写小 t 专用的张量核 kernel，上限约 −0.5 ms。
+  3. 冷 prefill：重算 200K 分类时间线上 GDN 分块与稠密格式的上限。
+
 **v3.0.440 的结果：**
 - [LP-5](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/lp5/README.md)：suffix 草稿在文档复述类提示上的事后最优上限可观（+11 到 +44%），但按匹配长度门控、或在一致时延长，可实现的收益都在 ±6% 内，对话类为 0。DEFERRED，等有带提示 id 的真实 pi 轨迹再说。
 - 主机往返复核：200K 每轮非 kernel 时间约 0.13 ms（1.6%），decode 已基本是设备时间。

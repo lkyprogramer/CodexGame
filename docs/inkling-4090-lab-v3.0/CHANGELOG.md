@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.441 · 2026-12-15
+
+- L4 窗口 49（q4_l4_w49.sh，fork d1963e9）：IQ3_XXS 专家 dq3 ASTRAL_Q4_IQ_DQ3X；HX49（q4_hux49_gate.sh）HOLD，q4_deploy_hx49.sh 未执行。
+
 ## v3.0.440 · 2026-12-15
 
 - LP-5 离线评估（lp5_oracle.py，CPU）：suffix / prompt-lookup 草稿的上限与成本模型，DEFERRED；复核 spec 每轮的主机往返。
