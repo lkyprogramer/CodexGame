@@ -49,7 +49,7 @@ def bucket(ctx):
 
 vt = collections.defaultdict(list)
 for d in reqs:
-    for c0, dr, acc, kept, pu, vu in (d.get("round_log") or [])[1:]:
+    for c0, dr, acc, kept, pu, vu, *_ in (d.get("round_log") or [])[1:]:
         vt[(bucket(c0), len(dr) + 1)].append(vu)
 VT = {k: statistics.median(v) for k, v in vt.items() if len(v) >= 5}
 
@@ -124,7 +124,7 @@ for i, d in enumerate(reqs):
     out, prompt, rl = d["tokens"] or [], d.get("prompt") or [], d.get("round_log") or []
     tier = label[i].split(".")[0]
     P = len(prompt)
-    for c0, dr, acc, kept, pu, vu in rl:
+    for c0, dr, acc, kept, pu, vu, *_ in rl:
         k = c0 - P
         if k + 1 + acc <= len(out) and out[k + 1:k + 1 + acc] != dr[:acc]:
             mism += 1

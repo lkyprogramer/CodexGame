@@ -206,6 +206,25 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.455：A 生效；P0 lookup 原型 decode 稳定 +7–8%，第二档墙钟 +3.8–3.9%，落在门槛边缘，已部署文件；核查 GPT 的 Nefon 对照文档（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_p0_20261216/README.md)、[Nefon 核查](inkling-4090-lab-v3.0/tools/q4/results/q4_p0_20261216/nefon_review.md)）：**
+- **A**：[事实] 生产用的 pi（`~/pi/agent-dir`）在 high / xhigh / off 三档都发送 temperature 1、top_p 0.95、top_k 20，抓包验证；有备份，可撤回。
+- **P0**：
+  - [事实] fork 009a130 新增 `ASTRAL_Q4_LOOKUP=<n>`，默认关闭。在 anchor 处取最后 n 个 token 此前最近一次出现之后的最多 7 个 token，替代 DFlash2 的提案；采样轮保持目标分布。fmt / clippy / 12 个单测全部通过。
+  - [事实] 离线扫参：最短提案长度对结果没有影响；按匹配长度收窄宽度的策略都不如"命中就给满 7 个"。取 n = 8。
+  - [事实] 同一二进制只切换开关，三组 A/B（greedy 第二档 ×3、采样两档 ×3、采样第二档 ×5 先开后关）：
+    - 第二档 decode 每 token +8.3% / +7.1% / +7.3%；
+    - 墙钟按等量输出折算 +4.8% / +3.1% / +3.8%，合计 +3.8%（原始值 +3.9%）；
+    - 0 失败，检查全部通过，首 token 时间不变；
+    - 128K 及以上只有 +0.2–1.8%，16–128K 为 +13–55%。
+  - [推断] 墙钟落在预设门槛（≥ +4%）边缘，差距在噪声范围内。decode 提速稳健，副作用为零，所以按授权部署，生产保持停机。
+  - [事实] 部署与冒烟：生产文件为 009a130 加 `ASTRAL_Q4_LOOKUP=8`；用部署后的文件在实验室端口冒烟通过。回滚：`cp bin/astral.4fdf4bf0 bin/astral; cp run.sh.pre-p0-20261216 run.sh; cp IDENTITY.json.pre-p0-20261216 IDENTITY.json`。
+- **GPT 12-16 Nefon 对照文档**：
+  - [事实] 工具参数正文截断属实：Python 逐行移植复现，8 例中 4 例被静默改写。发布方的 `qwen4_detector.py` 也是"取第一个闭合标签"，所以是格式层面的歧义，不是 Astral 的回归。生产与实验室共 1,774 个工具调用中出现 0 次。
+  - 外部 15 条声明：9 条成立，5 条需要更正，1 条只能部分核实。我方数字全部复算成立。PHOTON 的 0.71% 上界只对应 16,384 门槛；按代码默认的 8192 门槛，上界为 6.3%。
+- **下一步（建议）**：
+  - 工具参数边界补丁（CPU-only，排在 P0 之后）：歧义时拒绝，未声明的键使调用无效；
+  - 恢复生产仍由用户决定，恢复时照常运行 prod_check。
+
 **v3.0.454：pi 验收采集给 P0 / P1 / P2 排序（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_pa_20261216/README.md)、[greedy 对采样](inkling-4090-lab-v3.0/tools/q4/results/q4_pa_20261216/compare_r2_r3.txt)）：**
 - **采集方式**：
   - 实验室日志开关 `ASTRAL_REQUEST_LOG_ROUNDS=1` 在 fork e9619d0，默认关闭，生产不开。

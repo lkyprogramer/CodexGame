@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.455 · 2026-12-16
+
+- A：pa_pi_release_sampling.py 给生产 pi 的 agent dir 加发布方推荐的采样参数（有备份，--revert 可撤回），pa_capture_check.py 抓包验证。P0：fork 009a130 新增 ASTRAL_Q4_LOOKUP；离线扫参脚本 pa_lookup_sweep.py、pa_lookup_sweep2.py；A/B 脚本 q4_pa_run_v4.sh、q4_pa_ab_chain.sh、q4_pa_ab_chain2.sh，分析脚本 pa_ab.py、pa_ttft.py、pa_vacc.py；pa_analyze.py 兼容 7 元素的 round log；部署 q4_deploy_p0.sh（只改文件，生产停机），冒烟 q4_p0_smoke.sh。GPT Nefon 对照文档的核查脚本：parse_call_port.py、pa_toolscan.py。回执见 results/q4_p0_20261216/。
+
 ## v3.0.454 · 2026-12-16
 
 - pi 验收采集：fork e9619d0 新增实验室日志开关 ASTRAL_REQUEST_LOG_ROUNDS，构建与预检见 q4_pa_build.sh；采集脚本 q4_pa_run.sh、q4_pa_run_v2.sh、q4_pa_run_v3.sh；夹具 pa_fixtures.py；采样版 pi 配置 pa_pi_sampled.py；分析脚本 pa_analyze.py、pa_compare.py；诊断脚本 pa_loopstat.py、pa_sess.py、pa_prodloop.py。三轮回执见 results/q4_pa_20261216/。
