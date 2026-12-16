@@ -40,7 +40,9 @@ GEN_VERSION = "e1.0"
 SUFFIX = "\n\nGive your final answer on the last line of your reply, in exactly this form:\nANSWER: <value>"
 DEV_SEED_MAX = 999
 HELDOUT_SEED_MIN = 100000
-DEPTH_RANGE = {"F1.perm": (4, 64), "F1.reg": (4, 64), "F2": (2, 10), "F3": (1, 8), "NEG": (1, 1)}
+# Q0 (v3.0.450): the ranges were widened for the Q-phase calibration (F1 to 256, F2 to 32, F3 to 24) and F3 accepts longer
+# answers; items at the old depths are unchanged (GOLDEN_SHA256 and the gate builds' sha256 still hold), so GEN_VERSION stays.
+DEPTH_RANGE = {"F1.perm": (4, 256), "F1.reg": (4, 256), "F2": (2, 32), "F3": (1, 24), "NEG": (1, 1)}
 DEFAULT_DEPTHS = {"F1.perm": [4, 8, 16, 32, 64], "F1.reg": [4, 8, 16, 32, 64], "F2": [2, 4, 6, 8, 10],
                   "F3": [1, 2, 4, 6, 8], "NEG": [1]}
 FAMILY_TASKS = {"F1": ["F1.perm", "F1.reg"], "F2": ["F2"], "F3": ["F3"], "NEG": ["NEG"]}
@@ -583,9 +585,9 @@ def _f3_ok(v):
     if isinstance(v, int):
         return 0 <= v <= 999
     if isinstance(v, list):
-        return 1 <= len(v) <= 12 and all(isinstance(x, int) and not isinstance(x, bool) for x in v)
+        return 1 <= len(v) <= 24 and all(isinstance(x, int) and not isinstance(x, bool) for x in v)
     if isinstance(v, str):
-        return 2 <= len(v) <= 16 and v.isalpha() and v.islower()
+        return 2 <= len(v) <= 32 and v.isalpha() and v.islower()
     return False
 
 
@@ -689,6 +691,76 @@ def gen_neg(seed, depth):
 
 
 GENERATORS = {"F1.perm": gen_f1_perm, "F1.reg": gen_f1_reg, "F2": gen_f2, "F3": gen_f3, "NEG": gen_neg}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# F2c (Q1 causal controls, v3.0.450): three questions on the same F2 table (gen_f2(seed, depth)'s rows and chain):
+#   chain  the F2 question itself: depth hops, each from the entity the previous one reached (composition)
+#   last   only the chain's final hop, from its true penultimate entity (the hop alone is doable)
+#   indep  the same depth rows, each subject given, every object asked (as many lookups, no dependence)
+
+def _f2c_parts(seed, depth):
+    base = gen_f2(seed, depth)
+    p = base["prompt"]
+    intro, table_text = p.split("\n\n")[:2]
+    table = {}
+    for line in table_text.split("\n"):
+        s, rel, o = line.split(" | ")
+        table[(s, rel)] = o
+    start = re.search(r"^Start from (.+) and follow these relations in order:$", p, re.M).group(1)
+    rels = re.findall(r"^\d+\. (.+)$", p, re.M)
+    chain = [start]
+    for rel in rels:
+        chain.append(table[(chain[-1], rel)])
+    if chain[-1] != base["answer"] or len(rels) != depth:
+        raise RuntimeError("F2c: chain does not match F2")
+    return base, intro, table_text, rels, chain
+
+
+def _f2c_gen(variant):
+    task = "F2c." + variant
+
+    def gen(seed, depth):
+        _check(task, seed, depth)
+        base, intro, table_text, rels, chain = _f2c_parts(seed, depth)
+        traps = dict(base["meta"]["traps"])
+        if variant == "chain":
+            body = base["prompt"][:-len(SUFFIX)]
+            answer, atype = chain[-1], "str"
+        elif variant == "last":
+            body = ("%s\n\n%s\n\nStart from %s and follow these relations in order:\n1. %s\n\n"
+                    "Find the row whose subject is the current entity and whose relation is the given one; its object is "
+                    "the entity you reach. Which entity do you reach? Give its exact name."
+                    % (intro, table_text, chain[-2], rels[-1]))
+            answer, atype = chain[-1], "str"
+        else:
+            body = ("%s\n\n%s\n\nAnswer each lookup below independently: for each line \"subject | relation\", find "
+                    "the row with that subject and relation and give its object.\n%s\n\n"
+                    "Give the %d objects in this order as a comma-separated list in square brackets (exact names)."
+                    % (intro, table_text, "\n".join("%d. %s | %s" % (i + 1, chain[i], rel) for i, rel in enumerate(rels)),
+                       depth))
+            answer, atype = chain[1:], "list_str"
+            traps = {"last_" + k: chain[1:-1] + [v] for k, v in traps.items()}
+            traps["shifted"] = chain[:-1]
+        return _item(task, seed, depth, body, answer, atype, traps, variant=variant, n_rows=base["meta"]["n_rows"])
+
+    return gen
+
+
+def _solve_f2c_indep(prompt):
+    table = {}
+    for line in prompt.split("\n\n")[1].split("\n"):
+        s, rel, o = line.split(" | ")
+        table[(s, rel)] = o
+    qs = re.findall(r"^\d+\. (.+) \| (.+)$", prompt.split("\n\n")[2], re.M)
+    return [table[(s, rel)] for s, rel in qs]
+
+
+for _v in ("chain", "last", "indep"):
+    GENERATORS["F2c." + _v] = _f2c_gen(_v)
+    DEPTH_RANGE["F2c." + _v] = (2, 6)
+    DEFAULT_DEPTHS["F2c." + _v] = [2, 3, 4]
+FAMILY_TASKS["F2c"] = ["F2c.chain", "F2c.last", "F2c.indep"]
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1025,9 +1097,11 @@ def _solve_neg(prompt):
     return None  # knowledge items: no independent solver
 
 
-_SOLVERS = {"F1.perm": _solve_perm, "F1.reg": _solve_reg, "F2": _solve_f2, "F3": _solve_f3, "NEG": _solve_neg}
-_SELFTEST_DEPTHS = {"F1.perm": (4, 8, 16, 32, 64), "F1.reg": (4, 8, 16, 32, 64), "F2": (2, 3, 5, 7, 10),
-                    "F3": (1, 2, 3, 4, 6, 8), "NEG": (1,)}
+_SOLVERS = {"F1.perm": _solve_perm, "F1.reg": _solve_reg, "F2": _solve_f2, "F3": _solve_f3, "NEG": _solve_neg,
+            "F2c.chain": _solve_f2, "F2c.last": _solve_f2, "F2c.indep": _solve_f2c_indep}
+_SELFTEST_DEPTHS = {"F1.perm": (4, 8, 16, 32, 64, 128, 256), "F1.reg": (4, 8, 16, 32, 64, 128, 256),
+                    "F2": (2, 3, 5, 7, 10, 18, 32), "F3": (1, 2, 3, 4, 6, 8, 12, 16, 24), "NEG": (1,),
+                    "F2c.chain": (2, 3, 4, 6), "F2c.last": (2, 3, 4, 6), "F2c.indep": (2, 3, 4, 6)}
 _SELFTEST_SEEDS = range(50)
 
 
@@ -1081,10 +1155,18 @@ def _canon(item):
     return json.dumps(item, ensure_ascii=False, sort_keys=True)
 
 
-def _golden_items():
+# The e1.0 ranges: GOLDEN_SHA256 pins items at these depths (unchanged by the Q0 widening); GOLDEN_WIDE_SHA256 pins the
+# widened ones.
+_GOLDEN_RANGE = {"F1.perm": (4, 64), "F1.reg": (4, 64), "F2": (2, 10), "F3": (1, 8), "NEG": (1, 1)}
+GOLDEN_WIDE_SHA256 = '9b7d3f4683b16a10040794845c5bf68e3d81d20bb44c84961e75aebff666849f'
+GOLDEN_F2C_SHA256 = '643a5d674cf8ee5f2402abf376b5a09787c7bdb99a537a062c12ae80a6f6384b'
+
+
+def _golden_items(ranges=None):
     items = []
-    for task in GENERATORS:
-        lo, hi = DEPTH_RANGE[task]
+    ranges = ranges or _GOLDEN_RANGE
+    for task in ranges:
+        lo, hi = ranges[task]
         for d in sorted({lo, (lo + hi) // 2, hi}):
             for s in (0, 1, 2, DEV_SEED_MAX, HELDOUT_SEED_MIN):
                 items.append(GENERATORS[task](s, d))
@@ -1128,7 +1210,7 @@ def selftest():
                 chars.append(len(it["prompt"]))
                 m = it["meta"]
                 work.append({"F1.perm": d, "F1.reg": d - m.get("n_skipped", 0), "F2": m.get("n_rows", 0),
-                             "F3": m.get("exec_steps", 0), "NEG": 0}[task])
+                             "F3": m.get("exec_steps", 0), "NEG": 0}.get(task, m.get("n_rows", 0)))
                 traps_n += len(m["traps"])
                 wrong_n += len(wrongs)
                 n_items += 1
@@ -1149,6 +1231,18 @@ def selftest():
     else:
         assert digest == GOLDEN_SHA256, "golden digest changed: %s != %s" % (digest, GOLDEN_SHA256)
         print("golden: ok")
+    wide = items_full_hash(_golden_items({t: DEPTH_RANGE[t] for t in _GOLDEN_RANGE}))
+    f2c = items_full_hash(_golden_items({t: DEPTH_RANGE[t] for t in FAMILY_TASKS["F2c"]}))
+    if GOLDEN_F2C_SHA256 is None:
+        print("golden F2c: not pinned yet (set GOLDEN_F2C_SHA256 = %r)" % f2c)
+    else:
+        assert f2c == GOLDEN_F2C_SHA256, "golden F2c digest changed: %s != %s" % (f2c, GOLDEN_F2C_SHA256)
+        print("golden F2c: ok")
+    if GOLDEN_WIDE_SHA256 is None:
+        print("golden wide: not pinned yet (set GOLDEN_WIDE_SHA256 = %r)" % wide)
+    else:
+        assert wide == GOLDEN_WIDE_SHA256, "golden wide digest changed: %s != %s" % (wide, GOLDEN_WIDE_SHA256)
+        print("golden wide: ok")
     print("selftest OK: %d items, %d gradings, %.1f s" % (n_items, n_grades, time.time() - t0))
 
 
