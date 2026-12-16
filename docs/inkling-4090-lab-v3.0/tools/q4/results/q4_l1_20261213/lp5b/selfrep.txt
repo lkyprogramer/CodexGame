@@ -1,0 +1,29 @@
+bucket (output tokens) | requests | tokens | DFlash2 tok/round | ms/round | gate n>=G: cover a>=8, cover a>=16, optimistic rounds saved
+1-256 | 344 | 34869 | 3.81 | 10.89 | G4: 3.7%, 1.1%, 2.1%; G8: 1.9%, 0.5%, 1.0%; G16: 0.4%, 0.2%, 0.3%
+257-1024 | 273 | 150384 | 5.67 | 11.69 | G4: 14.5%, 5.3%, 7.4%; G8: 8.2%, 3.5%, 4.3%; G16: 3.2%, 1.6%, 1.7%
+1025-4096 | 222 | 469941 | 6.04 | 12.01 | G4: 26.2%, 11.7%, 12.9%; G8: 18.1%, 9.1%, 8.9%; G16: 8.8%, 4.8%, 4.2%
+all | 839 | 655194 | 5.77 | 11.85 | G4: 22.4%, 9.6%, 10.7%; G8: 15.0%, 7.4%, 7.2%; G16: 7.0%, 3.8%, 3.3%
+finish=length | 54 | 75804 | 5.93 | 12.12 | G4: 27.1%, 9.5%, 13.4%; G8: 18.4%, 7.4%, 9.1%; G16: 7.4%, 4.2%, 3.8%
+finish=length,1-256 | 36 | 2076 | 3.20 | 9.20 | G4: 0.0%, 0.0%, 0.0%; G8: 0.0%, 0.0%, 0.0%; G16: 0.0%, 0.0%, 0.0%
+finish=length,1025-4096 | 18 | 73728 | 6.08 | 12.28 | G4: 27.9%, 9.7%, 14.1%; G8: 19.0%, 7.6%, 9.6%; G16: 7.6%, 4.3%, 4.0%
+finish=stop | 785 | 579390 | 5.75 | 11.81 | G4: 21.7%, 9.7%, 10.4%; G8: 14.5%, 7.4%, 6.9%; G16: 7.0%, 3.8%, 3.2%
+finish=stop,1-256 | 308 | 32793 | 3.86 | 11.02 | G4: 4.0%, 1.2%, 2.2%; G8: 2.0%, 0.6%, 1.1%; G16: 0.4%, 0.2%, 0.3%
+finish=stop,1025-4096 | 204 | 396213 | 6.03 | 11.96 | G4: 25.9%, 12.0%, 12.6%; G8: 18.0%, 9.4%, 8.7%; G16: 9.0%, 4.9%, 4.2%
+finish=stop,257-1024 | 273 | 150384 | 5.67 | 11.69 | G4: 14.5%, 5.3%, 7.4%; G8: 8.2%, 3.5%, 4.3%; G16: 3.2%, 1.6%, 1.7%
+mode=spec | 619 | 419388 | 5.74 | 11.72 | G4: 26.7%, 12.9%, 12.7%; G8: 18.7%, 10.1%, 8.9%; G16: 9.6%, 5.6%, 4.4%
+mode=spec-sampled | 220 | 235806 | 5.84 | 12.08 | G4: 14.7%, 3.9%, 7.1%; G8: 8.4%, 2.6%, 4.1%; G16: 2.5%, 0.8%, 1.2%
+
+policy (no hindsight, failures charged): bucket | gate n>=G cap C: decode ms change vs the measured DFlash2 rounds (DFlash2 at its average rate on the other tokens); tokens per lookup round; lookup rounds that accepted 0
+1-256 | G8 C8: +0.1%, 4.41 tok/round, fail 17%; G8 C16: +1.2%, 5.22 tok/round, fail 18%; G16 C8: -0.1%, 5.23 tok/round, fail 4%; G16 C16: +0.2%, 5.63 tok/round, fail 6%
+257-1024 | G8 C8: +4.0%, 4.68 tok/round, fail 19%; G8 C16: +10.5%, 5.46 tok/round, fail 20%; G16 C8: +0.3%, 5.52 tok/round, fail 15%; G16 C16: +1.4%, 7.07 tok/round, fail 15%
+1025-4096 | G8 C8: +8.5%, 4.95 tok/round, fail 19%; G8 C16: +20.3%, 5.91 tok/round, fail 20%; G16 C8: +1.2%, 5.89 tok/round, fail 11%; G16 C16: +3.6%, 7.66 tok/round, fail 12%
+all | G8 C8: +6.8%, 4.91 tok/round, fail 19%; G8 C16: +16.6%, 5.84 tok/round, fail 20%; G16 C8: +0.9%, 5.84 tok/round, fail 11%; G16 C16: +2.8%, 7.58 tok/round, fail 12%
+finish=length | G8 C8: +10.4%, 4.74 tok/round, fail 23%; G8 C16: +25.3%, 5.50 tok/round, fail 23%; G16 C8: +0.9%, 5.62 tok/round, fail 10%; G16 C16: +4.2%, 6.71 tok/round, fail 10%
+finish=length,1-256 | G8 C8: +0.0%, 0.00 tok/round, fail 0%; G8 C16: +0.0%, 0.00 tok/round, fail 0%; G16 C8: +0.0%, 0.00 tok/round, fail 0%; G16 C16: +0.0%, 0.00 tok/round, fail 0%
+finish=length,1025-4096 | G8 C8: +10.8%, 4.74 tok/round, fail 23%; G8 C16: +26.3%, 5.50 tok/round, fail 23%; G16 C8: +1.0%, 5.62 tok/round, fail 10%; G16 C16: +4.3%, 6.71 tok/round, fail 10%
+finish=stop | G8 C8: +6.4%, 4.94 tok/round, fail 18%; G8 C16: +15.5%, 5.91 tok/round, fail 19%; G16 C8: +0.9%, 5.89 tok/round, fail 11%; G16 C16: +2.6%, 7.80 tok/round, fail 13%
+finish=stop,1-256 | G8 C8: +0.1%, 4.41 tok/round, fail 17%; G8 C16: +1.2%, 5.22 tok/round, fail 18%; G16 C8: -0.1%, 5.23 tok/round, fail 4%; G16 C16: +0.2%, 5.63 tok/round, fail 6%
+finish=stop,1025-4096 | G8 C8: +8.0%, 5.00 tok/round, fail 18%; G8 C16: +19.1%, 6.01 tok/round, fail 19%; G16 C8: +1.2%, 5.96 tok/round, fail 11%; G16 C16: +3.4%, 7.93 tok/round, fail 12%
+finish=stop,257-1024 | G8 C8: +4.0%, 4.68 tok/round, fail 19%; G8 C16: +10.5%, 5.46 tok/round, fail 20%; G16 C8: +0.3%, 5.52 tok/round, fail 15%; G16 C16: +1.4%, 7.07 tok/round, fail 15%
+mode=spec | G8 C8: +5.4%, 5.29 tok/round, fail 15%; G8 C16: +14.4%, 6.48 tok/round, fail 16%; G16 C8: +0.6%, 6.12 tok/round, fail 10%; G16 C16: +2.7%, 8.09 tok/round, fail 11%
+mode=spec-sampled | G8 C8: +9.4%, 4.06 tok/round, fail 27%; G8 C16: +20.5%, 4.54 tok/round, fail 28%; G16 C8: +1.3%, 4.73 tok/round, fail 17%; G16 C16: +3.1%, 5.70 tok/round, fail 16%

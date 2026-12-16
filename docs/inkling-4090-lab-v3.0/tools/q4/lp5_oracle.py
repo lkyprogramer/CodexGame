@@ -6,7 +6,11 @@ their most recent earlier occurrence, and proposes the tokens that followed (at 
 the real output after the anchor (positions past the end of the output are censored: the count stops there). Per prompt: DFlash2
 tokens per round, lookup hit rounds (n >= 4), rounds where a_S > a_D, and the oracle tokens per round with max(a_D, a_S) at each
 DFlash2 round (an upper bound: it keeps DFlash2's round boundaries and picks the better source with hindsight).
-usage: lp5_oracle.py <spec.json>:<prompt.ids> ..."""
+v3.0.452 fix: every output position before the anchor is indexed before the lookup (v3.0.440 indexed only the anchors, so
+matches whose earlier occurrence ended on a token accepted between two anchors were missed); --anchor-only keeps the old
+indexing for comparison. --selftest runs a CPU counter-example that the old indexing misses. Also v3.0.452: replacing a
+DFlash2 round by the lookup is charged the verify width of the proposal's real length, not always the cap.
+usage: lp5_oracle.py [--anchor-only] <spec.json>:<prompt.ids> ... | lp5_oracle.py --selftest"""
 import json
 import sys
 
@@ -20,16 +24,15 @@ def load_ids(p):
     return [int(x) for x in t if x.lstrip("-").isdigit()]
 
 
-def run(js, ids):
-    d = json.load(open(js))
-    s = d["spec"]
-    prompt = load_ids(ids)
-    if "tokens" not in s:
-        return "%s: no spec tokens, skipped" % js.split("/")[-1]
-    out = s["tokens"]
-    P = s["rounds"][0]["pos"]
-    if P != len(prompt):
-        return "%s: prompt length %d != first round pos %d, skipped" % (js, len(prompt), P)
+CAPS = (8, 16)
+ANCHOR_ONLY = False
+
+
+def lookups(prompt, out, rounds, cap, anchor_only=False):
+    """Per DFlash2 round: (n, proposal) for the longest n in NS whose last n context tokens (prompt + output up to and
+    including the anchor) occurred earlier, taken at the most recent earlier occurrence, proposal = up to cap tokens that
+    followed it; (0, []) without a match. anchor_only reproduces v3.0.440, which indexed only the anchor positions."""
+    P = len(prompt)
     ctx = list(prompt)
     idx = {n: {} for n in NS}
 
@@ -40,15 +43,17 @@ def run(js, ids):
 
     for i in range(len(ctx)):
         add(i)
-    res = {8: [], 16: []}
-    ctx_prop = {}
-    a_d, hits = [], 0
-    for r in s["rounds"]:
+    done = len(ctx)  # positions below this are indexed
+    res = []
+    for r in rounds:
         k = r["pos"] - P  # index of the anchor in out
         while len(ctx) < P + k + 1:
             ctx.append(out[len(ctx) - P])
-        # the newest n-grams must not match themselves: look up before adding the anchor's n-grams
         end = len(ctx) - 1
+        if not anchor_only:
+            for i in range(done, end):  # the tokens accepted since the last anchor
+                add(i)
+        # the newest n-grams must not match themselves: look up before adding the anchor's n-grams
         best = None
         for n in NS:
             if end + 1 < n:
@@ -57,22 +62,57 @@ def run(js, ids):
             if j is not None and j < end and ctx[j + 1 - n:j + 1] == ctx[end + 1 - n:end + 1]:
                 best = (n, j)
                 break
+        res.append((best[0], ctx[best[1] + 1:best[1] + 1 + cap]) if best else (0, []))
+        add(end)
+        done = end + 1
+    return res
+
+
+def selftest():
+    """A counter-example: the output repeats a 10-token run X whose first copy lies between two anchors. At the round whose
+    anchor ends the fourth token of the second copy, the lookup must find the first copy (n = 4) and propose the rest of X."""
+    prompt = list(range(100, 132))
+    X = list(range(1, 11))
+    out = [50, 51] + X + [60, 61, 62] + X + [70, 71]
+    # anchors: 50 (0), then a round accepting 11 tokens lands on X[9] (11), then 61 (13), 62 (14), then X[3] of the 2nd copy (18)
+    rounds = [{"pos": len(prompt) + k, "accepted": 0, "drafts": []} for k in (0, 11, 13, 14, 18)]
+    new = lookups(prompt, out, rounds, 16)
+    old = lookups(prompt, out, rounds, 16, anchor_only=True)
+    want = X[4:]
+    ok = new[4][0] >= 4 and new[4][1][:len(want)] == want and old[4][0] < 4
+    print("selftest %s: fixed (n=%d, proposal %s); anchor-only (n=%d)" % ("ok" if ok else "FAILED", new[4][0], new[4][1][:6],
+                                                                           old[4][0]))
+    return ok
+
+
+def run(js, ids):
+    d = json.load(open(js))
+    s = d["spec"]
+    prompt = load_ids(ids)
+    if "tokens" not in s:
+        return "%s: no spec tokens, skipped" % js.split("/")[-1]
+    out = s["tokens"]
+    P = s["rounds"][0]["pos"]
+    if P != len(prompt):
+        return "%s: prompt length %d != first round pos %d, skipped" % (js, len(prompt), P)
+    looks = lookups(prompt, out, s["rounds"], max(CAPS), ANCHOR_ONLY)
+    res = {cap: [] for cap in CAPS}
+    ctx_prop = {}
+    a_d, hits = [], 0
+    for r, (nm, prop) in zip(s["rounds"], looks):
+        k = r["pos"] - P
         fut = out[k + 1:]
         for cap in res:
             a = 0
-            if best and best[0] >= 2:
-                prop = ctx[best[1] + 1:best[1] + 1 + cap]
-                while a < len(prop) and a < len(fut) and prop[a] == fut[a]:
+            if nm >= 2:
+                p = prop[:cap]
+                while a < len(p) and a < len(fut) and p[a] == fut[a]:
                     a += 1
-            res[cap].append((a, best[0] if best else 0))
-            if best:
-                ctx_prop[(r["pos"], cap)] = ctx[best[1] + 1:best[1] + 1 + cap]
-        if best and best[0] >= 4:
+                ctx_prop[(r["pos"], cap)] = p
+            res[cap].append((a, nm))
+        if nm >= 4:
             hits += 1
         a_d.append(r["accepted"])
-        # index everything up to the anchor now
-        for i in range(end, len(ctx)):
-            add(i)
     n = len(a_d)
     # cost model (ms): verify by width from window 45 (production v3.0.436, qwen4-prof); widths above 8 extrapolated at +0.84 ms
     # per row (the w7 -> w8 step); a DFlash2 draft 1.0 ms; a lookup proposal 0.05 ms of host time.
@@ -87,9 +127,9 @@ def run(js, ids):
             ms = tok = 0
             for (a_s, nm), a, w, r in zip(res[cap], a_d, widths, s["rounds"]):
                 if nm >= L:
-                    k = r["pos"] - P
-                    plen = min(cap, max(1, a_s + 1))  # proposal length is unknown here; charge the full cap below
-                    ms += 0.05 + ver(cap + 1); tok += a_s + 1
+                    # v3.0.452: the verify width is the proposal's length (v3.0.440 charged the full cap even when the
+                    # proposal ran into the end of the context and was shorter)
+                    ms += 0.05 + ver(len(ctx_prop[(r["pos"], cap)]) + 1); tok += a_s + 1
                 else:
                     ms += 1.0 + ver(w); tok += a + 1
             lines_c.append("  cost cap %2d, lookup when n >= %2d: %.3f ms/token vs DFlash2 %.3f (%.1f%%)" % (cap, L, ms / tok, base_ms / base_tok, 100 * (ms / tok * base_tok / base_ms - 1)))
@@ -124,6 +164,14 @@ def run(js, ids):
     return "\n".join(lines + lines_c)
 
 
-for a in sys.argv[1:]:
-    js, ids = a.split(":")
-    print(run(js, ids))
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if args == ["--selftest"]:
+        sys.exit(0 if selftest() else 1)
+    if args and args[0] == "--anchor-only":
+        ANCHOR_ONLY = True
+        args = args[1:]
+    print("indexing: %s" % ("anchors only (v3.0.440)" if ANCHOR_ONLY else "every output position (v3.0.452)"))
+    for a in args:
+        js, ids = a.split(":")
+        print(run(js, ids))

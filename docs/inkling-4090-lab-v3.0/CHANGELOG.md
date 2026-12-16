@@ -1,5 +1,10 @@
 # 版本变更
 
+## v3.0.452 · 2026-12-16
+
+- L3 窗口 62（q4_l3_w62.sh，l3_barrier.cu）：持久 kernel 同步与 graph 边界的微基准。窗口 63（q4_l3_w63.sh，l3_crit.py）：部署 decode 每步的设备空闲。L3 去同步部分 NO_GO。
+- LP-5b：lp5_oracle.py 修正只索引 anchor 的问题（用户指出）和替换模式的宽度计价，新增 --anchor-only、--selftest；q4_lp5b.sh 重算旧轨迹；lp5_selfrep.py 统计生产请求日志的输出自重复（只发布聚合数）。LP-5 保持 DEFERRED。
+
 ## v3.0.451 · 2026-12-16
 
 - Q1（q4_q1.sh，合同 v3.0.450）：第一段后无效停止，NO_SIGNAL，v2.2 循环 adapter 线停止。q1_cells.py 的平局比较改为先取 6 位小数（low 段使用前修正，原选择留档）。结果与 Q0b 定标见 results/q4_q_20261216。
