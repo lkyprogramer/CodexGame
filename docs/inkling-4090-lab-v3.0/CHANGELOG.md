@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.454 · 2026-12-16
+
+- pi 验收采集：fork e9619d0 新增实验室日志开关 ASTRAL_REQUEST_LOG_ROUNDS，构建与预检见 q4_pa_build.sh；采集脚本 q4_pa_run.sh、q4_pa_run_v2.sh、q4_pa_run_v3.sh；夹具 pa_fixtures.py；采样版 pi 配置 pa_pi_sampled.py；分析脚本 pa_analyze.py、pa_compare.py；诊断脚本 pa_loopstat.py、pa_sess.py、pa_prodloop.py。三轮回执见 results/q4_pa_20261216/。
+
 ## v3.0.453 · 2026-12-16
 
 - 更正 v3.0.452：lp5_oracle.py 新增 --cap7（API 可 verify 的宽度），lp5_selfrep.py 的策略改用 cap 7、窗口 59 的成本表，并对每一轮都计入 lookup 成本；q4_lp5b.sh 重跑，旧回执逐字节不变，v3.0.452 的真实流量输出保留为 selfrep_v452.txt。窗口 63 查明 0.64 ms 是 qwen4-prof 主机端 argmax 的开销。GPT 复核文档的核实见 results/q4_pa_20261216/memo_review.md。

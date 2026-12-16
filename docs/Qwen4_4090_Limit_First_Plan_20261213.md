@@ -206,6 +206,22 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.454：pi 验收采集给 P0 / P1 / P2 排序（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_pa_20261216/README.md)、[greedy 对采样](inkling-4090-lab-v3.0/tools/q4/results/q4_pa_20261216/compare_r2_r3.txt)）：**
+- **采集方式**：
+  - 实验室日志开关 `ASTRAL_REQUEST_LOG_ROUNDS=1` 在 fork e9619d0，默认关闭，生产不开。
+  - 实验室服务开在 18344 端口，生产保持停机。
+  - pi 1.10.0 由脚本驱动，用公开夹具（CPython 标准库）跑三轮：r1 和 r2 走 greedy（pi 默认），r3 用发布方推荐的采样。共 1,325 个请求、91 个任务。
+  - 第二档实测最长 prompt 为 156.8K。
+- **排序**：
+  1. [事实] **P1 的根因是 pi 默认 greedy**：greedy 下 52 个任务失败 2 个（一个工具调用绕圈 742 次，505.8 s；一个思考写满 32,768），占 r2 wall 的 62%。采样下 39 个任务 0 失败。[推断] 失败数太少，不具统计显著性，但与模型卡"思考模式用采样"的建议一致。采样的代价是单 token decode 慢 11–15%。
+  2. P0 lookup（cap 7，G 8）：按实测轮次回放，引擎 decode 提速 +6.5–6.6%（偏乐观的上限）；第二档 +9–11%，≥ 128K 只有 +3–5%。折算到 wall 约 +5%。
+  3. P2：重算只占服务端计算 token 的 3.1–3.2%，其余都是新内容，所以关闭。prefill 吞吐约 1.2 万 token/s。
+  - 附：xhigh 的 wall 是 high 的 2.1–2.3 倍，两档检查全部通过。
+- **下一步（建议，待用户决定）**：
+  - 先在 pi 的 models.json 里加发布方推荐的 `samplingParams`，只改客户端；
+  - 服务端在没有 temperature 时是否改为采样，会改变所有客户端的 API 行为，交给用户决定；
+  - P0 做主机侧原型，门槛是同一套 pi 任务第二档 wall ≥ +4%。
+
 **v3.0.453：更正 v3.0.452 的两处问题，核实 GPT 的复核文档，下一步做 pi 验收采集（[核实](inkling-4090-lab-v3.0/tools/q4/results/q4_pa_20261216/memo_review.md)、[LP-5b 更正](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/lp5b/README.md)）：**
 - **更正**：
   - [事实] 当前 API session 一轮最多 verify 8 行（草稿块加 anchor），v3.0.452 用的 cap 8 / 16 做不到。按 cap 7 重算：

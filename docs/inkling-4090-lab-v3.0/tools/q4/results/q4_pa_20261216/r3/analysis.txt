@@ -1,0 +1,65 @@
+requests 276 (round records checked against the output: 0 mismatches)
+
+== engine time by task group ==
+a_high   requests  80  max prompt  21369  prefill    6177 ms  decode   82262 ms (93.0% of engine time)  output  30100 tokens, 2.73 ms/token
+a_xhigh  requests  87  max prompt  46100  prefill    7152 ms  decode  188278 ms (96.3% of engine time)  output  69695 tokens, 2.70 ms/token
+b        requests 109  max prompt 155972  prefill   40686 ms  decode   82868 ms (67.1% of engine time)  output  26566 tokens, 3.12 ms/token
+wall vs engine per group (the rest is pi, tools, HTTP and queueing):
+  a_high   wall   100300 ms, engine    88438 ms (88.2%)
+  a_xhigh  wall   209400 ms, engine   195430 ms (93.3%)
+  b        wall   144700 ms, engine   123554 ms (85.4%)
+
+== P2: reuse (groups other than stopped) ==
+prompt tokens 12730658, reused 12181667 (95.7%); prefill 54014 ms
+computed 548991 tokens: new to the server 531945 (96.9%), recomputed although an earlier request held them 17046 (3.1%; of these 2050 were the earlier request's output)
+largest recomputes (tokens, prompt, reuse class, first token ms): 1909 of 18077 rewind 424; 1907 of 1986 cold 195; 1907 of 1986 cold 195; 1907 of 1986 cold 209; 1906 of 1970 cold 200
+  cold                          18 requests, computed   35597 tokens, prefill    3296 ms (6.1% of prefill), first token median 200 ms, max 234 ms
+  continue, computed < 4096    212 requests, computed   70598 tokens, prefill   13350 ms (24.7% of prefill), first token median 48 ms, max 356 ms
+  continue, computed >= 4096    44 requests, computed  437535 tokens, prefill   36864 ms (68.2% of prefill), first token median 856 ms, max 1787 ms
+  rewind                         2 requests, computed    5261 tokens, prefill     504 ms (0.9% of prefill), first token median 257 ms, max 424 ms
+
+== P1: thinking ==
+  a_high   thinking 9859 of 30100 output tokens (32.8%); not closed 0 (finish length 0, 0.0% of decode); closed with empty answer 0; longest thinking 1311
+  a_xhigh  thinking 42241 of 69695 output tokens (60.6%); not closed 0 (finish length 0, 0.0% of decode); closed with empty answer 0; longest thinking 9202
+  b        thinking 7447 of 26566 output tokens (28.0%); not closed 0 (finish length 0, 0.0% of decode); closed with empty answer 0; longest thinking 817
+
+== DFlash2 rounds as served (greedy spec; /spec-sampled marks sampled requests) ==
+  a_high/spec-sampled 16-64K   rounds  2373  tokens/round 3.31  drafts/round 3.92  2.551 ms/token
+  a_high/spec-sampled <16K     rounds  7351  tokens/round 3.00  drafts/round 3.50  2.738 ms/token
+  a_xhigh/spec-sampled 16-64K   rounds 10809  tokens/round 3.12  drafts/round 3.38  2.623 ms/token
+  a_xhigh/spec-sampled <16K     rounds 12290  tokens/round 2.91  drafts/round 3.08  2.736 ms/token
+  b/spec-sampled 16-64K   rounds   772  tokens/round 2.19  drafts/round 2.99  3.758 ms/token
+  b/spec-sampled 64-128K  rounds  2158  tokens/round 2.28  drafts/round 2.84  3.603 ms/token
+  b/spec-sampled <16K     rounds  1859  tokens/round 2.74  drafts/round 3.08  2.939 ms/token
+  b/spec-sampled >=128K   rounds  4825  tokens/round 3.03  drafts/round 3.43  2.824 ms/token
+measured verify ms by context bucket and width (median, rounds after the first):
+  <16K     w1 4.66  w2 5.88  w3 6.73  w4 7.35  w5 7.78  w6 8.21  w7 8.65  w8 8.88
+  16-64K   w1 4.69  w2 5.80  w3 6.73  w4 7.35  w5 7.77  w6 8.23  w7 8.67  w8 8.97
+  64-128K  w1 4.88  w2 6.13  w3 7.00  w4 7.63  w5 8.04  w6 8.46  w7 8.92  w8 9.30
+  >=128K   w1 4.99  w2 6.25  w3 7.11  w4 7.69  w5 8.11  w6 8.56  w7 8.99  w8 9.20
+
+== P0: prompt lookup at cap 7 replacing DFlash2 when the last n >= G tokens recur (walk simulation; /sampled: agreement with the sampled output stands in for acceptance) ==
+  16-64K/sampled G 16: real   114752 ms ->   106167 ms, +8.1% tokens/s; lookup rounds 1373 (6.97 tokens/round, 5% accept nothing)
+  16-64K/sampled G  4: real   114752 ms ->   106982 ms, +7.3% tokens/s; lookup rounds 3768 (4.60 tokens/round, 23% accept nothing)
+  16-64K/sampled G  8: real   114752 ms ->   104751 ms, +9.5% tokens/s; lookup rounds 2300 (5.66 tokens/round, 11% accept nothing)
+  64-128K/sampled G 16: real    17692 ms ->    16071 ms, +10.1% tokens/s; lookup rounds 89 (5.44 tokens/round, 15% accept nothing)
+  64-128K/sampled G  4: real    17692 ms ->    14600 ms, +21.2% tokens/s; lookup rounds 344 (4.37 tokens/round, 25% accept nothing)
+  64-128K/sampled G  8: real    17692 ms ->    15082 ms, +17.3% tokens/s; lookup rounds 216 (4.51 tokens/round, 31% accept nothing)
+  <16K/sampled G 16: real   173334 ms ->   168913 ms, +2.6% tokens/s; lookup rounds 725 (6.04 tokens/round, 10% accept nothing)
+  <16K/sampled G  4: real   173334 ms ->   166779 ms, +3.9% tokens/s; lookup rounds 4063 (4.13 tokens/round, 26% accept nothing)
+  <16K/sampled G  8: real   173334 ms ->   165868 ms, +4.5% tokens/s; lookup rounds 1858 (4.96 tokens/round, 18% accept nothing)
+  >=128K/sampled G 16: real    41254 ms ->    40798 ms, +1.1% tokens/s; lookup rounds 126 (4.73 tokens/round, 10% accept nothing)
+  >=128K/sampled G  4: real    41254 ms ->    40635 ms, +1.5% tokens/s; lookup rounds 1004 (3.83 tokens/round, 30% accept nothing)
+  >=128K/sampled G  8: real    41254 ms ->    40087 ms, +2.9% tokens/s; lookup rounds 422 (4.58 tokens/round, 19% accept nothing)
+  a_high/sampled G 16: real    80426 ms ->    76598 ms, +5.0% tokens/s; lookup rounds 459 (6.26 tokens/round, 8% accept nothing)
+  a_high/sampled G  4: real    80426 ms ->    74571 ms, +7.9% tokens/s; lookup rounds 2261 (4.30 tokens/round, 22% accept nothing)
+  a_high/sampled G  8: real    80426 ms ->    74777 ms, +7.6% tokens/s; lookup rounds 1146 (4.96 tokens/round, 14% accept nothing)
+  a_xhigh/sampled G 16: real   186330 ms ->   178773 ms, +4.2% tokens/s; lookup rounds 1530 (6.89 tokens/round, 5% accept nothing)
+  a_xhigh/sampled G  4: real   186330 ms ->   181714 ms, +2.5% tokens/s; lookup rounds 5090 (4.38 tokens/round, 26% accept nothing)
+  a_xhigh/sampled G  8: real   186330 ms ->   177608 ms, +4.9% tokens/s; lookup rounds 2744 (5.60 tokens/round, 12% accept nothing)
+  all/sampled G 16: real   347031 ms ->   331949 ms, +4.5% tokens/s; lookup rounds 2313 (6.50 tokens/round, 7% accept nothing)
+  all/sampled G  4: real   347031 ms ->   328996 ms, +5.5% tokens/s; lookup rounds 9179 (4.30 tokens/round, 25% accept nothing)
+  all/sampled G  8: real   347031 ms ->   325788 ms, +6.5% tokens/s; lookup rounds 4796 (5.24 tokens/round, 15% accept nothing)
+  b/sampled  G 16: real    80275 ms ->    76578 ms, +4.8% tokens/s; lookup rounds 324 (4.96 tokens/round, 15% accept nothing)
+  b/sampled  G  4: real    80275 ms ->    72711 ms, +10.4% tokens/s; lookup rounds 1828 (4.08 tokens/round, 27% accept nothing)
+  b/sampled  G  8: real    80275 ms ->    73403 ms, +9.4% tokens/s; lookup rounds 906 (4.50 tokens/round, 26% accept nothing)
