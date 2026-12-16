@@ -206,6 +206,26 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.456：Codex App 接入，原生 `/v1/responses` 实现并自测通过，已部署文件；工具参数边界补丁一并完成（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_rs_20261216/README.md)）：**
+- **实现**：[事实] fork 0e7e070（已推送）由 `ASTRAL_RESPONSES=1` 开启 `POST /v1/responses`（无状态子集），由 `ASTRAL_CODEX_CATALOG` 开启 `GET /v1/codex/models`，默认都关闭，引擎不变。
+  - input 先转成 Chat 的 messages，走同一个模板（两条路径的 prompt 逐 token 相同）；
+  - reasoning 原文回放；namespace 映射为 `<ns>__<name>`；
+  - 工具调用整批解析通过后才发出；
+  - 有状态的字段明确返回 400；
+  - 默认采样 1.0 / 0.95 / 20，默认输出上限 32,768。
+- **parse_call**：[事实] 闭合标签之后必须是正文结尾或下一个已声明键的块，否则整个调用无效（不再截断或注入参数）。真实流量 2,983 个调用，新旧解析结果全部相同。
+- **自测**：[事实] 单测 53/53，fmt / clippy 与基线相同。Codex 0.178.0-alpha.5 的 exec 跑以下场景，全部通过：
+  - A2：读文件后追问；
+  - A3：修 bug，隐藏测试 7/7；
+  - A4：取消、输出上限、拒绝、70 个请求同时到达（5 个 503 `server_is_overloaded`）；
+  - A5：179,759 token 冷 prefill 13.9 s，自动压缩后仍答对。
+  - 会话内续写复用 97.6–99.9%。
+- **限制**：
+  - [事实] Codex 的压缩请求不带 tools，从第 0 个 token 起就不同，冷 prefill（17.6 万 token 用 13.7 s）。约每 17 万 token 才发生一次。
+  - [推断] `view_image` 的工具输出带图片时会返回 400，实测中没有出现。
+- **部署**：[事实] 生产文件为 0e7e070 加两个环境变量，备份齐全可回滚，生产停机。nginx 的 `/v1/` 已经覆盖这两个路由。
+- **下一步**：用户在 Mac 上通过 SSH 隧道连实验室 18344 端口做 A1。之后再决定 view_image 的处理，以及何时恢复生产。
+
 **v3.0.455：A 生效；P0 lookup 原型 decode 稳定 +7–8%，第二档墙钟 +3.8–3.9%，落在门槛边缘，已部署文件；核查 GPT 的 Nefon 对照文档（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_p0_20261216/README.md)、[Nefon 核查](inkling-4090-lab-v3.0/tools/q4/results/q4_p0_20261216/nefon_review.md)）：**
 - **A**：[事实] 生产用的 pi（`~/pi/agent-dir`）在 high / xhigh / off 三档都发送 temperature 1、top_p 0.95、top_k 20，抓包验证；有备份，可撤回。
 - **P0**：

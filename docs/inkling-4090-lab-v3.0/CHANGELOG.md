@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.456 · 2026-12-16
+
+- Codex App 接入：fork 0e7e070 新增 `POST /v1/responses` 和 `GET /v1/codex/models`（开关 ASTRAL_RESPONSES、ASTRAL_CODEX_CATALOG），parse_call 补上参数边界规则。新增 tools/q4/codex/：
+  - catalog 生成 codex_catalog.py；
+  - 请求指纹抓包 codex_capture.py、rs_r0.sh；
+  - 实验室服务 rs_serve.sh，冒烟 rs_smoke.sh；
+  - 端到端 rs_a2.sh、rs_a2b.sh、rs_a34.sh、rs_a5.sh，Mac 式配置 rs_maccfg.sh；
+  - 迭代测试 q4_rs_iter.sh，调用核对 rs_callscan.py，取消日志 rs_cancel_q.py；
+  - 部署 q4_deploy_rs.sh（只改文件，生产停机）。
+- 回执见 results/q4_rs_20261216/。
+
 ## v3.0.455 · 2026-12-16
 
 - A：pa_pi_release_sampling.py 给生产 pi 的 agent dir 加发布方推荐的采样参数（有备份，--revert 可撤回），pa_capture_check.py 抓包验证。P0：fork 009a130 新增 ASTRAL_Q4_LOOKUP；离线扫参脚本 pa_lookup_sweep.py、pa_lookup_sweep2.py；A/B 脚本 q4_pa_run_v4.sh、q4_pa_ab_chain.sh、q4_pa_ab_chain2.sh，分析脚本 pa_ab.py、pa_ttft.py、pa_vacc.py；pa_analyze.py 兼容 7 元素的 round log；部署 q4_deploy_p0.sh（只改文件，生产停机），冒烟 q4_p0_smoke.sh。GPT Nefon 对照文档的核查脚本：parse_call_port.py、pa_toolscan.py。回执见 results/q4_p0_20261216/。
