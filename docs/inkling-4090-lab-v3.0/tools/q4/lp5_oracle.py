@@ -10,7 +10,10 @@ v3.0.452 fix: every output position before the anchor is indexed before the look
 matches whose earlier occurrence ended on a token accepted between two anchors were missed); --anchor-only keeps the old
 indexing for comparison. --selftest runs a CPU counter-example that the old indexing misses. Also v3.0.452: replacing a
 DFlash2 round by the lookup is charged the verify width of the proposal's real length, not always the cap.
-usage: lp5_oracle.py [--anchor-only] <spec.json>:<prompt.ids> ... | lp5_oracle.py --selftest"""
+v3.0.453 --cap7: the caps 8 / 16 above (verify widths 9 / 17) exceed what the API session verifies (the draft block, 8 rows with
+the anchor), so this mode takes the one feasible cap, 7, pooled over all trajectories (sum of ms / sum of tokens): root
+replacement gated at n >= 4 / 8 / 16 and agree-extend, every round charged 0.05 ms for the lookup, window 45 costs as above.
+usage: lp5_oracle.py [--anchor-only | --cap7] <spec.json>:<prompt.ids> ... | lp5_oracle.py --selftest"""
 import json
 import sys
 
@@ -164,10 +167,63 @@ def run(js, ids):
     return "\n".join(lines + lines_c)
 
 
+def cap7(pairs):
+    """v3.0.453: the feasible cap (7 drafts, verify width 8) pooled over the trajectories; see the module docstring."""
+    cap = 7
+    tot = {}
+    trig = {4: 0, 8: 0, 16: 0}
+    rounds = 0
+    add = lambda k, v: tot.__setitem__(k, tot.get(k, 0) + v)
+    for js, ids in pairs:
+        s = json.load(open(js))["spec"]
+        if "tokens" not in s:
+            continue
+        prompt, out = load_ids(ids), s["tokens"]
+        P = s["rounds"][0]["pos"]
+        if P != len(prompt):
+            continue
+        vt = V200 if P >= 32768 else V8
+        ver = lambda w: vt[min(w, 8) - 1] + 0.84 * max(0, w - 8)
+        for r, (nm, prop) in zip(s["rounds"], lookups(prompt, out, s["rounds"], cap)):
+            rounds += 1
+            fut = out[r["pos"] - P + 1:]
+            d, ad = r["drafts"], r["accepted"]
+            w = len(d) + 1
+            add("base_ms", 1.0 + ver(w))
+            add("base_tok", ad + 1)
+            a = 0
+            while a < len(prop) and a < len(fut) and prop[a] == fut[a]:
+                a += 1
+            for L in (4, 8, 16):
+                if nm >= L:
+                    trig[L] += 1
+                    add("ms%d" % L, 0.05 + ver(len(prop) + 1))
+                    add("tok%d" % L, a + 1)
+                else:
+                    add("ms%d" % L, 0.05 + 1.0 + ver(w))
+                    add("tok%d" % L, ad + 1)
+            comb = prop[:cap] if nm >= 2 and len(prop) > len(d) and prop[:len(d)] == d else d
+            b = 0
+            while b < len(comb) and b < len(fut) and comb[b] == fut[b]:
+                b += 1
+            add("ms_ext", 0.05 + 1.0 + ver(len(comb) + 1))
+            add("tok_ext", b + 1)
+    base = tot["base_ms"] / tot["base_tok"]
+    lines = ["cap 7 (verify width 8), %d rounds pooled: DFlash2 %.3f ms/token" % (rounds, base)]
+    for L in (4, 8, 16):
+        lines.append("  root replacement when n >= %2d: %+.2f%% (%d rounds use the lookup)" % (
+            L, 100 * (tot["ms%d" % L] / tot["tok%d" % L] / base - 1), trig[L]))
+    lines.append("  agree-extend: %+.2f%%" % (100 * (tot["ms_ext"] / tot["tok_ext"] / base - 1)))
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args == ["--selftest"]:
         sys.exit(0 if selftest() else 1)
+    if args and args[0] == "--cap7":
+        print(cap7([a.split(":") for a in args[1:]]))
+        sys.exit(0)
     if args and args[0] == "--anchor-only":
         ANCHOR_ONLY = True
         args = args[1:]

@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.453 · 2026-12-16
+
+- 更正 v3.0.452：lp5_oracle.py 新增 --cap7（API 可 verify 的宽度），lp5_selfrep.py 的策略改用 cap 7、窗口 59 的成本表，并对每一轮都计入 lookup 成本；q4_lp5b.sh 重跑，旧回执逐字节不变，v3.0.452 的真实流量输出保留为 selfrep_v452.txt。窗口 63 查明 0.64 ms 是 qwen4-prof 主机端 argmax 的开销。GPT 复核文档的核实见 results/q4_pa_20261216/memo_review.md。
+
 ## v3.0.452 · 2026-12-16
 
 - L3 窗口 62（q4_l3_w62.sh，l3_barrier.cu）：持久 kernel 同步与 graph 边界的微基准。窗口 63（q4_l3_w63.sh，l3_crit.py）：部署 decode 每步的设备空闲。L3 去同步部分 NO_GO。

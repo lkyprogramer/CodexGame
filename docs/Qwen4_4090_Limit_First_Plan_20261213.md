@@ -206,6 +206,27 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.453：更正 v3.0.452 的两处问题，核实 GPT 的复核文档，下一步做 pi 验收采集（[核实](inkling-4090-lab-v3.0/tools/q4/results/q4_pa_20261216/memo_review.md)、[LP-5b 更正](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/lp5b/README.md)）：**
+- **更正**：
+  - [事实] 当前 API session 一轮最多 verify 8 行（草稿块加 anchor），v3.0.452 用的 cap 8 / 16 做不到。按 cap 7 重算：
+    - 旧轨迹：根部替换 n ≥ 4 / 8 / 16 为 +9.86% / +2.49% / −0.30%，一致才延长 +3.88%，与 GPT 的独立复算一致；
+    - 真实流量（窗口 59 的成本表）：n ≥ 16 为 +0.6% 到 +1.1%，n ≥ 8 为 +4.4% 到 +6.0%。
+    - 结论不变，LP-5 保持 DEFERRED。
+  - [事实] 窗口 63 的 0.64 ms 来自 qwen4-prof 的主机端 argmax（每个 token 读回整张 logits）。GPU argmax 路径的非 kernel 时间只有 0.06–0.08 ms。
+  - 68.9% / 90.2% 有回执，见 [worker-aggregate.json](Qwen4_4090_Post_Iteration_20261213/worker-aggregate.json)：分母是引擎内时间，复用按 token 加权，共 74 个请求。
+- **GPT 复核文档**：
+  - 仓库内的数字复算全部成立。
+  - 外部 7 项中，3 项（DraftBridge、llama.cpp PR、NVIDIA 文档）准确，4 项需要补限定条件，见核实。
+  - [推断] 方向认可：不做通用 LP-5，不重开全局 persistent kernel，先量真实 pi 会话。
+- **生产日志的线索**（890 个请求，多为测试流量）[事实]：
+  - 16 个请求思考到 4,096 上限仍未结束，占 decode 时间 11.1%；
+  - prefill 只占引擎时间 8.9%；
+  - rewind 平均只重算 156 token。
+- **下一步（用户 2026-12-16 同意）**：
+  1. 在引擎加实验室日志开关 `ASTRAL_REQUEST_LOG_ROUNDS=1`，默认关闭，生产不开。打开后记录提示 id、max_tokens 和每轮的草稿、接受数、耗时。
+  2. 在 4090 上用脚本驱动 pi 跑长会话，涵盖改写、新写、工具调用、长读，32K 和 128–200K 两档。
+  3. 用同一份数据给 P0、P1、P2 排序；只有达到门槛的项才进入 GPU 窗口。
+
 **v3.0.452：用户选"继续压性能"。L3 的边界开销上限不到 10%；按用户指出修正 LP-5 评估器并重算（[窗口 62](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w62/README.md)、[窗口 63](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/w63/README.md)、[LP-5b](inkling-4090-lab-v3.0/tools/q4/results/q4_l1_20261213/lp5b/README.md)）：**
 - **L3 第 0–1 步**，只测量，不写引擎 kernel：
   - [事实] 窗口 62，每个边界的耗时：graph 0.78–0.89 µs，持久 kernel 的 grid.sync 0.63–0.73 µs，自写原子 barrier 0.94–1.05 µs，flag 交接 0.31 µs。

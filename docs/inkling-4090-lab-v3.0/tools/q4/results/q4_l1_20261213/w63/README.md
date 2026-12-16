@@ -29,5 +29,5 @@
 - 每步有一段 graph 外的空闲：
   - [事实] nsys 下为 1.7–1.9 ms，被 node 追踪放大；不开 nsys 时按墙钟推算约 0.64 ms/token。
   - [推断] 它属于 qwen4-prof 的 plain decode 循环：每个 token 一次 graph 重放加一次主机同步。生产走 spec，v3.0.440 测得每轮非 kernel 时间约 0.13 ms（1.6%）。
-  - [待验证] 这 0.64 ms 由什么构成。它不在生产路径上，不排优化。
+  - 已查明（v3.0.453，GPT 的复核文档 2026-12-16 提示）[事实]：qwen4-prof 的 decode 循环里，`sess.step` 每个 token 都把整张 logits 读回主机，再在 CPU 上做 argmax。走 GPU argmax 的 qwen4-spec plain，在[窗口 59](../w59/summary.txt) 中为 8K 4.38 ms、200K 4.85 ms，与本表的并集忙 4.30 ms 和 4.79 ms 只差 0.06–0.08 ms。所以这 0.64 ms 是测量工具自身的开销，生产路径上不存在，不排优化。
 - 未覆盖：持久 kernel 的另一项收益是跨算子把下一步的权重预读进共享内存，让受延迟限制的小 kernel 少等一次读。这里测不出来，需要写原型 kernel。按用户 2026-12-16 的意见，暂不占 4090 写新 kernel。

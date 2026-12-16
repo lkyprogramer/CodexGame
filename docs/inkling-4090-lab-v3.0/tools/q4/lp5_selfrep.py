@@ -11,9 +11,10 @@ run), else 1. Reported per output-length bucket, finish reason and mode (aggrega
 - an optimistic round saving: each lookup run of a tokens with a >= 8 replaces a / r_D DFlash2 rounds (r_D: that request's
   tokens per round) by one lookup round; the share of rounds saved. Optimistic because DFlash2 accepts more than r_D on
   repetitive spans and a 17-wide verify costs more than an average round (window 45: width 8 -> 16 is about +60%);
-- a no-hindsight policy (gate n >= G, cap C): every gated position becomes a lookup round, failures included, charged by the
-  window 45 verify widths relative to a width-8 DFlash2 round; the change in decode time against the measured DFlash2 rounds,
-  DFlash2 at its average rate on the remaining tokens (favours the lookup: the tokens it leaves are the harder ones).
+- a no-hindsight policy (gate n >= G) at cap 7, the widest proposal the API session verifies (v3.0.453; v3.0.452 used caps
+  8 / 16): every gated position becomes a lookup round, failures included, charged by the window 59 verify widths relative to
+  a propose + width-8 DFlash2 round, every round paying 0.05 ms for the lookup; the change in decode time against the measured
+  DFlash2 rounds, DFlash2 at its average rate on the remaining tokens (favours the lookup: the tokens it leaves are the harder ones).
 usage: lp5_selfrep.py <requests.jsonl> ..."""
 import collections
 import json
@@ -63,8 +64,12 @@ def runs(toks, gate):
     return out
 
 
-V200 = (5.36, 6.47, 7.58, 8.36, 9.27, 9.95, 10.74, 11.58)
-V8 = (4.89, 5.94, 7.11, 7.95, 8.82, 9.54, 10.31, 11.07)
+# v3.0.453: window 59 arm P (the v3.0.445 configuration) verify ms by width 1..8; the policy runs at cap 7 (verify width 8, the
+# API session's limit: the draft block with the anchor); v3.0.452 ran caps 8 / 16 (widths 9 / 17), which the session cannot verify.
+W59_200K = (5.16, 6.23, 7.13, 7.74, 8.22, 8.72, 9.22, 9.78)
+W59_8K = (4.66, 5.69, 6.59, 7.27, 7.75, 8.29, 8.76, 9.24)
+CAP_API = 7
+DRAFTS_MS = (1.0, 1.56)  # a DFlash2 propose: v3.0.440's 1.0 ms and the measured 1.56 ms (plan v3.0.44x)
 
 
 def policy(toks, gate, cap):
@@ -131,23 +136,6 @@ def main():
                 g["rounds"] += d["rounds"]
                 g["decode_ms"] += d.get("decode_ms") or 0.0
             rd = L / d["rounds"]
-            cd = (d.get("decode_ms") or 0.0) / d["rounds"]
-            vt = V200 if (d.get("prompt_tokens") or 0) >= 32768 else V8
-            ver = lambda w: vt[min(w, 8) - 1] + 0.84 * max(0, w - 8)
-            for G, C in ((8, 8), (8, 16), (16, 8), (16, 16)):
-                lk, left = policy(t, G, C)
-                # a lookup round costs the measured DFlash2 round scaled by (lookup 0.05 ms + verify at its width) /
-                # (draft 1.0 ms + verify at width 8): production rounds run near width 8 (11.85 ms/round vs 12.07 modelled)
-                cl = sum(cd * (0.05 + ver(pl + 1)) / (1.0 + ver(8)) for pl, a in lk)
-                new = cl + left / rd * cd
-                base = L / rd * cd
-                for key in keys:
-                    g = agg[key]
-                    g[f"p_base_{G}_{C}"] += base
-                    g[f"p_new_{G}_{C}"] += new
-                    g[f"p_tok_{G}_{C}"] += sum(a + 1 for pl, a in lk)
-                    g[f"p_rounds_{G}_{C}"] += len(lk)
-                    g[f"p_fail_{G}_{C}"] += sum(1 for pl, a in lk if a == 0)
             for G in GATES:
                 rs = runs(t, G)
                 c8 = sum(a + 1 for a in rs if a >= 8)
@@ -159,6 +147,23 @@ def main():
                     g[f"cov16_g{G}"] += c16
                     g[f"saved_g{G}"] += saved
                     g[f"lookup_rounds_g{G}"] += len(rs)
+            cd = (d.get("decode_ms") or 0.0) / d["rounds"]
+            vt = W59_200K if (d.get("prompt_tokens") or 0) >= 32768 else W59_8K
+            for G in (4, 8, 16):
+                lk, left = policy(t, G, CAP_API)
+                for dr in DRAFTS_MS:
+                    # a lookup round: the measured DFlash2 round scaled by (lookup 0.05 ms + verify at its width) / (propose +
+                    # verify at width 8); a DFlash2 round also pays the 0.05 ms lookup that was tried first
+                    den = dr + vt[7]
+                    new = sum(cd * (0.05 + vt[pl]) / den for pl, a in lk) + left / rd * cd * (1 + 0.05 / den)
+                    for key in keys:
+                        agg[key][f"p_base_{G}_{dr}"] += L / rd * cd
+                        agg[key][f"p_new_{G}_{dr}"] += new
+                for key in keys:
+                    g = agg[key]
+                    g[f"p_rounds_{G}"] += len(lk)
+                    g[f"p_tok_{G}"] += sum(a + 1 for pl, a in lk)
+                    g[f"p_fail_{G}"] += sum(1 for pl, a in lk if a == 0)
     print("bucket (output tokens) | requests | tokens | DFlash2 tok/round | ms/round | gate n>=G: cover a>=8, cover a>=16, optimistic rounds saved")
     order = lambda k: (0 if k[0].isdigit() else 1 if k == "all" else 2, int(k.split("-")[0]) if k[0].isdigit() else 0, k)
     for key in sorted(agg, key=order):
@@ -170,19 +175,17 @@ def main():
         print("%s | %d | %d | %.2f | %.2f | %s" % (key, g["requests"], g["tokens"], g["tokens"] / g["rounds"],
                                                   g["decode_ms"] / g["rounds"], "; ".join(cells)))
     print()
-    print("policy (no hindsight, failures charged): bucket | gate n>=G cap C: decode ms change vs the measured DFlash2 rounds (DFlash2"
-          " at its average rate on the other tokens); tokens per lookup round; lookup rounds that accepted 0")
+    print("policy at cap 7 (no hindsight, failures charged, the lookup tried every round): bucket | gate n>=G: decode ms change vs"
+          " the measured DFlash2 rounds with a 1.0 / 1.56 ms propose (DFlash2 at its average rate on the other tokens); tokens per"
+          " lookup round; lookup rounds that accepted 0")
     for key in sorted(agg, key=order):
         g = agg[key]
         cells = []
-        for G, C in ((8, 8), (8, 16), (16, 8), (16, 16)):
-            if not g[f"p_base_{G}_{C}"]:
-                continue
-            cells.append("G%d C%d: %+.1f%%, %.2f tok/round, fail %.0f%%" % (
-                G, C, 100 * (g[f"p_new_{G}_{C}"] / g[f"p_base_{G}_{C}"] - 1), g[f"p_tok_{G}_{C}"] / max(1, g[f"p_rounds_{G}_{C}"]),
-                100 * g[f"p_fail_{G}_{C}"] / max(1, g[f"p_rounds_{G}_{C}"])))
+        for G in (4, 8, 16):
+            cells.append("G%d: %+.1f%% / %+.1f%%, %.2f tok/round, fail %.0f%%" % (
+                G, *(100 * (g[f"p_new_{G}_{dr}"] / g[f"p_base_{G}_{dr}"] - 1) for dr in DRAFTS_MS),
+                g[f"p_tok_{G}"] / max(1, g[f"p_rounds_{G}"]), 100 * g[f"p_fail_{G}"] / max(1, g[f"p_rounds_{G}"])))
         print("%s | %s" % (key, "; ".join(cells)))
-
 
 def selftest():
     X = list(range(1, 21))
