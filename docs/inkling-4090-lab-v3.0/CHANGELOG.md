@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.451 · 2026-12-16
+
+- Q1（q4_q1.sh，合同 v3.0.450）：第一段后无效停止，NO_SIGNAL，v2.2 循环 adapter 线停止。q1_cells.py 的平局比较改为先取 6 位小数（low 段使用前修正，原选择留档）。结果与 Q0b 定标见 results/q4_q_20261216。
+
 ## v3.0.450 · 2026-12-16
 
 - 进入 Q 阶段。Q0a（q4_q0a.sh）在生产二进制上做循环路径冒烟，查出 PF_F16S 使 I0 不过；Q0c（同一脚本，参数 PF_F16S）I0 通过并测速；Q0b（q4_q0b.sh）题集定标。evalset 放宽深度并新增 F2c 题族；evalset_run.py 新增 effort、rep、nothink、direct；Q1 脚本 q4_q1.sh、q1_cells.py、q1_stats.py，合同见 07 任务；GPT Q 阶段备忘录的核实见 results/q4_q_20261216/memo_review.md。

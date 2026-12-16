@@ -37,7 +37,7 @@ def choose(rt, task):
         return []
     inside = [d for d in ds if 0.30 <= rt[(task, d)] <= 0.70]
     pool = inside or ds
-    pool.sort(key=lambda d: (abs(rt[(task, d)] - 0.50), -d))
+    pool.sort(key=lambda d: (round(abs(rt[(task, d)] - 0.50), 6), -d))  # rounded: 0.7 - 0.5 must tie with 0.5 - 0.3
     return sorted(pool[:2] if inside else pool[:1])
 
 
