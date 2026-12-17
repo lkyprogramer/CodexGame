@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.462 · 2026-12-17
+
+- Q4-25 上线：fork 76e66c6（请求按档、成本和等待时间调度，后台长 prefill 在 launch 边界让出），生产 run.sh 加 ASTRAL_SCHED=1。
+- 新增脚本（tools/q4/sched/）：
+  - GPU 门 sched_gate.py、q4_sched_gate.sh 及汇总 sched_sum.py；
+  - HTTP 门 q4_sched_http.sh（多 Codex 子代理和 review 两步）及汇总 sched_http_sum.py；
+  - 部署 q4_deploy_sched.sh。
+- 修改脚本：hp_serve.sh 也去掉生产 PARK 行的 ASTRAL_SCHED=1，由 EXTRA 决定。
+- 回执：results/q4_sched_20261217/。
+
 ## v3.0.461 · 2026-12-17
 
 - Q4-24 上线：fork 5741f72（主机层用 mmap + cuMemHostRegister 锁页，扩张只看 MemFree，ASTRAL_Q4_DROP_LOAD_CACHE），生产 run.sh 加 ASTRAL_Q4_HOST_PARK=30720 ASTRAL_Q4_DROP_LOAD_CACHE=1。

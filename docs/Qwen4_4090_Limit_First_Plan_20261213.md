@@ -206,6 +206,18 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.462：Q4-25 调度与让出完成并上线（fork 76e66c6，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_sched_20261217/README.md)）：**
+- **上线**：生产 run.sh 加 `ASTRAL_SCHED=1`，有备份和回滚命令。[事实] 经 nginx 验证 Chat、Responses、codex exec 都正常。
+- **做法**：
+  - 排队：先比档，档由请求头决定，后台等满 60 s 升档。同档等满 30 s 的先跑，否则按"没命中的 prompt token − 4096 × 已等秒数"排。
+  - 让出：prefill 每个 launch 前检查一次。有更高档、或同档成本不到自己剩余量 1/4 的请求在等，就让出，最多 2 次。已算的部分照常停放，作业回到队首接着算。
+- **门**：全部通过。
+  - [事实] 60K 的 prefill 进行中，交互请求首字只比空闲时多 0.05–0.07 s；不开调度时多 3.2–3.4 s。
+  - [事实] 让出后续算的输出与独跑逐位相同（6/6 × 2）；顺序回归 11/11。
+  - [事实] 真实 pi + Codex 的 HTTP 门：原 7 项、Codex 子代理和 review 全过。Codex 子代理 header 实测为 `collab_spawn`，review 为 `review`。
+- **没做**：decode 不让出；工具等待保留和 L2 预取推迟，因为续写首字已在 77–128 ms。
+- **下一步**：Q4-26 共享前缀。
+
 **v3.0.461：Q4-24 分层停放完成并上线（fork 5741f72，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_hp_20261217/README.md)）：**
 - **上线**：生产 run.sh 加 `ASTRAL_Q4_HOST_PARK=30720 ASTRAL_Q4_DROP_LOAD_CACHE=1`，有备份和回滚命令。[事实] 经 nginx 验证 Chat、Responses、codex exec 都正常。
 - **根因**：主机层的块原来用 `cuMemAllocHost` 申请。
