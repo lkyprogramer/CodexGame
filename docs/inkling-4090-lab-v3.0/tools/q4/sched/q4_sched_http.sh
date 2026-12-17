@@ -35,6 +35,8 @@ trap finish EXIT
 sleep 5
 python3 -IB scratch/pa_fixtures.py "$W" 18344 > "$O/fixtures.txt" 2>&1 || { log "fixtures failed"; exit 1; }
 grep -n "raise IncompleteRead" "$D/http/client.py" | cut -d: -f1 | tr '\n' ' ' > "$O/b5.expected"
+# v3.0.463: b5.code holds the lines that raise it in code; two of grep's lines are comments ("# Ideally, we would raise ...").
+grep -n "raise IncompleteRead" "$D/http/client.py" | grep -v -E "^[0-9]+:[[:space:]]*#" | cut -d: -f1 | tr '\n' ' ' > "$O/b5.code"
 bash scratch/hp/hp_serve.sh "$B" "$O" 3400 $EXTRA >> "$G" 2>&1 || { log "serve failed"; exit 1; }
 SP=$(cat "$O/server.pid"); log "serving ($B, PARK 3400 $EXTRA)"
 grep -E "host tier|page cache|tables read" "$O/serve.txt" | sed "s#$HOME/#~/#" >> "$G"

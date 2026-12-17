@@ -1,0 +1,25 @@
+CPU iterations (q4_hp_iter.sh on the 4090: rustfmt, clippy -D warnings, astral-model qwen4 tests, astral-api tests) and builds (l0_build.sh: precheck, then the release build)
+
+d66c55fd  one anchor (after the leading system messages)
+  fmt_patch 29 lines (applied), clippy 0, api 64 passed
+  build=0  (binary sha256 e119c9cf7b9e0bfb...)
+5e52912d  anchors as a list (the tools turn, then the leading system messages)
+  clippy 101: E0506 (`start` borrowed by the filter closure while assigned in the loop) -> loop without the closure
+64dda810  fmt 0, fmt_patch 0, clippy 0, model 9 passed, api 64 passed
+  build=0  (copied f6fd5a30428293b5...)
+af9f7a0e  an anchor fewer than ASTRAL_Q4_PREFIX_MIN before the next is not stored (the prefill is split there all the same)
+fmt=0
+fmt_patch_lines=0
+clippy=0
+diag crates/gpu/src/lib.rs=1
+diag crates/model/src/qwen4/hostpark.rs=0
+diag crates/model/src/qwen4/session.rs=13
+diag crates/api/src/qwen4engine.rs=0
+diag crates/api/src/engine.rs=0
+test_model=0 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+test_api=0 test result: ok. 64 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+ITER_DONE
+build=0
+copied a8d44c09f90e2fbf  (sha256 a8d44c09f90e2fbf73bc3106de6a0caaff18904c9844de036dde4c2c41282fb1)
+
+pushed: q4-m0 42ae1d4 (the tree of af9f7a0e; message finalized), fetch + merge-base --is-ancestor origin/q4-m0 HEAD before the push

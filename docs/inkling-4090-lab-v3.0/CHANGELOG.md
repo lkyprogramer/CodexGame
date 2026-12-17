@@ -1,5 +1,17 @@
 # 版本变更
 
+## v3.0.463 · 2026-12-17
+
+- Q4-26 上线：fork 42ae1d4（共享前缀池：prompt 开头的工具定义和系统消息存进主机层，新会话从池里接着算），生产 run.sh 加 ASTRAL_Q4_PREFIX_POOL=12。
+- 新增脚本（tools/q4/pool/）：
+  - GPU 门 pool_gate.py、q4_pool_gate.sh 及汇总 pool_sum.py；
+  - 部署 q4_deploy_pool.sh。
+- 修改脚本：
+  - hp_serve.sh 也去掉生产 PARK 行的 ASTRAL_Q4_PREFIX_POOL=N，由 EXTRA 决定；
+  - http_sum.py 加池列；p3 改用 b5.code 判分（只认代码里 raise IncompleteRead 的行，旧 b5.expected 含两行注释）；
+  - q4_sched_http.sh、q4_hp_http.sh 另写 b5.code。
+- 回执：results/q4_pool_20261217/。
+
 ## v3.0.462 · 2026-12-17
 
 - Q4-25 上线：fork 76e66c6（请求按档、成本和等待时间调度，后台长 prefill 在 launch 边界让出），生产 run.sh 加 ASTRAL_SCHED=1。

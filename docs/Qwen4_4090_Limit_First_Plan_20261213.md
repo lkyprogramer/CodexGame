@@ -206,6 +206,19 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.463：Q4-26 共享前缀池完成并上线（fork 42ae1d4，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_pool_20261217/README.md)）：**
+- **上线**：生产 run.sh 加 `ASTRAL_Q4_PREFIX_POOL=12`，有备份和回滚命令。[事实] 经 nginx 验证 Chat、Responses、codex exec 都正常；生产日志里 Codex 首请求已存池。
+- **做法**：
+  - 渲染 prompt 时给出两个锚点：工具定义那一轮之后；开头的 system / developer 消息之后。
+  - 第一次算到锚点时把状态拷进主机层的共享池（最多 12 项，最久未用先走）。之后的新会话从最长的共享前缀恢复，接着算。
+  - 未命中也在锚点切开 prefill，命中与未命中跑同样的 launch。
+- **门**：全部通过。
+  - [事实] 从池起步与未命中的答案逐位相同（7/7，两种顺序）；顺序回归 11/11。
+  - [事实] 同设置新会话首字 0.92 → 0.17 s；13.9 万 token 的工具定义 11.25 → 0.49 s。每个客户端设置第一次出现多约 0.13–0.19 s。
+  - [事实] 真实 pi + Codex 的 HTTP 门两次开池、一次不开池对照都通过。p3 判分修正：期望行号里有两行是注释，改为只认代码里的 6 处 raise。
+- **限制**：Codex 的工作目录在第一条 user 消息里，不在锚点内；HTTP 门里不同目录的 Codex 新线程只共享工具段（约 4K token），首字 908 → 690 ms。
+- **多会话方案三步（Q4-24..26）全部完成。**
+
 **v3.0.462：Q4-25 调度与让出完成并上线（fork 76e66c6，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_sched_20261217/README.md)）：**
 - **上线**：生产 run.sh 加 `ASTRAL_SCHED=1`，有备份和回滚命令。[事实] 经 nginx 验证 Chat、Responses、codex exec 都正常。
 - **做法**：
@@ -216,7 +229,7 @@
   - [事实] 让出后续算的输出与独跑逐位相同（6/6 × 2）；顺序回归 11/11。
   - [事实] 真实 pi + Codex 的 HTTP 门：原 7 项、Codex 子代理和 review 全过。Codex 子代理 header 实测为 `collab_spawn`，review 为 `review`。
 - **没做**：decode 不让出；工具等待保留和 L2 预取推迟，因为续写首字已在 77–128 ms。
-- **下一步**：Q4-26 共享前缀。
+- **下一步**：Q4-26 共享前缀（v3.0.463 完成）。
 
 **v3.0.461：Q4-24 分层停放完成并上线（fork 5741f72，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_hp_20261217/README.md)）：**
 - **上线**：生产 run.sh 加 `ASTRAL_Q4_HOST_PARK=30720 ASTRAL_Q4_DROP_LOAD_CACHE=1`，有备份和回滚命令。[事实] 经 nginx 验证 Chat、Responses、codex exec 都正常。
