@@ -1,0 +1,77 @@
+# hp_sum.py
+G1 test: 11/11 answers equal to ref
+  A1   -              cold     ref=7eb189babc48 same=True park_ms=0.0 split_ms=None host=[0, 0, 0]
+  A2   -              continue ref=cfa55d8744d9 same=True park_ms=0.2 split_ms=None host=[0, 0, 0]
+  B1   parked         cold     ref=e51f0dbcd7e9 same=True park_ms=9.7 split_ms=None host=[0, 0, 0]
+  C1   parked         cold     ref=06685edb5d8b same=True park_ms=710.1 split_ms=None host=[1, 1618673664, 1879048192]
+  B2   switched       continue ref=608122edfb0f same=True park_ms=182.4 split_ms=None host=[1, 1618673664, 2415919104]
+  D1   parked         cold     ref=39ab7c9ed5c9 same=True park_ms=11.8 split_ms=None host=[1, 2069127168, 2684354560]
+  A3e  switched-host  rewind   ref=bf29470eda60 same=True park_ms=152.3 split_ms=None host=[0, 1015349248, 2952790016]
+  C2   switched       continue ref=4d109bab9b2c same=True park_ms=230.5 split_ms=None host=[2, 920485888, 3221225472]
+  B3   switched-host  continue ref=2ab0f4ac33ff same=True park_ms=233.6 split_ms=None host=[1, 1975001088, 3489660928]
+  D2   switched-host  continue ref=de763f714c2d same=True park_ms=115.1 split_ms=None host=[2, 2070233088, 3758096384]
+  A4   switched-host  continue ref=e2da0f16debf same=True park_ms=148.8 split_ms=None host=[1, 1016455168, 4026531840]
+G1 test2: 11/11 answers equal to ref
+  A1   -              cold     ref=7eb189babc48 same=True park_ms=0.0 split_ms=None host=[0, 0, 0]
+  A2   -              continue ref=cfa55d8744d9 same=True park_ms=0.2 split_ms=None host=[0, 0, 0]
+  B1   parked-host    cold     ref=e51f0dbcd7e9 same=True park_ms=643.0 split_ms=None host=[1, 1618673664, 1879048192]
+  C1   parked-host    cold     ref=06685edb5d8b same=True park_ms=194.4 split_ms=None host=[2, 2182995968, 2415919104]
+  B2   switched-host  continue ref=608122edfb0f same=True park_ms=93.6 split_ms=None host=[2, 2069127168, 2684354560]
+  D1   parked-host    cold     ref=39ab7c9ed5c9 same=True park_ms=52.5 split_ms=None host=[3, 2634022912, 2684354560]
+  A3e  switched-host  rewind   ref=bf29470eda60 same=True park_ms=145.2 split_ms=None host=[2, 1015349248, 2684354560]
+  C2   switched-host  continue ref=4d109bab9b2c same=True park_ms=196.9 split_ms=None host=[2, 2539896832, 3221225472]
+  B3   switched-host  continue ref=2ab0f4ac33ff same=True park_ms=93.7 split_ms=None host=[2, 2425823232, 3221225472]
+  D2   switched       continue ref=de763f714c2d same=True park_ms=59.6 split_ms=None host=[3, 2635866112, 3221225472]
+  A4   switched-host  continue ref=e2da0f16debf same=True park_ms=141.3 split_ms=None host=[2, 1016455168, 3221225472]
+G2 g2base:
+  M L1   n=18 ttft_ms p50=87 p95=90 max=91
+  S L1   n= 2 ttft_ms p50=53 p95=61 max=61
+  S cold n=16 ttft_ms p50=1595 p95=2363 max=3115
+  M all n=18 ttft_ms p50=87 p95=90; server prefill_ms p50=35.6; decode tok/s p50=300
+  cold prefills >=8K: 17 (first requests of the 7 conversations: 7); host tier peak used/taken MiB 0/0; server RSS max 3.7 GiB; MemAvailable min 53.2 GiB
+G2 g2:
+  M L1   n=18 ttft_ms p50=207 p95=403 max=450
+  S L1   n= 2 ttft_ms p50=120 p95=122 max=122
+  S L2   n=10 ttft_ms p50=185 p95=297 max=297
+  S cold n= 6 ttft_ms p50=1645 p95=3297 max=3297
+  M all n=18 ttft_ms p50=207 p95=403; server prefill_ms p50=47.4; decode tok/s p50=240
+  cold prefills >=8K: 7 (first requests of the 7 conversations: 7); host tier peak used/taken MiB 4873/8192; server RSS max 11.7 GiB; MemAvailable min 35.6 GiB
+G3 G1 tokens 512/512 same=True ttft_ms 2455.7/2454.9 prefill_ms 2444.8/2444.2 decode tok/s 287.3/287.0 (new/old)
+G3 G2 tokens 512/512 same=True ttft_ms 37.5/37.6 prefill_ms 35.7/35.8 decode tok/s 401.7/401.3 (new/old)
+G3 G3 tokens 512/512 same=True ttft_ms 37.8/38.0 prefill_ms 35.4/35.5 decode tok/s 293.9/293.7 (new/old)
+G3 G4 tokens 512/512 same=True ttft_ms 37.9/38.1 prefill_ms 34.5/34.6 decode tok/s 346.2/346.0 (new/old)
+# mem_snap (fincore of the model safetensors, PSI, MemAvailable, server read_bytes) per phase
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/904354801111/scratchpad/snap.py", line 16, in <module>
+    rows = [json.loads(l)["data"] for l in open(os.path.join(b, "g2lazy", "requests.jsonl")) if '"request_end"' in l]
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/root/github/tmp/hpg2r/g2lazy/requests.jsonl'
+# gate.txt
+33 matches in 1 files:
+
+02:24:50 guard before rc=0
+02:24:51 prod stopped (inactive)
+up after 50 s, pid 1607229
+02:25:46 ref serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-c9742...
+02:26:02 ref rc=0
+stopped after 1 s
+up after 45 s, pid 1610718
+02:26:51 test serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-c974...
+02:27:11 test rc=0
+stopped after 2 s
+up after 40 s, pid 1612310
+02:27:56 test2 serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-c97...
+02:28:14 test2 rc=0
+stopped after 2 s
+up after 40 s, pid 1613884
+02:28:59 g2 serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-c97422...
+02:29:40 g2 rc=0
+stopped after 3 s
+up after 45 s, pid 1618583
+02:30:31 g2base serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-0e...
+02:31:21 g2base rc=0
+stopped after 1 s
+up after 40 s, pid 1621936
+02:32:05 g3new serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-c97...
+02:32:14 g3new rc=0
+  +8 more in /root/github/tmp/hpg2r/gate.txt [+8 hidden: rtk recall 5d33033d3ee7e338]

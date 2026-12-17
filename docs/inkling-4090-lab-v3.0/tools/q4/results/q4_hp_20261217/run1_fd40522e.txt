@@ -1,0 +1,53 @@
+# hp_sum.py
+G2 g2base:
+  M L1   n=18 ttft_ms p50=87 p95=91 max=92
+  S L1   n= 2 ttft_ms p50=54 p95=61 max=61
+  S cold n=16 ttft_ms p50=1595 p95=2365 max=3126
+  M all n=18 ttft_ms p50=87 p95=91; server prefill_ms p50=35.6; decode tok/s p50=300
+  cold prefills >=8K: 17 (first requests of the 7 conversations: 7); host tier peak used/taken MiB 0/0; server RSS max 3.7 GiB; MemAvailable min 49.6 GiB
+G2 g2:
+  M L1   n=18 ttft_ms p50=262 p95=291 max=1128
+  S L1   n= 2 ttft_ms p50=81 p95=88 max=88
+  S L2   n=10 ttft_ms p50=136 p95=148 max=148
+  S cold n= 6 ttft_ms p50=1567 p95=3148 max=3148
+  M all n=18 ttft_ms p50=262 p95=291; server prefill_ms p50=35.5; decode tok/s p50=301
+  cold prefills >=8K: 7 (first requests of the 7 conversations: 7); host tier peak used/taken MiB 2477/5376; server RSS max 9.0 GiB; MemAvailable min 44.5 GiB
+G3 G1 tokens 115/115 same=True ttft_ms 2458.8/2451.1 prefill_ms 2447.8/2440.0 decode tok/s 276.3/276.2 (new/old)
+G3 G2 tokens 70/70 same=True ttft_ms 35.0/34.8 prefill_ms 33.8/33.7 decode tok/s 290.4/290.4 (new/old)
+G3 G3 tokens 65/65 same=True ttft_ms 35.0/35.0 prefill_ms 33.7/33.6 decode tok/s 409.9/409.9 (new/old)
+G3 G4 tokens 90/90 same=True ttft_ms 35.0/35.1 prefill_ms 33.6/33.6 decode tok/s 273.3/273.1 (new/old)
+# mem_snap (fincore of the model safetensors, PSI, MemAvailable, server read_bytes) per phase
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/904354801111/scratchpad/snap.py", line 16, in <module>
+    rows = [json.loads(l)["data"] for l in open(os.path.join(b, "g2lazy", "requests.jsonl")) if '"request_end"' in l]
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/root/github/tmp/hpg1/g2lazy/requests.jsonl'
+# gate.txt
+32 matches in 1 files:
+
+02:02:11 guard before rc=0
+02:02:12 prod stopped (inactive)
+02:02:40 pin rc=0
+up after 50 s, pid 1569627
+02:03:30 ref serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-fd405...
+02:03:47 ref rc=0
+stopped after 1 s
+run_lab.sh not as expected
+02:03:51 test serve failed
+no pid
+run_lab.sh not as expected
+02:03:51 test2 serve failed
+no pid
+up after 50 s, pid 1572487
+02:04:41 g2 serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-fd4052...
+02:05:21 g2 rc=0
+stopped after 2 s
+up after 50 s, pid 1577978
+02:06:16 g2base serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-0e...
+02:07:06 g2base rc=0
+stopped after 1 s
+up after 45 s, pid 1581579
+02:07:55 g3new serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-fd4...
+02:07:59 g3new rc=0
+stopped after 1 s
+  +7 more in /root/github/tmp/hpg1/gate.txt [+7 hidden: rtk recall 734ba85a0f221065]

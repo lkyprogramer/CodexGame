@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Q4-24 (v3.0.460): a lab server on 127.0.0.1:18344 with the production environment (run.sh of qwen4-prod copied with sed: lab
+# binary, port 18344, lab request log) and ASTRAL_Q4_PARK=<park MiB> plus EXTRA (e.g. ASTRAL_Q4_HOST_PARK=30720). Writes
+# <out>/run_lab.sh, serve.txt and server.pid; returns once /ready answers.
+# usage: bash scratch/hp/hp_serve.sh <binary> <out dir, absolute> <park MiB> [EXTRA ...]
+set -u
+B=${1:?binary}; O=${2:?out}; PARK=${3:?park MiB}; shift 3; EXTRA="$*"
+[ -x "$B" ] || { echo "no binary $B"; exit 1; }
+mkdir -p "$O"
+sed -e "s#^exec \"\$P/bin/astral\"#echo \$\$ > $O/server.pid; exec $B#" \
+    -e "s#--port 18343#--port 18344#" \
+    -e "s#^export ASTRAL_REQUEST_LOG=.*#export ASTRAL_REQUEST_LOG=$O/requests.jsonl#" \
+    -e "s#^export ASTRAL_Q4_PARK=3400 #export ASTRAL_Q4_PARK=$PARK $EXTRA #" \
+    "$HOME/qwen4-prod/run.sh" > "$O/run_lab.sh"
+for p in "--port 18344" "$O/server.pid; exec $B" "ASTRAL_REQUEST_LOG=$O/requests.jsonl" "^export ASTRAL_Q4_PARK=$PARK $EXTRA "; do
+  grep -q -e "$p" "$O/run_lab.sh" || { echo "run_lab.sh lacks: $p"; exit 1; }
+done
+(setsid sh "$O/run_lab.sh" > "$O/serve.txt" 2>&1 < /dev/null &)
+for i in $(seq 1 90); do
+  sleep 5
+  curl -sf -m 3 http://127.0.0.1:18344/ready > /dev/null 2>&1 && { echo "up after $((i*5)) s, pid $(cat "$O/server.pid")"; exit 0; }
+done
+echo "not up"; tail -5 "$O/serve.txt"; exit 1
