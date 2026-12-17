@@ -206,6 +206,15 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.458：多会话方案定稿，写成文档（[方案](Qwen4_多会话KV分层与调度方案_20261217.md)），只做了调研，代码未改：**
+- **用户决定**：主机内存上限 30 GiB，按需占用；顺序 Q4-24 分层停放 → Q4-25 调度与让出 → Q4-26 共享前缀；batching 和 NVMe 层暂不做。
+- **主机层**：[事实] 现有 Q4-21 的 checkpoint 块是启动时预留的，约 2.9 GB。新层不预留：会话降级时才按 256 MiB 一块申请 pinned 内存，空块闲置 10 分钟归还，MemAvailable 低于 8 GiB 停止扩张。[事实] 服务的 LimitMEMLOCK 是 8 MiB，但驱动的 pinned 分配不受它限制。
+- **主会话识别**：不依赖标识。会话身份靠前缀匹配；优先级依次取显式头 `x-astral-priority`、客户端提示、成本加等待加权。
+  - [事实] Codex 0.178.0-alpha.5 的子代理带 `x-openai-subagent`（`collab_spawn` 等），body 带 `prompt_cache_key` 和 `client_metadata`。
+  - [事实] pi 默认不发任何会话标识，改 compat 配置或给子代理单独配一个带 header 的 provider 才能区分。
+  - [事实] 我们的 HTTP 解析目前不保留这些 header，Q4-25 要加白名单。
+- **下一步**：Q4-24 先写 CPU 单测，再做实现；GPU 门要停生产，届时先通知用户。
+
 **v3.0.457：A1 通过，生产已恢复（0e7e070 + Responses），经 nginx 验证两套接口共存（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_rs_20261216/README.md)）：**
 - **A1**：[事实] 用户确认 Mac 上的 Codex App 接入成功。实验室服务改为监听局域网地址，Mac 直连，不需要隧道。
 - **App 的 prompt 体积**：[事实] 用户只发"你好"，首个请求就有 138,669 token（冷 prefill 10.8 s），CLI 只有 8,413；App 显示的用量与服务端日志一致。[推断] 主要是插件 / MCP / Apps 的工具定义。用户已在 App 侧调整，组成没有拆。
