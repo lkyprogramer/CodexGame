@@ -1,5 +1,9 @@
 # 版本变更
 
+## v3.0.457 · 2026-12-17
+
+- A1 通过，恢复生产：局域网直连的实验室服务 rs_serve_lan.sh；抓包诊断 rs_capture_proxy.py、rs_capan.py、rs_cap_start.sh；恢复生产 rs_restore.sh；经 nginx 的验证 rs_prodchk.sh。回执 a1_usage.txt、restore.txt、prodchk.txt 见 results/q4_rs_20261216/。
+
 ## v3.0.456 · 2026-12-16
 
 - Codex App 接入：fork 0e7e070 新增 `POST /v1/responses` 和 `GET /v1/codex/models`（开关 ASTRAL_RESPONSES、ASTRAL_CODEX_CATALOG），parse_call 补上参数边界规则。新增 tools/q4/codex/：

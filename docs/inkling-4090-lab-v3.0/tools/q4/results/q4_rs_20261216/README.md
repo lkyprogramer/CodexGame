@@ -8,7 +8,7 @@
   - Codex 0.178.0-alpha.5 端到端 A2（读文件 + 追问）、A3（修 bug + 隐藏测试）、A4（取消 / 输出上限 / 拒绝 / 队列满）、A5（18 万 token 长会话 + 自动压缩）全部通过。
 - **前缀复用**：会话内续写 97.6–99.9%，与 pi 相当。
   - 例外是 Codex 的压缩请求：它不带 tools，模板开头就变了，只能冷 prefill（17.6 万 token 用 13.7 s）。
-- **部署**：只更新生产文件，生产保持停机。实验室服务留在 18344 端口，等用户在 Mac 上做 A1。
+- **部署与上线**：先只更新生产文件。A1 通过后，用户于 12-17 同意恢复生产，经 nginx 28343 验证通过，Chat 与 Responses 共存（见文末"A1 与恢复生产"）。实验室服务已停。
 
 ## 实现（fork 0e7e070，`crates/api/src/responses.rs` 等）
 
@@ -85,25 +85,42 @@
 - **回滚**（在 `~/qwen4-prod` 下）：`cp bin/astral.009a130a bin/astral; cp run.sh.pre-rs-20261216 run.sh; cp IDENTITY.json.pre-rs-20261216 IDENTITY.json`
 - 恢复生产后，nginx 28343 的 `location /v1/` 已经覆盖这两个路由（带 bearer 校验），不需要改 nginx。届时 Mac 端需要通过 `experimental_bearer_token` 或 `auth` 命令提供 key（GUI 应用读不到 shell 的环境变量）。
 
-## A1（用户在 Mac 上验证）
+## A1 与恢复生产（v3.0.457，2026-12-17）
 
-- 实验室服务：4090 的 127.0.0.1:18344，环境与生产 run.sh 相同（`runs/q4/rs/serve/run_lab.sh`），不需要 key。
-- 隧道：`ssh -N -L 18344:127.0.0.1:18344 <4090 的 ssh 别名>`
-- `~/.codex/config.toml`（先备份）：
+- **A1**：[事实] 用户确认 Mac 上的 Codex App 接入成功。实验室服务改为监听 4090 的局域网地址（`codex/rs_serve_lan.sh`），Mac 直连，不需要 SSH 隧道。
+- **App 的首个请求有 13.9 万 token**（`a1_usage.txt`）：
+  - [事实] 用户只发了"你好"。服务端日志：第一个请求 138,669 token，冷 prefill 10.8 s；第二个 138,757 token，复用 138,745，prefill 35 ms。App 显示的 139K used / 277K in / 189 out 与日志一致，统计没有错。
+  - [事实] 对照：Codex CLI 0.178.0-alpha.5 的首个请求是 8,402–8,413 token。
+  - [推断] 多出来的部分最可能是 App 带的插件 / MCP / Apps 工具定义：catalog 的 `supports_search_tool` 是 Codex 的默认值 false，工具不走按需检索。
+  - [待验证] 用户随后在 App 侧做了调整。抓包代理（`codex/rs_capture_proxy.py`、`rs_capan.py`、`rs_cap_start.sh`）架好后没有再收到 App 的请求，组成没有拆。
+- **恢复生产**（`codex/rs_restore.sh`，`restore.txt`）：[事实] 按 PID 停掉抓包代理和实验室服务，删除抓包目录，`systemctl start` 后 45 s 就绪，驱动检查前后一致。
+- **经 nginx 28343 验证**（`codex/rs_prodchk.sh`，`prodchk.txt`）：[事实]
+  - 不带 key：`/v1/responses` 和 `/v1/codex/models` 都返回 401；
+  - catalog：1 个模型，low / high / xhigh，上下文 206,848；
+  - Chat Completions 流式（pi 的路径）：16 个 chunk，以 `[DONE]` 结束，答 391；
+  - Responses 流式：事件序列完整，completed，答 391；
+  - codex exec（key 由 `env_key` 提供）：读 nonce 一致，执行 2 次命令，11 s。拉 catalog 没有 401，说明 catalog 请求带了 provider 的 key。首个请求 8,413 token 冷 prefill 685 ms，第二个复用 8,505 / 8,581。
+  - 第一次运行全部 401：pi 配置里的 apiKey 是一条输出 key 的命令（以 `!` 开头），脚本把它当成了 key。改为从 nginx 的 map 读取后通过。[推断] pi 本身会执行这条命令，不受影响。
+- **nginx 不需要改**：[事实] `location /v1/` 已覆盖新路由，`proxy_buffering off`、`proxy_read_timeout 1800s`、`client_max_body_size 256m`。
+- **Mac 的生产配置**（`~/.codex/config.toml`，先备份）：
 
 ```toml
 model = "openclaw/Qwen4-35B-A3B"
-model_provider = "q4lab"
+model_provider = "q4"
 model_reasoning_effort = "xhigh"
 web_search = "disabled"
 
-[model_providers.q4lab]
-name = "Qwen4 4090 (lab)"
-base_url = "http://127.0.0.1:18344/v1"
+[model_providers.q4]
+name = "Qwen4 4090"
+base_url = "http://<4090 局域网地址>:28343/v1"
 wire_api = "responses"
-model_catalog_url = "http://127.0.0.1:18344/v1/codex/models"
+model_catalog_url = "http://<4090 局域网地址>:28343/v1/codex/models"
+experimental_bearer_token = "<客户端 key>"
 stream_idle_timeout_ms = 300000
 ```
+
+- key 要直接写进配置：App 是 GUI 程序，读不到 shell 的环境变量。
+- [待验证] pi 与 Codex 同时使用时共用一个引擎队列；来回切换会话可能丢掉前缀复用（13.9 万 token 冷 prefill 约 11 s）。
 
 ## 文件
 
@@ -117,5 +134,6 @@ stream_idle_timeout_ms = 300000
   - 部署 `q4_deploy_rs.sh`；
   - 迭代测试 `q4_rs_iter.sh`；
   - 调用核对 `rs_callscan.py`；
-  - 取消日志 `rs_cancel_q.py`。
-- 本目录：上表中的各项回执。原始请求日志和 Codex 会话留在 4090 的 `runs/q4/rs/`，内容是生成的夹具，不发布。
+  - 取消日志 `rs_cancel_q.py`；
+  - v3.0.457：局域网直连 `rs_serve_lan.sh`，抓包诊断 `rs_capture_proxy.py`、`rs_capan.py`、`rs_cap_start.sh`，恢复生产 `rs_restore.sh`，经 nginx 验证 `rs_prodchk.sh`。
+- 本目录：上表中的各项回执，以及 v3.0.457 的 `a1_usage.txt`、`restore.txt`、`prodchk.txt`。4090 上的 `runs/q4/rs/`（原始请求日志和 Codex 会话，内容是生成的夹具，未发布）已在 12-17 删除。

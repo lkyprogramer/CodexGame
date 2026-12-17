@@ -206,6 +206,13 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.457：A1 通过，生产已恢复（0e7e070 + Responses），经 nginx 验证两套接口共存（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_rs_20261216/README.md)）：**
+- **A1**：[事实] 用户确认 Mac 上的 Codex App 接入成功。实验室服务改为监听局域网地址，Mac 直连，不需要隧道。
+- **App 的 prompt 体积**：[事实] 用户只发"你好"，首个请求就有 138,669 token（冷 prefill 10.8 s），CLI 只有 8,413；App 显示的用量与服务端日志一致。[推断] 主要是插件 / MCP / Apps 的工具定义。用户已在 App 侧调整，组成没有拆。
+- **恢复生产**：[事实] 用户 12-17 同意。停掉实验室服务后启动生产，45 s 就绪，驱动检查前后一致。
+- **nginx 验证**：[事实] 不带 key 返回 401；catalog、Chat Completions 流式（pi）、Responses 流式、codex exec 工具调用全部通过。nginx 配置不需要改。
+- **下一步**：观察 pi 与 Codex 混用时的排队和前缀复用；view_image 的处理待定。
+
 **v3.0.456：Codex App 接入，原生 `/v1/responses` 实现并自测通过，已部署文件；工具参数边界补丁一并完成（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_rs_20261216/README.md)）：**
 - **实现**：[事实] fork 0e7e070（已推送）由 `ASTRAL_RESPONSES=1` 开启 `POST /v1/responses`（无状态子集），由 `ASTRAL_CODEX_CATALOG` 开启 `GET /v1/codex/models`，默认都关闭，引擎不变。
   - input 先转成 Chat 的 messages，走同一个模板（两条路径的 prompt 逐 token 相同）；

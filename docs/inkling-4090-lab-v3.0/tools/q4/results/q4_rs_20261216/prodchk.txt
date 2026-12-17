@@ -1,0 +1,26 @@
+# v3.0.457 production checks through nginx 127.0.0.1:28343 (bash scratch/rs/rs_prodchk.sh)
+## attempt 1: the key was taken from the pi provider file, whose apiKey is a command that prints the key ("!..."), not the key
+1 no key: responses 401, catalog 401
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'models'
+3 chat stream: chunks 0, [DONE] False, finish None, answer ''
+4 responses stream: events [] | status None | text [] | usage None None
+5 codex exec via nginx: rc=1 7 s, answer == nonce: false, commands: 0
+2026-12-17T02:58:09.724546Z ERROR codex_models_manager::manager: failed to refresh available models: unexpected status 401 Unauthorized: Unknown error
+2026-12-17T02:58:09.738540Z ERROR codex_models_manager::manager: failed to refresh available models: unexpected status 401 Unauthorized: Unknown error
+nginx access log not readable
+prod log, requests since the checks began:
+## attempt 2: the key read from the nginx map (never printed or written)
+1 no key: responses 401, catalog 401
+2 catalog: [('openclaw/Qwen4-35B-A3B', 'Qwen4 35B-A3B (4090)', ['low', 'high', 'xhigh'], 206848)]
+3 chat stream: chunks 16, [DONE] True, finish stop, answer '391'
+4 responses stream: events ['response.created', 'response.in_progress', 'response.output_item.added', 'response.reasoning_text.delta', 'response.reasoning_text.done', 'response.output_item.done', 'response.output_item.added', 'response.content_part.added', 'response.output_text.delta', 'response.output_text.done', 'response.content_part.done', 'response.output_item.done', 'response.completed'] | status completed | text ['391'] | usage 37 7
+5 codex exec via nginx: rc=0 11 s, answer == nonce: true, commands: 2
+nginx access log not readable
+prod log, requests since the checks began:
+  chatcmpl-1 prompt 37 reused 0 gen 15 finish stop prefill_ms 41
+  resp prompt 37 reused 0 gen 7 finish stop prefill_ms 41
+  resp prompt 8413 reused 0 gen 92 finish stop prefill_ms 685
+  resp prompt 8581 reused 8505 gen 69 finish stop prefill_ms 42
+driver guard after: driver fingerprint unchanged / guard=0 / active
