@@ -206,6 +206,23 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.461：Q4-24 分层停放完成并上线（fork 5741f72，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_hp_20261217/README.md)）：**
+- **上线**：生产 run.sh 加 `ASTRAL_Q4_HOST_PARK=30720 ASTRAL_Q4_DROP_LOAD_CACHE=1`，有备份和回滚命令。[事实] 经 nginx 验证 Chat、Responses、codex exec 都正常。
+- **根因**：主机层的块原来用 `cuMemAllocHost` 申请。
+  - [事实] 每块持有驱动锁 78–86 ms，同时进行的 CUDA 调用和 mmap 都被卡住，这就是 G2 主会话那 78 ms。
+  - [事实] 用它占到 17 GiB 时，即使 MemFree 一直在 20 GB 以上，表的页缓存仍被回收 5 GiB。
+  - 改为 mmap + 触页 + `cuMemHostRegister` 后：注册每块 9–13 ms，别的线程的 CUDA 调用最长 0.66 ms，表驻留不变。
+- **其余两项**：
+  - 扩张只看 MemFree，下限 4 GiB；
+  - 加载后丢掉只在加载时用的页缓存，生产启动后 MemFree 从 16.4 GB 升到 33.2 GB。
+- **门**：全部通过。
+  - G1 11/11 ×2；
+  - G2 主会话首字 p95 99 ms（对照 89 ms），子代理再次进入 1,595 → 135 ms；
+  - G3 差 < 0.3%；
+  - HP-P 同文本对照：prefill 和 decode 与对照相同，表驻留不降；
+  - 真实 pi + Codex 的 HTTP 门 7/7，续写首字 77–128 ms。
+- **下一步**：Q4-25 调度。先做 CPU 模拟（含持续前台流量下的跨档等待上限），再上 GPU。
+
 **v3.0.460：核实 GPT 第二轮反馈，补进多会话方案；Q4-24 跑了三轮 GPU 门（[方案](Qwen4_多会话KV分层与调度方案_20261217.md)，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_hp_20261217/README.md)）：**
 - **采纳第 1 条**：把主机停放对 PLE 的影响加进验收，并且实测属实。
   - [事实] embedding 和 PLE 表共 20.02 GiB，靠页缓存逐行 pread。

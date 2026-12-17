@@ -59,7 +59,7 @@ if has("g3new") and has("g3old"):
     for (x, dx), (y, dy) in zip(zip(drv("g3new"), ends("g3new")), zip(drv("g3old"), ends("g3old"))):
         ca, cb = x["usage"]["completion_tokens"], y["usage"]["completion_tokens"]
         print("G3 %s tokens %d/%d same=%s ttft_ms %.1f/%.1f prefill_ms %.1f/%.1f decode tok/s %.1f/%.1f (new/old)" % (x["name"], ca, cb, x["content"] == y["content"], x["first_s"] * 1e3, y["first_s"] * 1e3, dx["prefill_ms"], dy["prefill_ms"], ca / dx["decode_ms"] * 1e3, cb / dy["decode_ms"] * 1e3))
-for ph in ("pressctl", "press"):
+for ph in ("pressctl", "press", "press201"):
     if not has(ph):
         continue
     rows = list(zip(drv(ph), ends(ph)))
@@ -83,7 +83,9 @@ for ph in ("pressctl", "press"):
                 res = 0
             elif len(p) == 3 and p[0].isdigit():
                 res += int(p[0])
+            elif l.startswith("gguf_res"):
+                print("  %s: GGUF resident %.2f GiB" % (cur, int(p[1]) / 2**30))
             elif l.startswith("some"):
                 print("  %s: safetensors resident %.2f GiB; memory pressure %s" % (cur, res / 2**30, " ".join(p[1:4])))
-            elif l.startswith("MemAvailable") or l.startswith("read_bytes"):
+            elif l.startswith("MemAvailable") or l.startswith("MemFree") or l.startswith("Shmem") or l.startswith("read_bytes"):
                 print("  %s: %s %s" % (cur, p[0], p[1]))

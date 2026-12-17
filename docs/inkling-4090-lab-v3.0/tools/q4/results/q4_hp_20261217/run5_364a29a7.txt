@@ -1,0 +1,173 @@
+# hp_sum.py (press201: the press phase again with the control's seed 201, after the deploy)
+G1 test: 11/11 answers equal to ref
+  A1   -              cold     ref=7eb189babc48 same=True park_ms=0.0 split_ms=[0.0, 0.0] host=[0, 0, 0]
+  A2   -              continue ref=cfa55d8744d9 same=True park_ms=0.2 split_ms=[0.0, 0.0] host=[0, 0, 0]
+  B1   parked         cold     ref=e51f0dbcd7e9 same=True park_ms=9.5 split_ms=[0.0, 0.0] host=[0, 0, 0]
+  C1   parked         cold     ref=06685edb5d8b same=True park_ms=324.0 split_ms=[317.97358799999995, 0.0] host=[1, 1618673664, 1879048192]
+  B2   switched       continue ref=608122edfb0f same=True park_ms=17.5 split_ms=[0.0, 0.0] host=[1, 1618673664, 1879048192]
+  D1   parked         cold     ref=39ab7c9ed5c9 same=True park_ms=5.9 split_ms=[0.0, 0.0] host=[1, 1618673664, 2147483648]
+  A3e  switched-host  rewind   ref=bf29470eda60 same=True park_ms=141.6 split_ms=[0.0, 135.63176399999998] host=[0, 0, 2147483648]
+  C2   switched       continue ref=4d109bab9b2c same=True park_ms=110.4 split_ms=[92.50379000000001, 0.0] host=[2, 920485888, 2147483648]
+  B3   switched-host  continue ref=2ab0f4ac33ff same=True park_ms=56.7 split_ms=[0.0, 50.512266] host=[1, 355590144, 2147483648]
+  D2   switched-host  continue ref=de763f714c2d same=True park_ms=239.1 split_ms=[200.25030600000002, 32.845873999999995] host=[2, 2070233088, 2684354560]
+  A4   switched-host  continue ref=e2da0f16debf same=True park_ms=141.7 split_ms=[0.0, 135.66247] host=[1, 450822144, 2684354560]
+G1 test2: 11/11 answers equal to ref
+  A1   -              cold     ref=7eb189babc48 same=True park_ms=0.0 split_ms=[0.0, 0.0] host=[0, 0, 0]
+  A2   -              continue ref=cfa55d8744d9 same=True park_ms=0.2 split_ms=[0.0, 0.0] host=[0, 0, 0]
+  B1   parked-host    cold     ref=e51f0dbcd7e9 same=True park_ms=296.8 split_ms=[0.0, 0.0] host=[1, 1618673664, 1879048192]
+  C1   parked-host    cold     ref=06685edb5d8b same=True park_ms=123.9 split_ms=[0.0, 0.0] host=[2, 2182995968, 2415919104]
+  B2   switched-host  continue ref=608122edfb0f same=True park_ms=126.6 split_ms=[0.0, 50.441067] host=[2, 2069127168, 2684354560]
+  D1   parked-host    cold     ref=39ab7c9ed5c9 same=True park_ms=53.1 split_ms=[0.0, 0.0] host=[3, 2634022912, 2684354560]
+  A3e  switched-host  rewind   ref=bf29470eda60 same=True park_ms=141.6 split_ms=[0.0, 135.547898] host=[2, 1015349248, 2684354560]
+  C2   switched-host  continue ref=4d109bab9b2c same=True park_ms=173.1 split_ms=[0.0, 40.537781] host=[2, 2184306688, 2684354560]
+  B3   switched-host  continue ref=2ab0f4ac33ff same=True park_ms=93.6 split_ms=[0.0, 49.861093000000004] host=[2, 2070233088, 2684354560]
+  D2   switched       continue ref=de763f714c2d same=True park_ms=59.3 split_ms=[0.0, 0.0] host=[3, 2635866112, 2684354560]
+  A4   switched-host  continue ref=e2da0f16debf same=True park_ms=141.4 split_ms=[0.0, 135.615868] host=[2, 1016455168, 2684354560]
+G2 g2lazy:
+  M L1   n=18 ttft_ms p50=86 p95=99 max=103
+  S L1   n= 2 ttft_ms p50=53 p95=61 max=61
+  S L2   n=10 ttft_ms p50=135 p95=163 max=163
+  S cold n= 6 ttft_ms p50=1562 p95=3266 max=3266
+  M all n=18 ttft_ms p50=86 p95=99; server prefill_ms p50=35.6; decode tok/s p50=300
+  demotion ms p50/max=58/179 (n>0: 11); host restore ms p50/max=40/50 (n>0: 10)
+  cold prefills >=8K: 7 (first requests of the 7 conversations: 7); host tier peak used/taken MiB 1826/2560; server RSS max 6.2 GiB; MemAvailable min 50.6 GiB
+G2 g2off:
+  M L1   n=18 ttft_ms p50=86 p95=89 max=91
+  S L1   n= 2 ttft_ms p50=53 p95=61 max=61
+  S cold n=16 ttft_ms p50=1595 p95=2362 max=3117
+  M all n=18 ttft_ms p50=86 p95=89; server prefill_ms p50=35.7; decode tok/s p50=300
+  demotion ms p50/max=0/0 (n>0: 11); host restore ms p50/max=0/0 (n>0: 0)
+  cold prefills >=8K: 17 (first requests of the 7 conversations: 7); host tier peak used/taken MiB 0/0; server RSS max 3.7 GiB; MemAvailable min 53.1 GiB
+press pressctl:
+  fill: 32 requests, host tier peak used/taken MiB 0/0, demotions 0, dropped 26, cold >=8K 32
+  all requests: host table read ms per request p50=164.3 p95=166.9 p99=168.2 max-call=18.51; storage read MiB total 0.0 (max per request 0.0)
+  N0 prompt 16012 park=parked ttft_ms 1309 prefill_ms 1263 (78.9 us/token) decode tok/s 312 host rows [43, 73.09, 18.27] storage read MiB 0.0
+  N1 prompt 16025 park=parked ttft_ms 1309 prefill_ms 1263 (78.8 us/token) decode tok/s 298 host rows [119, 77.03, 18.18] storage read MiB 0.0
+  R0 prompt 39610 park=parked ttft_ms 3086 prefill_ms 3069 (77.5 us/token) decode tok/s 354 host rows [18, 149.77, 17.91] storage read MiB 0.0
+  R1 prompt 39906 park=parked ttft_ms 3132 prefill_ms 3092 (77.5 us/token) decode tok/s 263 host rows [18, 160.7, 17.2] storage read MiB 0.0
+  served: GGUF resident 2.00 GiB
+  served: safetensors resident 22.01 GiB; memory pressure avg10=0.00 avg60=0.00 avg300=0.00
+  served: MemFree: 15357068
+  served: MemAvailable: 55729828
+  served: Shmem: 3075836
+  served: read_bytes: 0
+  done: GGUF resident 2.00 GiB
+  done: safetensors resident 22.01 GiB; memory pressure avg10=0.00 avg60=0.00 avg300=0.00
+  done: MemFree: 15286584
+  done: MemAvailable: 55660020
+  done: Shmem: 3075836
+  done: read_bytes: 0
+press press:
+  fill: 32 requests, host tier peak used/taken MiB 16910/17152, demotions 26, dropped 0, cold >=8K 32
+  all requests: host table read ms per request p50=165.2 p95=261.3 p99=272.9 max-call=30.54; storage read MiB total 0.0 (max per request 0.0)
+  N0 prompt 16004 park=parked ttft_ms 1420 prefill_ms 1262 (78.9 us/token) decode tok/s 296 host rows [64, 73.1, 18.25] storage read MiB 0.0
+  N1 prompt 16016 park=parked ttft_ms 1528 prefill_ms 1262 (78.8 us/token) decode tok/s 281 host rows [121, 77.74, 18.42] storage read MiB 0.0
+  R0 prompt 39610 park=switched-host ttft_ms 107 prefill_ms 33 (1941.7 us/token) decode tok/s 310 host rows [19, 1.68, 0.39] storage read MiB 0.0
+  R1 prompt 39906 park=switched-host ttft_ms 192 prefill_ms 33 (1944.6 us/token) decode tok/s 351 host rows [8, 1.04, 0.39] storage read MiB 0.0
+  served: GGUF resident 0.00 GiB
+  served: safetensors resident 20.02 GiB; memory pressure avg10=0.00 avg60=0.00 avg300=0.00
+  served: MemFree: 33720836
+  served: MemAvailable: 55737848
+  served: Shmem: 3075836
+  served: read_bytes: 0
+  done: GGUF resident 0.00 GiB
+  done: safetensors resident 20.02 GiB; memory pressure avg10=0.00 avg60=0.00 avg300=0.00
+  done: MemFree: 14241512
+  done: MemAvailable: 36259724
+  done: Shmem: 3075844
+  done: read_bytes: 0
+press press201:
+  fill: 32 requests, host tier peak used/taken MiB 16910/17152, demotions 26, dropped 0, cold >=8K 32
+  all requests: host table read ms per request p50=172.2 p95=187.3 p99=285.4 max-call=32.95; storage read MiB total 0.0 (max per request 0.0)
+  N0 prompt 16012 park=parked ttft_ms 1383 prefill_ms 1263 (78.9 us/token) decode tok/s 312 host rows [43, 80.94, 20.22] storage read MiB 0.0
+  N1 prompt 16025 park=parked ttft_ms 1410 prefill_ms 1262 (78.8 us/token) decode tok/s 298 host rows [119, 84.9, 20.0] storage read MiB 0.0
+  R0 prompt 39610 park=switched-host ttft_ms 107 prefill_ms 33 (1943.0 us/token) decode tok/s 309 host rows [19, 1.7, 0.4] storage read MiB 0.0
+  R1 prompt 39906 park=switched-host ttft_ms 191 prefill_ms 33 (1943.7 us/token) decode tok/s 352 host rows [8, 1.06, 0.4] storage read MiB 0.0
+  served: GGUF resident 0.00 GiB
+  served: safetensors resident 20.02 GiB; memory pressure avg10=0.00 avg60=0.00 avg300=0.00
+  served: MemFree: 33025612
+  served: MemAvailable: 55635440
+  served: Shmem: 3075856
+  served: read_bytes: 18797109248
+  done: GGUF resident 0.00 GiB
+  done: safetensors resident 20.02 GiB; memory pressure avg10=0.00 avg60=0.00 avg300=0.00
+  done: MemFree: 13514428
+  done: MemAvailable: 36151584
+  done: Shmem: 3075852
+  done: read_bytes: 18797109248
+# g2lazy main-session requests (client TTFT vs server first token, park_ms)
+['accepted', 'begin_ms', 'committed_end', 'decode_ms', 'finish', 'first_ms', 'host_parked', 'host_rows', 'io_read_bytes', 'lookup_accepted', 'lookup_rounds', 'marks', 'mode', 'park', 'park_moves', 'park_ms', 'park_split_ms', 'parked', 'phase', 'prefill_ms', 'prompt_tokens', 'reuse', 'reused_tokens', 'rounds', 'sample_full_rows', 'tokens', 'worker_enqueued_tokens']
+M0     client  15444 server_first  15411 queue None park               park_ms    0.0 split [0.0, 0.0] prefill 15407.8 host [0, 0, 0] t None
+M1.1   client     88 server_first     87 queue None park switched      park_ms   51.1 split [0.0, 0.0] prefill   35.2 host [0, 0, 0] t None
+M1.2   client     86 server_first     84 queue None park switched      park_ms   48.6 split [0.0, 0.0] prefill   35.4 host [0, 0, 0] t None
+M1.3   client     87 server_first     84 queue None park switched      park_ms   48.7 split [0.0, 0.0] prefill   35.5 host [0, 0, 0] t None
+M1.4   client     98 server_first     95 queue None park switched      park_ms   51.8 split [0.0, 0.0] prefill   43.4 host [1, 332570624, 536870912] t None
+M1.5   client     99 server_first     97 queue None park switched      park_ms   53.0 split [0.0, 0.0] prefill   43.4 host [2, 723755008, 805306368] t None
+M1.6   client    103 server_first    100 queue None park switched      park_ms   56.5 split [0.0, 0.0] prefill   43.3 host [4, 1679179776, 2147483648] t None
+M2.1   client     98 server_first     95 queue None park switched      park_ms   51.4 split [0.0, 0.0] prefill   43.4 host [4, 1912528896, 2415919104] t None
+M2.2   client     89 server_first     86 queue None park switched      park_ms   50.5 split [0.0, 0.0] prefill   35.4 host [3, 1521344512, 2684354560] t None
+M2.3   client     86 server_first     83 queue None park switched      park_ms   47.4 split [0.0, 0.0] prefill   35.5 host [4, 1797431296, 2684354560] t None
+M2.4   client     86 server_first     83 queue None park switched      park_ms   47.4 split [0.0, 0.0] prefill   35.6 host [4, 1740947456, 2684354560] t None
+M2.5   client     86 server_first     83 queue None park switched      park_ms   47.6 split [0.0, 0.0] prefill   35.6 host [4, 1681965056, 2684354560] t None
+M2.6   client     87 server_first     84 queue None park switched      park_ms   47.8 split [0.0, 0.0] prefill   35.8 host [4, 1681965056, 2684354560] t None
+M3.1   client     90 server_first     87 queue None park switched      park_ms   51.6 split [0.0, 0.0] prefill   35.2 host [4, 1915314176, 2684354560] t None
+M3.2   client     84 server_first     81 queue None park switched      park_ms   45.2 split [0.0, 0.0] prefill   35.6 host [3, 1523474432, 2684354560] t None
+M3.3   client     84 server_first     81 queue None park switched      park_ms   45.0 split [0.0, 0.0] prefill   35.5 host [4, 1799970816, 2684354560] t None
+M3.4   client     85 server_first     81 queue None park switched      park_ms   45.3 split [0.0, 0.0] prefill   35.6 host [4, 1743282176, 2684354560] t None
+M3.5   client     85 server_first     81 queue None park switched      park_ms   45.3 split [0.0, 0.0] prefill   35.7 host [4, 1683931136, 2684354560] t None
+M3.6   client     86 server_first     82 queue None park switched      park_ms   46.2 split [0.0, 0.0] prefill   36.1 host [4, 1683931136, 2684354560] t None
+# mem_snap (fincore of the model safetensors, PSI, MemFree / MemAvailable, server read_bytes) per phase
+ref served res=22.01 psi=avg10=0.00 | avail=53.1 | rb=0MiB | done res=22.01 psi=avg10=0.00 | avail=53.1 | rb=0MiB
+test served res=20.02 psi=avg10=0.00 | avail=53.1 | rb=0MiB | done res=20.02 psi=avg10=0.00 | avail=50.6 | rb=0MiB
+test2 served res=20.02 psi=avg10=0.00 | avail=53.1 | rb=17926MiB | done res=20.02 psi=avg10=0.00 | avail=50.6 | rb=17926MiB
+g2lazy served res=20.02 psi=avg10=0.00 | avail=53.1 | rb=17926MiB | done res=20.02 psi=avg10=0.00 | avail=50.6 | rb=17926MiB
+g2off served res=22.01 psi=avg10=0.00 | avail=53.1 | rb=17926MiB | done res=22.01 psi=avg10=0.00 | avail=53.1 | rb=17926MiB
+pressctl served res=22.01 psi=avg10=0.00 | avail=53.1 | rb=0MiB | done res=22.01 psi=avg10=0.00 | avail=53.1 | rb=0MiB
+press served res=20.02 psi=avg10=0.00 | avail=53.2 | rb=0MiB | done res=20.02 psi=avg10=0.00 | avail=34.6 | rb=0MiB
+M1.1 88 switched 51 [0.0, 0.0] [0, 0] 35
+M1.2 86 switched 49 [0.0, 0.0] [0, 0] 35
+M1.3 87 switched 49 [0.0, 0.0] [0, 0] 35
+M1.4 98 switched 52 [0.0, 0.0] [0, 0] 43
+M1.5 99 switched 53 [0.0, 0.0] [0, 0] 43
+M1.6 103 switched 57 [0.0, 0.0] [0, 0] 43
+M2.1 98 switched 51 [0.0, 0.0] [0, 0] 43
+M2.2 89 switched 50 [0.0, 0.0] [0, 0] 35
+M2.3 86 switched 47 [0.0, 0.0] [0, 0] 36
+M2.4 86 switched 47 [0.0, 0.0] [0, 0] 36
+M2.5 86 switched 48 [0.0, 0.0] [0, 0] 36
+M2.6 87 switched 48 [0.0, 0.0] [0, 0] 36
+M3.1 90 switched 52 [0.0, 0.0] [0, 0] 35
+M3.2 84 switched 45 [0.0, 0.0] [0, 0] 36
+M3.3 84 switched 45 [0.0, 0.0] [0, 0] 35
+M3.4 85 switched 45 [0.0, 0.0] [0, 0] 36
+M3.5 85 switched 45 [0.0, 0.0] [0, 0] 36
+M3.6 86 switched 46 [0.0, 0.0] [0, 0] 36
+# gate.txt
+42 matches in 1 files:
+
+03:39:37 guard before rc=0
+03:39:38 prod stopped (inactive)
+up after 40 s, pid 1701889
+03:40:23 ref serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-364a2...
+03:40:40 ref rc=0
+stopped after 1 s
+up after 40 s, pid 1703332
+03:41:25 test serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-364a...
+03:41:43 test rc=0
+stopped after 1 s
+up after 50 s, pid 1704769
+03:42:38 test2 serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-364...
+03:42:57 test2 rc=0
+stopped after 1 s
+up after 50 s, pid 1706240
+03:43:51 g2lazy serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-36...
+03:44:28 g2lazy rc=0
+stopped after 1 s
+up after 45 s, pid 1708665
+03:45:17 g2off serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-364...
+03:46:08 g2off rc=0
+stopped after 1 s
+up after 40 s, pid 1711645
+03:46:53 pressctl serving (~/inkling-lab-v3/runs/q4/bin/astral-q4-...
+03:48:53 pressctl rc=0
+  +17 more in /root/github/tmp/hpg5r/gate.txt [+17 hidden: rtk recall 088ce97f86b8680b]

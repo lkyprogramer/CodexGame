@@ -1,5 +1,18 @@
 # 版本变更
 
+## v3.0.461 · 2026-12-17
+
+- Q4-24 上线：fork 5741f72（主机层用 mmap + cuMemHostRegister 锁页，扩张只看 MemFree，ASTRAL_Q4_DROP_LOAD_CACHE），生产 run.sh 加 ASTRAL_Q4_HOST_PARK=30720 ASTRAL_Q4_DROP_LOAD_CACHE=1。
+- 新增脚本（tools/q4/hp/）：
+  - 锁页微基准 hp_pinlat.py、hp_pinlat.sh；
+  - 真实客户端 HTTP 门 q4_hp_http.sh 及汇总 http_sum.py；
+  - 部署 q4_deploy_hp.sh。
+- 修改脚本：
+  - q4_hp_gate.sh：快照加 MemFree、Shmem、GGUF 驻留和 vmstat 回收计数，新增 press201 阶段；
+  - hp_serve.sh：去掉生产 PARK 行自带的主机层开关，由 EXTRA 决定；
+  - hp_sum.py：配合上面两项。
+- 回执：results/q4_hp_20261217/ 新增第四、五轮、锁页微基准、HTTP 门和部署记录。
+
 ## v3.0.460 · 2026-12-17
 
 - Q4-24 GPU 门脚本 tools/q4/hp/：

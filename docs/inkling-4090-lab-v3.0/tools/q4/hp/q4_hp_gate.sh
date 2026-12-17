@@ -9,13 +9,14 @@
 # usage (from $LAB): (PHASES="..." setsid bash scratch/hp/q4_hp_gate.sh <new bin> <old bin> <out dir, absolute> > /dev/null 2>&1 < /dev/null &)
 set -u
 MD=$HOME/inkling-lab-v3/models/qwen4/radixark-qwen4-35b-a3b-nvfp4@7d83fac
+GG=$HOME/inkling-lab-v3/models/qwen4/ista-gsq-rco-gguf@44ffdcf
 snap() {
-  { echo "== $1 $(date +%s)"; fincore -b -n -o RES,SIZE,FILE "$MD"/*.safetensors 2>&1 | sed "s#$HOME/#~/#"; cat /proc/pressure/memory
-    grep -E "^(MemAvailable|Cached):" /proc/meminfo; [ -n "${3:-}" ] && grep -E "^(read_bytes|rchar):" /proc/$3/io; } >> "$2/mem_snap.txt" 2>&1
+  { echo "== $1 $(date +%s)"; fincore -b -n -o RES,SIZE,FILE "$MD"/*.safetensors 2>&1 | sed "s#$HOME/#~/#"; fincore -b -n -o RES "$GG"/*.gguf 2>/dev/null | awk '{s+=$1} END {printf "gguf_res %d\n", s}'; cat /proc/pressure/memory
+    grep -E "^(MemFree|MemAvailable|Cached|Shmem):" /proc/meminfo; grep -E "^(pgsteal_kswapd|pgsteal_direct|compact_stall|workingset_refault_file) " /proc/vmstat; [ -n "${3:-}" ] && grep -E "^(read_bytes|rchar):" /proc/$3/io; } >> "$2/mem_snap.txt" 2>&1
 }
 source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
 cd "$LAB" || exit 1
-NEW=${1:?new bin}; OLD=${2:?old bin}; O=${3:?out dir}; mkdir -p "$O"; G="$O/gate.txt"; HOST="ASTRAL_Q4_HOST_PARK=30720"
+NEW=${1:?new bin}; OLD=${2:?old bin}; O=${3:?out dir}; mkdir -p "$O"; G="$O/gate.txt"; HOST="ASTRAL_Q4_HOST_PARK=30720 ASTRAL_Q4_DROP_LOAD_CACHE=1"
 log() { echo "$(date +%T) $*" >> "$G"; }
 bash pkg/tools/driver_guard.sh check evidence/driver-baseline.txt >> "$G" 2>&1; rc=$?; log "guard before rc=$rc"; [ $rc -eq 3 ] && exit 3
 sudo -n /usr/bin/systemctl stop openclaw-qwen38-next.service; log "prod stopped ($(systemctl is-active openclaw-qwen38-next.service))"
@@ -49,6 +50,7 @@ for ph in ${PHASES:-ref test test2 g2lazy g2ahead g2off g3new g3old pressctl pre
     g3old) run g3old g3 "$OLD" 3400 ;;
     pressctl) HP_SEED=201 run pressctl press "$NEW" 3400 ;;
     press) HP_SEED=101 run press press "$NEW" 3400 $HOST ;;
+    press201) HP_SEED=201 run press201 press "$NEW" 3400 $HOST ;;
     *) log "unknown phase $ph" ;;
   esac
 done

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Q4-24 (v3.0.460): a lab server on 127.0.0.1:18344 with the production environment (run.sh of qwen4-prod copied with sed: lab
-# binary, port 18344, lab request log) and ASTRAL_Q4_PARK=<park MiB> plus EXTRA (e.g. ASTRAL_Q4_HOST_PARK=30720). Writes
+# binary, port 18344, lab request log) and ASTRAL_Q4_PARK=<park MiB> plus EXTRA (e.g. ASTRAL_Q4_HOST_PARK=30720; production's own
+# host tier switches, since v3.0.461 on its PARK line, are dropped so that EXTRA alone decides). Writes
 # <out>/run_lab.sh, serve.txt and server.pid; returns once /ready answers.
 # usage: bash scratch/hp/hp_serve.sh <binary> <out dir, absolute> <park MiB> [EXTRA ...]
 set -u
@@ -10,7 +11,7 @@ mkdir -p "$O"
 sed -e "s#^exec \"\$P/bin/astral\"#echo \$\$ > $O/server.pid; exec $B#" \
     -e "s#--port 18343#--port 18344#" \
     -e "s#^export ASTRAL_REQUEST_LOG=.*#export ASTRAL_REQUEST_LOG=$O/requests.jsonl#" \
-    -e "s#^export ASTRAL_Q4_PARK=3400 #export ASTRAL_Q4_PARK=$PARK $EXTRA #" \
+    -e "s#^export ASTRAL_Q4_PARK=3400 \(ASTRAL_Q4_HOST_PARK=[0-9]* \)\?\(ASTRAL_Q4_DROP_LOAD_CACHE=1 \)\?#export ASTRAL_Q4_PARK=$PARK $EXTRA #" \
     "$HOME/qwen4-prod/run.sh" > "$O/run_lab.sh"
 for p in "--port 18344" "$O/server.pid; exec $B" "ASTRAL_REQUEST_LOG=$O/requests.jsonl" "^export ASTRAL_Q4_PARK=$PARK $EXTRA "; do
   grep -q -e "$p" "$O/run_lab.sh" || { echo "run_lab.sh lacks: $p"; exit 1; }
