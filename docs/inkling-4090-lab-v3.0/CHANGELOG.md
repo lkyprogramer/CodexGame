@@ -1,5 +1,17 @@
 # 版本变更
 
+## v3.0.464 · 2026-12-18
+
+- chat 默认采样上线：fork 549a92a（`ASTRAL_Q4_DEFAULT_SAMPLING=1`：chat 请求缺失的 temperature / top_p / top_k 填发布方推荐的 1.0 / 0.95 / 20，与 Responses 一致；显式 0 仍是贪心，`/v1/completions` 不变），生产 run.sh 的 PARK 行加这个开关。
+- 跨请求草稿缓存离线评估：真实范围墙钟 +0.1–1.0%，没过 +4% 的门槛，结案。
+- 新增脚本：
+  - tools/q4/ds/：GPU 门 ds_gate.py、q4_ds_gate.sh，汇总 ds_sum.py，部署 q4_deploy_ds.sh；
+  - tools/q4/：pa_ring.py、q4_ring_run.sh。
+- 修改脚本：
+  - hp_serve.sh 也去掉生产 PARK 行上的 ASTRAL_Q4_DEFAULT_SAMPLING=1，由 EXTRA 决定；
+  - q4_sched_http.sh 可用 PI_WRAP 指定 pi 包装（默认 pi-pa-s）。
+- 回执：results/q4_ds_20261218/。
+
 ## v3.0.463 · 2026-12-17
 
 - Q4-26 上线：fork 42ae1d4（共享前缀池：prompt 开头的工具定义和系统消息存进主机层，新会话从池里接着算），生产 run.sh 加 ASTRAL_Q4_PREFIX_POOL=12。

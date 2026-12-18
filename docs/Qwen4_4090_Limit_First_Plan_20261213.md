@@ -206,6 +206,20 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.464：外部材料调研后的两项：chat 默认采样上线（fork 549a92a），跨请求草稿缓存离线评估后不做（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_ds_20261218/README.md)）：**
+- **调研**：looping 博客、qwen4-agentic-playbook、BigRabbit（arXiv 2612.22935）。
+  - 循环：外部对照同样没有收益，与 v3.0.451 停掉 v2.2 一致。
+  - 合批：我们实测几乎没有并发，维持推迟。
+  - 采纳三项：默认采样、跨请求草稿缓存（先离线评估）、服务端思考预算（兜底）。
+- **默认采样**：`ASTRAL_Q4_DEFAULT_SAMPLING=1`。chat 请求缺失的 temperature / top_p / top_k 填 1.0 / 0.95 / 20，与 Responses 一致；显式 `temperature: 0` 仍是贪心，`/v1/completions` 仍默认贪心。
+  - [事实] GPU 门：开关关闭时与现部署二进制 5/5 逐位相同；不带字段与显式发送 5/5 逐位相同；`temperature: 0` 与贪心相同。
+  - [事实] HTTP 门（pi 不发采样字段）全过，30 个 chat 请求全部按采样解码。
+  - [事实] 已上线，经 nginx 验证通过。
+- **跨请求草稿缓存**（qwengine 式环形缓存，65,536 个输出 token，窗口 8 / 4），在 5 组实验室 pi 运行上回放：
+  - [事实] 真实范围（同会话、或不同任务）墙钟只多 0.1–1.0%；只有把重放的同一批题目也算进去，才到 +1.3–4.2%。
+  - 没过墙钟 +4% 的门槛，结案。
+- **下一步**：服务端思考预算。
+
 **v3.0.463：Q4-26 共享前缀池完成并上线（fork 42ae1d4，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_pool_20261217/README.md)）：**
 - **上线**：生产 run.sh 加 `ASTRAL_Q4_PREFIX_POOL=12`，有备份和回滚命令。[事实] 经 nginx 验证 Chat、Responses、codex exec 都正常；生产日志里 Codex 首请求已存池。
 - **做法**：

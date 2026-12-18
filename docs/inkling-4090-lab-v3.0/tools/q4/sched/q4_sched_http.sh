@@ -6,6 +6,8 @@
 # x-openai-subagent value (request_prompt), its class and the times it gave way (request_end, request_yield).
 # steps.txt: rc, wall time and request range per step (X3 and p4 overlap); http_sum.py and sched_http_sum.py read the answers,
 # the checks and the request log. Production is stopped around it and started again (left stopped if the driver guard fails).
+# v3.0.464: PI_WRAP names the pi wrapper in ~/pi/bin (default pi-pa-s, which sends the release sampling; pi-pa sends no sampling
+# fields, so the server's default decides).
 # usage (from $LAB): (setsid bash scratch/sched/q4_sched_http.sh <binary> <out dir, absolute> [EXTRA ...] > /dev/null 2>&1 < /dev/null &)
 set -u
 source "$HOME/inkling-lab-v3/env.sh" >/dev/null 2>&1
@@ -15,7 +17,7 @@ mkdir -p "$O"; G="$O/http.txt"; S="$O/steps.txt"; LOGF="$O/requests.jsonl"
 log() { echo "$(date +%T) $*" >> "$G"; }
 CODEX=$LAB/tools-ext/codex-0.178.0-alpha.5/bin/codex-x86_64-unknown-linux-musl
 export PATH=$LAB/tools-ext/codex-0.178.0-alpha.5/path:$PATH
-PI=$HOME/pi/bin/pi-pa-s; W=$HOME/pi/work/sched_http_$(basename "$O"); D=$W/b
+PI=$HOME/pi/bin/${PI_WRAP:-pi-pa-s}; W=$HOME/pi/work/sched_http_$(basename "$O"); D=$W/b
 { [ -x "$B" ] && [ -x "$CODEX" ] && [ -x "$PI" ]; } || { log "missing binary, codex or pi"; exit 1; }
 [ -e "$W" ] && { log "$W exists"; exit 1; }
 bash pkg/tools/driver_guard.sh check evidence/driver-baseline.txt >> "$G" 2>&1; rc=$?; log "guard before rc=$rc"; [ $rc -eq 3 ] && exit 3
