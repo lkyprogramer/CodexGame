@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.466 · 2026-12-18
+
+- fork 合并到 main：PR #4 把 q4-m0 以 merge commit 合入 main（`cb90d319` = K22-A3 `2231cb1` + q4-m0 `cc8ebbd`，无冲突）。host CI 通过；4090 上 precheck（fmt 0、clippy 0，警告数与 cc8ebbd 相同）和 release 构建通过。生产不变。
+- 分支清理：删除 57 个分支，远端只剩 main。31 个有独有提交的分支留了 `archive/<分支名>` 标签；清单和恢复方法见回执。
+- 修改脚本：q4_precheck.sh、q4_hp_iter.sh 把 bundle 的分支拉到 `refs/remotes/bundle/*`，不再依赖 q4-m0 这个名字。
+- 回执：results/q4_fork_main_20261218/（README、branches.tsv、build.txt）。
+
 ## v3.0.465 · 2026-12-18
 
 - 服务端思考预算上线：fork cc8ebbd。

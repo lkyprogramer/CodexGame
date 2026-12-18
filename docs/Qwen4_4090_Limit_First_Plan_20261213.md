@@ -206,6 +206,8 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.466：fork 合并到 main（PR #4，`cb90d319`，[回执](inkling-4090-lab-v3.0/tools/q4/results/q4_fork_main_20261218/README.md)）：** q4-m0 以 merge commit 合入 main，带上 Inkling 的 K22-A3，无冲突，CI 和 4090 GPU 构建通过，生产不变。其余 57 个分支已删除，有独有提交的 31 个留 `archive/` 标签。以后只在 main 上开发。
+
 **v3.0.465：服务端思考预算上线（fork cc8ebbd，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_tb_20261218/README.md)）：**
 - **做法**：
   - 请求可带 `thinking_token_budget`（pi / vLLM 的名字）或 `thinking_budget`；不带时用 `ASTRAL_Q4_THINKING_BUDGET`（生产 16,384）。
