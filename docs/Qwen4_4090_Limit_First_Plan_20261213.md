@@ -206,6 +206,17 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.465：服务端思考预算上线（fork cc8ebbd，[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_tb_20261218/README.md)）：**
+- **做法**：
+  - 请求可带 `thinking_token_budget`（pi / vLLM 的名字）或 `thinking_budget`；不带时用 `ASTRAL_Q4_THINKING_BUDGET`（生产 16,384）。
+  - 思考段的 token 用完预算后，发出 Qwen 的收尾文本（"Considering the limited time by the user, ..."，约 25 个 token），接在后面一次 prefill 算完，然后正常回答。
+  - 只在思考开着时生效；投机轮在预算处截断，与 stop 同样处理。
+- **门**：
+  - [事实] 不带预算与现部署二进制逐位相同。带预算时截断前的输出与不带预算相同，之后是同一段收尾文本，四种解码模式都一样。
+  - [事实] 真实 pi + Codex 的 HTTP 门：预算 128 下触发 10 次强制收尾，chat 和 Responses 都有，全部正常结束，所有检查通过。
+- **生产**：[事实] 已上线，经 nginx 验证。[推断] 生产里很少触发（采样下最长思考 9,202，生产最长 5,679），作用是兜底防止绕圈写到 `max_tokens`。
+- **调研采纳的三项（默认采样、跨请求草稿缓存评估、思考预算）全部完成。**
+
 **v3.0.464：外部材料调研后的两项：chat 默认采样上线（fork 549a92a），跨请求草稿缓存离线评估后不做（[结果](inkling-4090-lab-v3.0/tools/q4/results/q4_ds_20261218/README.md)）：**
 - **调研**：looping 博客、qwen4-agentic-playbook、BigRabbit（arXiv 2612.22935）。
   - 循环：外部对照同样没有收益，与 v3.0.451 停掉 v2.2 一致。

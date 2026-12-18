@@ -1,5 +1,17 @@
 # 版本变更
 
+## v3.0.465 · 2026-12-18
+
+- 服务端思考预算上线：fork cc8ebbd。
+  - chat 请求可带 `thinking_token_budget` / `thinking_budget`；`ASTRAL_Q4_THINKING_BUDGET` 给不带的请求（chat 和 Responses）默认预算。
+  - 思考段的 token 用完预算后，发出 Qwen 的收尾文本并接着回答；不带预算的请求输出不变。
+  - 生产 run.sh 的 PARK 行加 `ASTRAL_Q4_THINKING_BUDGET=16384`。
+- 新增脚本（tools/q4/tb/）：
+  - GPU 门 tb_gate.py、q4_tb_gate.sh，汇总 tb_sum.py（含 http 模式），按端点统计 tb_kind.py；
+  - 部署 q4_deploy_tb.sh，补跑生产检查 q4_tb_prodchk.sh。
+- 修改脚本：hp_serve.sh 也去掉生产 PARK 行上的 ASTRAL_Q4_THINKING_BUDGET=N，由 EXTRA 决定。
+- 回执：results/q4_tb_20261218/。
+
 ## v3.0.464 · 2026-12-18
 
 - chat 默认采样上线：fork 549a92a（`ASTRAL_Q4_DEFAULT_SAMPLING=1`：chat 请求缺失的 temperature / top_p / top_k 填发布方推荐的 1.0 / 0.95 / 20，与 Responses 一致；显式 0 仍是贪心，`/v1/completions` 不变），生产 run.sh 的 PARK 行加这个开关。
