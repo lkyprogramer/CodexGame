@@ -2,13 +2,13 @@
 
 ## 范围
 
-在 4090 上把 Astral fork 移植到 sm_89，跑通 Inkling-2-Mini 量化 GGUF，与 llama.cpp 参考对齐，再做循环研究。任务、依赖和验收只以 [07](docs/07_tasks.md) 为准。
+在 4090 上用 Astral fork（`lkyprogramer/inkling-4090-engine`）做推理引擎实验。当前主线是 Qwen4-35B-A3B 的生产服务与极限优化，方案见仓库的 `projects/qwen4/Qwen4_4090_Limit_First_Plan_20261213.md`；Inkling-2-Mini 的移植、对齐与循环研究是本包较早的阶段。任务、依赖和验收只以 [07](docs/07_tasks.md) 为准。
 
 ## 红线（违反即停止并通知用户）
 
-1. **不动驱动。** 不运行 apt/dpkg/dkms/modprobe/rmmod、NVIDIA 驱动安装器、`nvidia-smi -pl/-pm/-r/-ac`；不以 root 运行任何安装器；CUDA 编译工具只装在 hhtele 用户目录，版本不超过驱动支持的 CUDA 13.3。
+1. **不动驱动。** 不运行 apt/dpkg/dkms/modprobe/rmmod、NVIDIA 驱动安装器、`nvidia-smi -pl/-pm/-r/-ac`；不以 root 运行任何安装器；CUDA 编译工具只装在非 root 用户的家目录（`~`），版本不超过驱动支持的 CUDA 13.3。
 2. **每个安装/构建步骤前后跑 `tools/driver_guard.sh check`**；退出码 3（驱动指纹变化）或任何安装器输出提到 driver / kernel module / DKMS / nouveau，立即停止后续一切操作，保留现场输出，通知用户。
-3. **生产停启以用户最新授权和现场状态为准**（[08](docs/08_runbooks.md) 开头）：窗口结束要自动恢复时用 `tools/lab_window.sh`；用户授权探索期间生产可以停时（2026-12-13 起），窗口脚本直接执行下面的命令，结束时再启动。只允许免密的 `systemctl start|stop|restart openclaw-qwen38-next.service`；禁止 kill/pkill 生产进程；生产忙（state 不是 idle）不进窗口。
+3. **生产停启以用户最新授权和现场状态为准**（[08](docs/08_runbooks.md) 开头）：窗口结束要自动恢复时用 `tools/lab_window.sh`；用户授权生产可以停的期间，窗口脚本直接执行下面的命令，结束时再启动。只允许免密的 `systemctl start|stop|restart openclaw-qwen38-next.service`；禁止 kill/pkill 生产进程；生产忙（state 不是 idle）不进窗口。
 4. 不 drop page cache、不改 power limit/时钟、不改 systemd unit、不动 `/data/strata-data` 和生产目录。
 
 ## 工作规则
