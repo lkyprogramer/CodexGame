@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.472 · 2026-12-18
+
+- 极限差距方案第 2 项（诊断轮）完成，**门没有通过，第 3 项不开工**。分两个窗口各停生产约 8 分钟，已恢复，driver guard 24 次全部 unchanged。回执：[q4_diag_20261218](tools/q4/results/q4_diag_20261218/README.md)。
+  - 服务路径 plain decode 复测：8K 4.29–4.56 ms、32K 4.36–4.41 ms、128K 4.58–4.70 ms，是字节下限的 65–70%，与窗口 59 一致。
+  - 同卡 NInfer：BLOCKED。模型、表和镜像都已拉取并核对，但镜像 dd1533c 的 `ninfer_bench` 无法给这个模型传 n-gram 表，模型因此无法加载。
+  - ncu：Q4-17R 的旁路 L2 预取在串行重放里失去重叠，每步合计 8.96 ms / 4.41 GB，对不上真实的 4.29 ms / 2.67 GB，所以不能直接当时间线用。低带宽 kernel 每步 471 次、1.27 ms、66 MB，前三个（router_fused_x8、hc_inject_rms、attn_sparse8）合计 0.55 ms [推断]。
+  - 新增脚本 q4_diag472.sh、q4_diag472b.sh、q4_diag472_ncu_steps.py、q4_diag472_ncu_lowbw.py。
+
 ## v3.0.471 · 2026-12-18
 
 - 极限差距方案第 1 项完成：fork main `94d935e` 更正已发布的 plain 数字，只改文档，生产不变。

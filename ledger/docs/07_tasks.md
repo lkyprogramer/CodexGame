@@ -3490,6 +3490,12 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
     - [事实] 同卡参照改为"在相近字节下比 NInfer 慢 15–18%，差距在 kernel"，并补上 Seppia 自报的数字。fork CHANGELOG 的 Fixed 新增一条。
     - 链接固定在台账提交 85da2311（窗口 59、窗口 63、极限差距回执，都已核实存在）；隐私扫描为 0；fork CI 通过。
     - 下一步是方案第 2 项（诊断轮），需要停生产，等用户决定。
+  - **极限差距方案第 2 项：诊断轮**（v3.0.472，2026-12-18；[回执](../tools/q4/results/q4_diag_20261218/README.md)；两个窗口各停生产约 8 分钟，已恢复）：
+    - [事实] 服务路径 plain：8K 4.2877 / 4.5584 ms，32K 4.3578 / 4.4118 ms，128K 4.5788 / 4.6982 ms，效率 65–70%。128K 的下限 3.152 ms 是插值 [推断]。
+    - [事实] 同卡 NInfer BLOCKED：镜像 dd1533c 的 `ninfer_bench` 不接受 `--ngram-table` / `--no-ngram-table`（`--config` 也不行），而模型要求单独传表。能传表的只有 `ninfer-serve`。
+    - [事实] ncu 全量抓 doc_8192，每步 994 次 launch。旁路 `astral_q4_read_ahead` 在串行重放下每步 1.91 GB / 3.58 ms，总量对不上真实时间线。
+    - [推断] 低带宽 kernel 每步 1.27 ms（471 次，66 MB），前三个合计 0.55 ms：router_fused_x8 0.22、hc_inject_rms 0.19、attn_sparse8 0.14 ms。
+    - 门的第一条 BLOCKED，第 3 项不开工。建议用 `ninfer-serve` 补一次同卡测速（约 20 分钟停机），再决定是否开 kernel 工作。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。
