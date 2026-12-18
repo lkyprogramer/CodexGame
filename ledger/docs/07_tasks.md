@@ -3510,6 +3510,10 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
     - [事实] 因果 A/B：HC 的 dz / inject 改 q8（通用 GEMV）快 0.092 ms；`ARGMAX_MB=1` 快 26 µs，token 相同，但只对 greedy 请求有效。
     - [事实] 首轮慢 8–11% 是主机侧抖动（步后空闲 p90 313.6 对 38.5 µs），时钟相同。
     - 方案：A0 先在标准集上复核接受率（单文本上 F / H 臂接受率从 1.88 提到 2.25 / 3.28，[待验证]）；S0 ARGMAX_MB；S1 HC Q8_0 窄 kernel；S2 GDN conv 融合；S4 设备侧 token 闭环；S3 稠密投影。实现等用户确认。
+  - **A0：标准集上复核接受率**（v3.0.476，2026-12-18；[回执](../tools/q4/results/q4_a0_20261218/README.md)；生产停约 31 分钟，已恢复）→ REFUTED：
+    - [事实] P 与 H（P + PF_F16S=0 + HC_Q8=1）对比，greedy 420 题的 token / 轮 H/P 0.994（0.981–1.007），输出相同请求的轮数 1.0013；单文本上的跳升是内容噪声。
+    - [事实] H 每个 verify 轮慢 1.5–2.1%，冷 prefill 慢约 10%；EQ1 / EQ2 PASS（362 / 354、95 / 94）。[待验证] think 类 token / 轮 +4.7%，证据弱。
+    - S1 必须同时覆盖 verify 宽度和 prefill，门以服务器 ms / 轮为主；建议先取 verify 轮的按类时间。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。

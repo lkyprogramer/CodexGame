@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.476 · 2026-12-18
+
+- A0：在标准集上复核接受率，**REFUTED**。生产停约 31 分钟，已恢复，driver guard 4 次全部 unchanged。回执：[q4_a0_20261218](tools/q4/results/q4_a0_20261218/README.md)。
+  - 两臂共用生产二进制。P 是生产环境；H = P + `PF_F16S=0` + `HC_Q8=1`。内容与 HX54b 第 1 轮相同：24 个 dec、greedy 420 题、think 105 题。
+  - [事实] greedy 420 题的 token / 轮 H/P 为 0.994（95% 区间 0.981–1.007）；输出相同的 50 个请求，轮数 H/P 1.0013。v3.0.475 在单文本上看到的 1.88 → 3.28 是内容噪声。
+  - [事实] H 臂每个 verify 轮慢 1.5–2.1%，冷 prefill 首请求慢约 10%。[推断] 通用 q8 GEMV 在 verify 宽度和 prefill 上不如生产的 BF16 tensor-core 路径，所以 plain 一步的 −0.092 ms 带不到真实流量。
+  - [待验证] think 类（采样投机）的 token / 轮 H/P 为 1.047（1.010–1.089），ms / token 0.975（0.946–1.002），证据弱。
+  - 质量：EQ1 PASS（greedy 362 / 354，b 25 c 17），EQ2 PASS（95 / 94）。H 同时关掉了 PF_F16S，所以 HC_Q8 本身的影响无法分离。
+  - 对方案的影响：S1 必须同时给出 verify 宽度和 prefill 的高效路径，门以服务器 ms / 轮为主。S2 和 S4 也要按 verify 轮重估。建议下一步用 dig475 的追踪器取 verify 轮的按类时间。
+  - 新增脚本 q4_a0_476.sh、q4_a0_476_verdict.py、q4_a0_476_ci.py（事后补算 think 类，判据只统计了 mode 为 spec 的请求）。
+
 ## v3.0.475 · 2026-12-18
 
 - 深挖：plain decode 比同卡 NInfer 慢 12–13% 的根因已找到，并给出解决方案。经用户授权，生产停约 63 分钟，已恢复，driver guard 42 次全部 unchanged。回执：[q4_dig475_20261218](tools/q4/results/q4_dig475_20261218/README.md)。
