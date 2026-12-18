@@ -206,6 +206,12 @@
   2. 专家 int8 激活加 dp4a（B 类，需要质量门）。
   3. HC 和稠密 Q8 的 8 token 路径。
 
+**v3.0.470：极限差距复核与诊断方案（[方案](Qwen4_4090_极限差距复核与诊断方案_20261218.md)、[回执](../../ledger/tools/q4/results/q4_limit_gap_20261218/README.md)）：**
+- **锚点更正**：本方案 §2 的每步 3.23 GB 早于 hybrid head 和六位稠密。按当前格式重跑后，每步权重为 2.666 GB，下限 8K 2.985 ms、204,800 3.251 ms。服务路径 plain 为 4.29–4.39 / 4.85 ms，带宽效率 67–70%。窗口 63 的 4.95 / 5.42 ms 含工具开销。
+- **外部对照**：NInfer 系在相近字节上自报约 80%，Seppia 的 prefill 自报是我们的 1.4 倍。没有到硬件极限，差距在 kernel 效率。
+- **真实流量**：decode 占 GPU 时间 91–92%，接受率一侧已基本做完。
+- **下一步**：先更正已发布的 plain 数字，再做诊断轮（同卡 NInfer、DRAM 时间线），按门决定 HC 链路融合。
+
 **v3.0.466：fork 合并到 main（PR #4，`cb90d319`，[回执](../../ledger/tools/q4/results/q4_fork_main_20261218/README.md)）：** q4-m0 以 merge commit 合入 main，带上 Inkling 的 K22-A3，无冲突，CI 和 4090 GPU 构建通过，生产不变。其余 57 个分支已删除，有独有提交的 31 个留 `archive/` 标签。以后只在 main 上开发。
 
 **v3.0.465：服务端思考预算上线（fork cc8ebbd，[结果](../../ledger/tools/q4/results/q4_tb_20261218/README.md)）：**
