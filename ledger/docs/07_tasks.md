@@ -3496,6 +3496,10 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
     - [事实] ncu 全量抓 doc_8192，每步 994 次 launch。旁路 `astral_q4_read_ahead` 在串行重放下每步 1.91 GB / 3.58 ms，总量对不上真实时间线。
     - [推断] 低带宽 kernel 每步 1.27 ms（471 次，66 MB），前三个合计 0.55 ms：router_fused_x8 0.22、hc_inject_rms 0.19、attn_sparse8 0.14 ms。
     - 门的第一条 BLOCKED，第 3 项不开工。建议用 `ninfer-serve` 补一次同卡测速（约 20 分钟停机），再决定是否开 kernel 工作。
+  - **诊断轮补测：同卡 NInfer**（v3.0.473，2026-12-18；[回执](../tools/q4/results/q4_diag_ninfer_20261218/README.md)；生产停约 1.7 分钟，已恢复）：
+    - [事实] 用 `ninfer-serve`（镜像 dd1533c，GSQ-RCO IQ3_S，KV fp8，`--spec none`）跑相同的 doc 前缀：8K 3.785 ms、32K 3.851 ms、128K 4.078 ms，比我们快 12.3% / 13.2% / 13.3%（按我们较快的一次）。
+    - [推断] NInfer 每步读的字节不比我们少，差距在 kernel 效率。上下文越长差距越小，说明差距主要在与上下文无关的那部分。
+    - 门的两条都满足，按方案可以开第 3 项，等用户确认范围。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。

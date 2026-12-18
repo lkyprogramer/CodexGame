@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.473 · 2026-12-18
+
+- 极限差距诊断轮补测同卡 NInfer，**门通过**。改用 `ninfer-serve`（它能传 n-gram 表），生产停约 1.7 分钟，已恢复，driver guard 11 次全部 unchanged。回执：[q4_diag_ninfer_20261218](tools/q4/results/q4_diag_ninfer_20261218/README.md)。
+  - NInfer plain decode：8K 3.785 ms、32K 3.851 ms、128K 4.078 ms（3 次平均，取服务端 timings），比我们的服务路径快 12.3–13.3%（按我们较快的一次），超过 12% 门槛；128K 余量只有 0.3 个百分点。
+  - 门的第二条沿用 v3.0.472（每步 1.27 ms 低带宽 kernel）。按方案可以开第 3 项，等用户确认。
+  - 新增脚本 q4_diag472c.sh。
+
 ## v3.0.472 · 2026-12-18
 
 - 极限差距方案第 2 项（诊断轮）完成，**门没有通过，第 3 项不开工**。分两个窗口各停生产约 8 分钟，已恢复，driver guard 24 次全部 unchanged。回执：[q4_diag_20261218](tools/q4/results/q4_diag_20261218/README.md)。
