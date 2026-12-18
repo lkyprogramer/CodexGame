@@ -1,5 +1,25 @@
 # 版本变更
 
+## v3.0.475 · 2026-12-18
+
+- 深挖：plain decode 比同卡 NInfer 慢 12–13% 的根因已找到，并给出解决方案。经用户授权，生产停约 63 分钟，已恢复，driver guard 42 次全部 unchanged。回执：[q4_dig475_20261218](tools/q4/results/q4_dig475_20261218/README.md)。
+  - 8K 差 0.50 ms（4.284 对 3.785 ms），根因有三个：
+    - HC 是 BF16，NInfer 是 Q8_0，每步多读 0.32 GB：约 +0.20 ms；
+    - kernel 结构和效率：GDN 每层 5 个小 kernel 对 3 个 +0.10 ms，稠密投影 / 共享专家 +0.14 ms，我们更快的 head / router 抵掉 0.09 ms；
+    - 每步在图外串行的主机往返（单 block argmax、同步 D2H / H2D）：约 +0.10 ms。
+  - 方法：
+    - 两个引擎用同一个 CUPTI 注入式追踪器（新增 q4_dig475_ktrace.cpp），按类比较图内 GPU 忙碌时间，差 +359 µs；
+    - ncu 图级 DRAM 字节；
+    - P / F / H 三臂因果 A/B：只把 HC 的 dz / inject 改成 q8，就快 0.092 ms；
+    - nsys 图级追踪测主机往返。
+  - [事实] 排除了时钟（两边都是 P2，显存 10,251 MHz）、launch 数（972 对 979）和 L2 预读（不增加 DRAM 字节）。
+  - 每个会话的前几次慢 8–11%，原因是主机侧抖动：首轮步后空闲 p90 313.6 µs，第二轮 38.5 µs。以后测速先丢弃一次热身。
+  - `ASTRAL_Q4_ARGMAX_MB=1`：8K plain −26 µs/步，token 逐个相同。但生产的采样请求走 `cand_rows`，不走 argmax，所以只对 greedy 请求有效。
+  - 方案（S0–S5）：S1 HC 改 Q8_0 窄 kernel −0.15～0.20 ms，S2 GDN conv 融合 −0.08～0.10 ms，S4 设备侧 token 闭环 −0.05～0.10 ms，S3 稠密投影 −0.05～0.14 ms。S1 + S2 + S4 预计到 3.9–4.0 ms [推断]。
+  - 建议先做 A0：在标准集上复核接受率。单文本上，`PF_F16S=0` / `HC_Q8=1` 把 greedy 接受率从 1.88 提到 2.25 / 3.28 token / 轮 [待验证]。
+  - 新增脚本：q4_dig475.sh、q4_dig475c–g.sh、q4_dig475_ktrace.cpp、q4_dig475_ktrace_agg.py、q4_dig475_categories.py、q4_dig475_step_gap.py、q4_dig475_ninfer_census.py、q4_dig475_spec_summary.py。
+- 更正 v3.0.470 / v3.0.473：NInfer 每步读的字节**比我们少**。解析它的 artifact 头，每步权重 2.340 GB，我们是 2.666 GB；"约 2.8 GB"来自窗口 33 引用的作者文档。所以差距不全在 kernel 效率，约四成来自 HC 的格式。fork 文档（v3.0.471）里"在相近字节下"的说法需要另行更正。
+
 ## v3.0.474 · 2026-12-18
 
 - 第 3 项第一步：生产 decode 的 nsys 时间线与融合目标复核。**原定的 launch 融合收益被高估，暂停实现。** 生产停约 4 分钟，已恢复。回执：[q4_w474_20261218](tools/q4/results/q4_w474_20261218/README.md)。

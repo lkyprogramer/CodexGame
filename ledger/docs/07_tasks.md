@@ -3504,6 +3504,12 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
     - [事实] 8K decode 每步 994 个 kernel，主 stream 678 个，合计 2.81 ms，与窗口 61 一致。关键路径结构取自 `layer_forward`：第二条 lane 只放 wab、attention prep 和共享专家。
     - [事实] 窗口 10 的 `ROUTER_FUSE` 每步减少 80 次 launch，只省 30–60 µs，即每个边界不到 1 µs。
     - [推断] 按此重估，HC 链 + moe_combine 的融合约省 0.15–0.2 ms/步（约 4%），不够补上和 NInfer 之间的 0.5 ms。暂停实现，建议先同卡取 NInfer 的逐 kernel 时间线，按类对比。
+  - **深挖：与同卡 NInfer 的 0.5 ms 差距的根因**（v3.0.475，2026-12-18；[回执](../tools/q4/results/q4_dig475_20261218/README.md)；生产停约 63 分钟，已恢复）：
+    - [事实] 两个引擎用同一个 CUPTI 追踪器，按类比较图内 GPU 忙碌时间，差 +359 µs：HC +197.5、稠密 / 共享 +144.5、GDN 核心 +100.6、路由专家 +36.5、QSA +28.7、head −46.6、router −39.6 µs。图外每步主机往返约 +100 µs。
+    - [事实] NInfer 每步读权重 2.340 GB，我们 2.666 GB，HC 差 0.320 GB（BF16 对 Q8_0）。更正 v3.0.470 / 473 的"约 2.8 GB"。
+    - [事实] 因果 A/B：HC 的 dz / inject 改 q8（通用 GEMV）快 0.092 ms；`ARGMAX_MB=1` 快 26 µs，token 相同，但只对 greedy 请求有效。
+    - [事实] 首轮慢 8–11% 是主机侧抖动（步后空闲 p90 313.6 对 38.5 µs），时钟相同。
+    - 方案：A0 先在标准集上复核接受率（单文本上 F / H 臂接受率从 1.88 提到 2.25 / 3.28，[待验证]）；S0 ARGMAX_MB；S1 HC Q8_0 窄 kernel；S2 GDN conv 融合；S4 设备侧 token 闭环；S3 稠密投影。实现等用户确认。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。
