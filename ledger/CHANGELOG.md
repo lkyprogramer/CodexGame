@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.478 · 2026-12-18
+
+- V1：稠密六位 verify GEMV 的多行流水，服务器门 **GO**，未部署。按 v3.0.477 的建议做。生产分 5 次共停约 46 分钟，已恢复，driver guard 31 次全部 unchanged。回执：[q4_v1_20261218](tools/q4/results/q4_v1_20261218/README.md)。
+  - fork `9f075d4`（已推送 main），开关 `ASTRAL_Q4_Q6MMA_PIPE=1`，默认关闭。新 kernel `astral_gemv_q6_mma_p` 用 cp.async 4 段预取权重和 x，计算与折叠和 `astral_gemv_q6_mma` 相同，结果逐位相同（A 类）。只用于行块 < 256 的矩阵：GDN out / attn out、共享 gate_up / down。
+  - [事实] ncu：生产 kernel 在 2048 × 4096、宽度 8 时 DRAM 35.7%，每个调度器 0.14 个可发射 warp，受延迟约束；流水形式 58.4% / 0.54。微基准宽度 8：16.97 → 10.08 µs（下限 8.18），gate_up 7.37 → 4.74，down 3.89 → 2.66。大矩阵（GDN in、attn qkv）的几种变体都没有收益。
+  - [事实] selftest 864 PASS、0 FAIL，新用例 0 个值不同。qwen4-prof doc_8192：宽度 4–8 每次 verify −0.21–0.26 ms（w8 8.415 → 8.160），开关关闭时与生产一致；qwen4-spec 两个文本 token 相同。
+  - [事实] 追踪：宽度 8 kernel 时间总和 −448 µs，图内跨度只 −256 µs。[推断] 共享专家与 router + 路由专家并行，原来就被盖住，收益来自关键路径上的 GDN out / attn out。
+  - [事实] 服务器门（标准集 549 个请求，同 A0）：输出全部相同；ms / 轮 N/P 0.9741（0.9738–0.9745），greedy 0.9730、think 0.9763、dec 32K / 200K 0.9904 / 0.9917；冷 prefill +0.7% / +0.8%（门限 3%）；质量 362 / 362、95 / 95。
+  - 部署要换二进制并在 run.sh 加开关，还需真实客户端的 HTTP 门，等用户确认。下一步建议 V2（HC 多行），HC 在关键路径上。
+  - 新增脚本：q4_v1_478_bench_w1.cu、q4_v1_478_bench.cu、q4_v1_478_w1.sh–w4.sh、q4_v1_478_gate.sh、q4_v1_478_gate_verdict.py、q4_v1_478_ncu_sum.py、q4_v1_478_nodes.py。
+
 ## v3.0.477 · 2026-12-18
 
 - verify 轮的按类耗时（宽度 1–8），按 v3.0.476 的建议做。生产分两次共停约 4.5 分钟，已恢复，driver guard 8 次全部 unchanged。回执：[q4_verify477_20261218](tools/q4/results/q4_verify477_20261218/README.md)。
