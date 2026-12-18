@@ -3500,6 +3500,10 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
     - [事实] 用 `ninfer-serve`（镜像 dd1533c，GSQ-RCO IQ3_S，KV fp8，`--spec none`）跑相同的 doc 前缀：8K 3.785 ms、32K 3.851 ms、128K 4.078 ms，比我们快 12.3% / 13.2% / 13.3%（按我们较快的一次）。
     - [推断] NInfer 每步读的字节不比我们少，差距在 kernel 效率。上下文越长差距越小，说明差距主要在与上下文无关的那部分。
     - 门的两条都满足，按方案可以开第 3 项，等用户确认范围。
+  - **第 3 项第一步：nsys 时间线与融合目标复核**（v3.0.474，2026-12-18；[回执](../tools/q4/results/q4_w474_20261218/README.md)；生产停约 4 分钟，已恢复）：
+    - [事实] 8K decode 每步 994 个 kernel，主 stream 678 个，合计 2.81 ms，与窗口 61 一致。关键路径结构取自 `layer_forward`：第二条 lane 只放 wab、attention prep 和共享专家。
+    - [事实] 窗口 10 的 `ROUTER_FUSE` 每步减少 80 次 launch，只省 30–60 µs，即每个边界不到 1 µs。
+    - [推断] 按此重估，HC 链 + moe_combine 的融合约省 0.15–0.2 ms/步（约 4%），不够补上和 NInfer 之间的 0.5 ms。暂停实现，建议先同卡取 NInfer 的逐 kernel 时间线，按类对比。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。

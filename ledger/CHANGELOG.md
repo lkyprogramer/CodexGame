@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.474 · 2026-12-18
+
+- 第 3 项第一步：生产 decode 的 nsys 时间线与融合目标复核。**原定的 launch 融合收益被高估，暂停实现。** 生产停约 4 分钟，已恢复。回执：[q4_w474_20261218](tools/q4/results/q4_w474_20261218/README.md)。
+  - 时间线与窗口 61 一致：8K decode 主 stream 678 个 kernel，合计 2.81 ms。关键路径的结构取自代码：router 和路由专家在本 stream 上，共享专家在第二条 lane。
+  - 窗口 10 实测图里每个 kernel 边界不到 1 µs（PDL），所以 HC 链 + moe_combine 的融合重估只能省 0.15–0.2 ms/步（约 4%），补不上和 NInfer 之间的约 0.5 ms。
+  - 新增 q4_w474_nsys.sh 和 q4_nsys_critical.py。后者的间隙归因在逐节点追踪下没有意义，回执里已注明。
+  - 建议下一步：同卡取 NInfer 的逐 kernel 时间线，按类对比，再定改哪些 kernel。
+
 ## v3.0.473 · 2026-12-18
 
 - 极限差距诊断轮补测同卡 NInfer，**门通过**。改用 `ninfer-serve`（它能传 n-gram 表），生产停约 1.7 分钟，已恢复，driver guard 11 次全部 unchanged。回执：[q4_diag_ninfer_20261218](tools/q4/results/q4_diag_ninfer_20261218/README.md)。
