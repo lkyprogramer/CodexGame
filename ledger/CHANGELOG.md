@@ -1,5 +1,24 @@
 # 版本变更
 
+## v3.0.469 · 2026-12-18
+
+- fork 文档与代码对齐：fork main `74877f1`，只改文档和示例脚本，生产不变。
+  - README 的 fork 小节改以 Qwen4-35B-A3B 服务为主线：构建与启动命令、部署配置的实测指标、服务特性与开关。Inkling 2 Mini 小节的文字和数字保持原样。
+  - 新增 docs/benchmarks/qwen4_35b_a3b_rtx4090.md，内容包括：
+    - 配置：权重来源与版本、数值格式、草稿；
+    - 带 / 不带 DFlash2 的 decode、prefill、会话恢复的首字时间；
+    - 同卡参照和质量门。
+    - 每个数字都链到本台账的回执，链接固定在提交 eb3bd81f。
+  - 新增 examples/qwen4_rtx4090_serve.sh：生产 run.sh 的环境，101 个变量逐项一致；模型路径改为参数，去掉请求日志。
+  - supported_models.md、docs/README.md、服务端文档（新增 Qwen4 小节）、fork CHANGELOG 的 Added 列表补上 Qwen4。
+- 数字来源：
+  - HX53 verdict：32K / 200K 带草稿 297 / 274 tok/s，冷请求首个有效输出 2.50 / 16.19 s；
+  - 窗口 63：不带草稿 4.95 / 5.42 ms/token；
+  - 窗口 60：200K 冷 prefill 的 kernel 时间 15.79 s；
+  - byte census：带宽下限 3.55 / 3.65 ms；
+  - Q4-24 回执：主会话首字 86 / 99 ms，主机层恢复 135 ms，pi 主会话 decode 299 tok/s。
+- 编号说明：GPT 的提交 eb3bd81f（多会话并发调研文档）也标为 v3.0.468，但没有写本 CHANGELOG。台账的 v3.0.468 指 130aabe0，本条顺延为 v3.0.469。
+
 ## v3.0.468 · 2026-12-18
 
 - 按 Claude Code 配置审计（prompt-audit，目标模型 Opus 5.5）修正本包 AGENTS.md（执行合同）三处：
