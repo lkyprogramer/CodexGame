@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.479 · 2026-12-19
+
+- V1 **已上线**：生产换成 fork `9f075d4` 的二进制，run.sh 新增 `export ASTRAL_Q4_Q6MMA_PIPE=1`。回执：[q4_v1_deploy_20261219](tools/q4/results/q4_v1_deploy_20261219/README.md)。
+  - [事实] 真实客户端 HTTP 门通过（pi + Codex，11 步 rc 0，答案检查 7 / 7，X3 / X4 通过，panic / error 0）。生产为此停 3 分 28 秒。
+  - [事实] 部署停机 45 s；进程环境里有开关，driver guard 未变；经 nginx 的 401、模型目录、chat、Responses、codex exec 检查全部通过。
+  - 预期效果来自 v3.0.478 的标准集门：投机轮 −2.6%，输出逐 token 相同，冷 prefill 不变。
+  - 回滚：`bin/astral.cc8ebbd4`、`run.sh.pre-v1-20261219`、`IDENTITY.json.pre-v1-20261219`；只关流水则删掉那一行并重启。
+  - fork `45822e9`：示例脚本、README、benchmark 页和 CHANGELOG 加入该开关和实测结果。
+  - 新增脚本：q4_v1_479_http.sh、q4_deploy_v1.sh。
+
 ## v3.0.478 · 2026-12-18
 
 - V1：稠密六位 verify GEMV 的多行流水，服务器门 **GO**，未部署。按 v3.0.477 的建议做。生产分 5 次共停约 46 分钟，已恢复，driver guard 31 次全部 unchanged。回执：[q4_v1_20261218](tools/q4/results/q4_v1_20261218/README.md)。

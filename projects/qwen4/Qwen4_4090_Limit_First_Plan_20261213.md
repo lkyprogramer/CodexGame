@@ -222,6 +222,8 @@
 
 **v3.0.478：V1 GO（[回执](../../ledger/tools/q4/results/q4_v1_20261218/README.md)）：** 稠密六位 verify GEMV 对行块少的矩阵用 cp.async 4 段流水（fork `9f075d4`，`ASTRAL_Q4_Q6MMA_PIPE=1`，逐位相同）。标准集服务器门：输出全部相同，ms / 轮 −2.6%，冷 prefill 不变。共享专家与路由专家并行，原来就被盖住，所以收益只有估计的约 60%；V2 HC 多行和 V3 专家 kernel 都在关键路径上。部署等用户确认。
 
+**v3.0.479：V1 已上线（[回执](../../ledger/tools/q4/results/q4_v1_deploy_20261219/README.md)）：** 生产 fork `9f075d4` + `ASTRAL_Q4_Q6MMA_PIPE=1`，真实客户端 HTTP 门通过，停机 45 s。
+
 **v3.0.470：极限差距复核与诊断方案（[方案](Qwen4_4090_极限差距复核与诊断方案_20261218.md)、[回执](../../ledger/tools/q4/results/q4_limit_gap_20261218/README.md)）：**
 - **锚点更正**：本方案 §2 的每步 3.23 GB 早于 hybrid head 和六位稠密。按当前格式重跑后，每步权重为 2.666 GB，下限 8K 2.985 ms、204,800 3.251 ms。服务路径 plain 为 4.29–4.39 / 4.85 ms，带宽效率 67–70%。窗口 63 的 4.95 / 5.42 ms 含工具开销。
 - **外部对照**：NInfer 系在相近字节上自报约 80%，Seppia 的 prefill 自报是我们的 1.4 倍。没有到硬件极限，差距在 kernel 效率。
