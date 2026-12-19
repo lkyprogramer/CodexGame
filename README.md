@@ -4,7 +4,7 @@
 
 > 本仓库是 `lkyprogramer/CodexGame` 的 `4090-report` 分支。v3.0.467（2026-12-18）起，这个分支只存 4090 的台账和记录；原来的 CodexGame 游戏代码和文档已从本分支删除，仍在 `main` 分支。
 
-## 当前状态（2026-12-19，台账 v3.0.481）
+## 当前状态（2026-12-19，台账 v3.0.482）
 
 - **生产服务**：`openclaw/Qwen4-35B-A3B`，跑在自有 Rust/CUDA 引擎上。引擎是 Astral 的 fork [lkyprogramer/inkling-4090-engine](https://github.com/lkyprogramer/inkling-4090-engine)，只有 `main` 一个分支；生产二进制来自 `9f075d4`（v3.0.479）。
 - **接口**：OpenAI Chat Completions 和 Responses（Codex App / CLI），经 nginx 对外，客户端主要是 pi 和 Codex。

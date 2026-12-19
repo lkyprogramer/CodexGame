@@ -3524,7 +3524,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
     - [推断] 共享专家与路由专家并行，原来就被盖住，所以 kernel 总和 −448 µs 中只有 −256 µs 落到跨度上。
     - 待办：部署（换二进制 + 开关 + HTTP 门）等用户确认；下一步 V2 HC 多行。
   - **V1 上线**（v3.0.479，2026-12-19；[回执](../tools/q4/results/q4_v1_deploy_20261219/README.md)）：**已上线**。生产二进制 `9f075d4` + `ASTRAL_Q4_Q6MMA_PIPE=1`；HTTP 门通过，部署停机 45 s，经 nginx 的检查全部通过。下一步 V2 HC 多行（等用户确认）。
-  - **Glimmer 1.5 接入方案**（v3.0.480，2026-12-19；[回执](../tools/q4/results/glimmer_plan_20261219/README.md)、方案 `projects/glimmer/Muse_Glimmer_1.5_4090_接入与对比方案_20261219.md`）：**用户已批准，执行中**：G0、G1 完成（v3.0.481，[回执](../tools/q4/results/glimmer_g0_g1_20261219/README.md)）。顺序：G0 采集网关和任务标签 → G1 下载和编译 llama.cpp → G2 冒烟和测速 → G3 与 Qwen4 配对对比 → 过门才做 G4 原生移植。V2 等 Qwen4 剩余优化点暂缓，清单在 `projects/qwen4/Qwen4_4090_极限差距复核与诊断方案_20261218.md` §7。
+  - **Glimmer 1.5 接入方案**（v3.0.480，2026-12-19；[回执](../tools/q4/results/glimmer_plan_20261219/README.md)、方案 `projects/glimmer/Muse_Glimmer_1.5_4090_接入与对比方案_20261219.md`）：**用户已批准，执行中**：G0、G1 完成（v3.0.481，[回执](../tools/q4/results/glimmer_g0_g1_20261219/README.md)）；G2 完成（v3.0.482，[回执](../tools/q4/results/glimmer_g2_20261219/README.md)）：接入检查通过，13 个 pi 任务墙钟是 Qwen4 的 3.1 倍，接着做 G3。顺序：G0 采集网关和任务标签 → G1 下载和编译 llama.cpp → G2 冒烟和测速 → G3 与 Qwen4 配对对比 → 过门才做 G4 原生移植。V2 等 Qwen4 剩余优化点暂缓，清单在 `projects/qwen4/Qwen4_4090_极限差距复核与诊断方案_20261218.md` §7。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。

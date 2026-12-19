@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.482 · 2026-12-19
+
+- Glimmer G2 完成，可以进 G3。回执：[glimmer_g2_20261219](tools/q4/results/glimmer_g2_20261219/README.md)。
+  - [事实] 接入检查通过：pi + Codex 11 步门、工具参数、前缀复用、200K 提示。30,000 个连续字母会让 server 退出（llama.cpp #27783），启动前加大线程栈即可避免。
+  - [事实] 最佳配置：概率草稿采样、最多 7 个草稿、`-ub 512`。decode 128.6 / 119.4 / 107.7 tok/s（起始 / 32K / 128K），无草稿 53.6 / 51.1 / 46.6；冷 prefill 约 3,250 tok/s。
+  - [事实] 13 个 pi 任务 × 3 全部通过，墙钟 1,409 s，Qwen4 是 454 s（3.1 倍）。输出 token 是 Qwen4 的 1.22 倍，在简单任务上没有少干活。
+  - 生产停了约 62 分钟，已恢复，driver guard 未变。
+  - 新增 `tools/q4/glimmer/`。
+
 ## v3.0.481 · 2026-12-19
 
 - Glimmer 方案开始执行，G0 和 G1 完成。回执：[glimmer_g0_g1_20261219](tools/q4/results/glimmer_g0_g1_20261219/README.md)。
