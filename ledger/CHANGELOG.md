@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.480 · 2026-12-19
+
+- 重点转到 Muse Glimmer 1.5（`UD-Q4_K_XL`）：写了接入、提速、与 Qwen4 对比、数据采集的方案，**未实施**。方案：`projects/glimmer/Muse_Glimmer_1.5_4090_接入与对比方案_20261219.md`；依据：[glimmer_plan_20261219](tools/q4/results/glimmer_plan_20261219/README.md)。本轮没有下载模型，没有停生产。
+  - [推断] 同样的 token 数下，Glimmer 在 llama.cpp 上的墙钟是 Qwen4 的 2.4–3.5 倍，总工作量降到 29–41% 才打平。Meta 自报的输出 token 比是 32%，所以要实测才有结论。
+  - [推断] plain decode 已到带宽下限的 73–82%（第三方 4090 数据），空间在投机解码和 prefill。
+  - [事实] 生产日志不记录提示内容、绝对时间、会话标识和任务结果。建议在大规模使用前先建采集网关和任务标签。
+  - [事实] llama.cpp 的长串分词崩溃（#27783）和 Glimmer 的分词器走同一条正则，列为接入检查项。
+- Qwen4 剩余优化点（V2、V3、S4、V4、S2、S1、S0）记入 `projects/qwen4/Qwen4_4090_极限差距复核与诊断方案_20261218.md` §7，暂缓。
+- 根 README 的当前状态更新到 v3.0.480。
+- 新增脚本：glimmer_gguf_header.py、glimmer_projection.py。
+
 ## v3.0.479 · 2026-12-19
 
 - V1 **已上线**：生产换成 fork `9f075d4` 的二进制，run.sh 新增 `export ASTRAL_Q4_Q6MMA_PIPE=1`。回执：[q4_v1_deploy_20261219](tools/q4/results/q4_v1_deploy_20261219/README.md)。

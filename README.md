@@ -4,12 +4,12 @@
 
 > 本仓库是 `lkyprogramer/CodexGame` 的 `4090-report` 分支。v3.0.467（2026-12-18）起，这个分支只存 4090 的台账和记录；原来的 CodexGame 游戏代码和文档已从本分支删除，仍在 `main` 分支。
 
-## 当前状态（2026-12-18，台账 v3.0.467）
+## 当前状态（2026-12-19，台账 v3.0.480）
 
-- **生产服务**：`openclaw/Qwen4-35B-A3B`，跑在自有 Rust/CUDA 引擎上。引擎是 Astral 的 fork [lkyprogramer/inkling-4090-engine](https://github.com/lkyprogramer/inkling-4090-engine)，只有 `main` 一个分支；生产二进制来自 `cc8ebbd`（v3.0.465）。
+- **生产服务**：`openclaw/Qwen4-35B-A3B`，跑在自有 Rust/CUDA 引擎上。引擎是 Astral 的 fork [lkyprogramer/inkling-4090-engine](https://github.com/lkyprogramer/inkling-4090-engine)，只有 `main` 一个分支；生产二进制来自 `9f075d4`（v3.0.479）。
 - **接口**：OpenAI Chat Completions 和 Responses（Codex App / CLI），经 nginx 对外，客户端主要是 pi 和 Codex。
 - **已上线的能力**：DFlash2 草稿投机解码与上下文 lookup；多会话 KV 主机层停放；按交互 / 后台分档的请求调度；共享前缀池；chat 请求的默认采样；服务端思考预算（默认 16,384 token）。
-- **最新进展**：[ledger/CHANGELOG.md](ledger/CHANGELOG.md)（每个版本一条）、[执行台账](ledger/docs/07_tasks.md)、当前主线方案 [先到硬件极限，再做 Loop](projects/qwen4/Qwen4_4090_Limit_First_Plan_20261213.md)。
+- **最新进展**：[ledger/CHANGELOG.md](ledger/CHANGELOG.md)（每个版本一条）、[执行台账](ledger/docs/07_tasks.md)、当前主线方案 [Muse Glimmer 1.5 的接入与对比](projects/glimmer/Muse_Glimmer_1.5_4090_接入与对比方案_20261219.md)；Qwen4 的主线方案是 [先到硬件极限，再做 Loop](projects/qwen4/Qwen4_4090_Limit_First_Plan_20261213.md)，剩余优化点暂缓。
 - **部署说明**：[Qwen4-35B-A3B-Deployment-Guide.md](projects/qwen4/Qwen4-35B-A3B-Deployment-Guide.md)（v3.0.416 时的配置；之后的变更和回滚命令见 CHANGELOG 与各次上线回执）。
 
 ## 目录结构
@@ -21,7 +21,7 @@ ledger/        台账包（原 docs/inkling-4090-lab-v3.0，带清单和校验�
   research/      研究评审、外部方案核实、共享语料（来源与回执）
   tools/         实验脚本；tools/q4/results/ 是 Qwen4 各阶段的门控与上线回执
 projects/      各阶段的方案、评审和实验包，按引擎 / 模型分目录
-  qwen4/  inkling/  strata/  ninfer/  qwen38/  ocr/
+  glimmer/  qwen4/  inkling/  strata/  ninfer/  qwen38/  ocr/
 benchmarks/    模型横评与压测
   results/       每次运行一个目录（原 output/）
   scripts/       运行与渲染脚本（原 scripts/）
@@ -39,6 +39,7 @@ runbooks/      4090 上历史服务的部署与运维手册
 | 2026-10 — 2026-11 | Strata 引擎实验（128K、Flash-Next、数据优先重基线） | [projects/strata](projects/strata/) |
 | 2026-11-26 — 2026-12-12 | Inkling-2-Mini 自有引擎实验室 v3（Astral fork） | [projects/inkling](projects/inkling/)、[ledger](ledger/) |
 | 2026-12-04 — 至今 | Qwen4-35B-A3B 接入、上线与极限优化 | [projects/qwen4](projects/qwen4/)、[ledger](ledger/) |
+| 2026-12-19 — 至今 | Muse Glimmer 1.5 30B：接入方案、与 Qwen4 对比、数据采集 | [projects/glimmer](projects/glimmer/)、[ledger](ledger/) |
 
 ## 约定
 

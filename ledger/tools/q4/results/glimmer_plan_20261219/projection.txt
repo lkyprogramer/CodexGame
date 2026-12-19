@@ -1,0 +1,46 @@
+== decode floor: weights read per step plus the global KV (F16)
+Q4_K       ctx    8192 read  15.03 GB floor  15.89 ms  63.0 tok/s
+Q4_K       ctx   32768 read  15.35 GB floor  16.23 ms  61.6 tok/s
+Q4_K       ctx  131072 read  16.66 GB floor  17.61 ms  56.8 tok/s
+Q4_K       ctx  204800 read  17.64 GB floor  18.65 ms  53.6 tok/s
+INT4 g256  ctx    8192 read  13.78 GB floor  14.57 ms  68.7 tok/s
+INT4 g256  ctx   32768 read  14.11 GB floor  14.91 ms  67.1 tok/s
+INT4 g256  ctx  131072 read  15.41 GB floor  16.30 ms  61.4 tok/s
+INT4 g256  ctx  204800 read  16.40 GB floor  17.33 ms  57.7 tok/s
+== llama.cpp on a 4090, Glimmer 1.0 Q4_K_M 14.78 GiB (hardware-corner.net)
+ctx    4096 decode at 82.0% of the floor; prefill 2934 tok/s = 156 TOPS in the linears
+ctx   32768 decode at 79.3% of the floor; prefill 2064 tok/s = 109 TOPS in the linears
+ctx  131072 decode at 73.0% of the floor; prefill 1747 tok/s = 93 TOPS in the linears
+prefill cap of the linears at 200 TOPS: 3772 tok/s
+prefill cap of the linears at 560 TOPS: 10562 tok/s
+== VRAM, GiB
+ctx   32768 weights 14.61 draft 1.75 global KV 0.41 SWA KV 0.10 draft KV 0.05 sum 16.91
+ctx  131072 weights 14.61 draft 1.75 global KV 1.62 SWA KV 0.10 draft KV 0.05 sum 18.13
+ctx  204800 weights 14.61 draft 1.75 global KV 2.54 SWA KV 0.10 draft KV 0.05 sum 19.05
+ctx  262144 weights 14.61 draft 1.75 global KV 3.25 SWA KV 0.10 draft KV 0.05 sum 19.76
+== sample sizes (two-sided 5%, power 80%)
+13 tasks x 3 runs: sd of ln(wall) within a task 0.325
+wall -15%: 63 pairs
+wall -25%: 21 pairs
+wall -40%: 7 pairs
+success +10% with 20% discordant pairs: 155 pairs
+success +10% with 30% discordant pairs: 233 pairs
+success +20% with 30% discordant pairs: 57 pairs
+success +30% with 40% discordant pairs: 33 pairs
+== the r3 tasks at assumed Glimmer speeds
+a_high: 80 requests, 41369 new prompt tokens, 30100 output tokens, wall 100.3 s, outside the engine 11.9 s
+  llama.cpp, draft at 100 tok/s  same tokens   333.5 s = 3.33x; ties when all work shrinks to 0.30
+  llama.cpp, draft at 160 tok/s  same tokens   220.7 s = 2.20x; ties when all work shrinks to 0.45
+  native target                  same tokens   157.0 s = 1.56x; ties when all work shrinks to 0.64
+all: 276 requests, 548991 new prompt tokens, 126361 output tokens, wall 454.4 s, outside the engine 47.0 s
+  llama.cpp, draft at 100 tok/s  same tokens  1585.1 s = 3.49x; ties when all work shrinks to 0.29
+  llama.cpp, draft at 160 tok/s  same tokens  1111.2 s = 2.45x; ties when all work shrinks to 0.41
+  native target                  same tokens   731.1 s = 1.61x; ties when all work shrinks to 0.62
+a_xhigh: 87 requests, 50869 new prompt tokens, 69695 output tokens, wall 209.4 s, outside the engine 14.0 s
+  llama.cpp, draft at 100 tok/s  same tokens   736.4 s = 3.52x; ties when all work shrinks to 0.28
+  llama.cpp, draft at 160 tok/s  same tokens   475.0 s = 2.27x; ties when all work shrinks to 0.44
+  native target                  same tokens   340.9 s = 1.63x; ties when all work shrinks to 0.61
+b: 109 requests, 456753 new prompt tokens, 26566 output tokens, wall 144.7 s, outside the engine 21.1 s
+  llama.cpp, draft at 100 tok/s  same tokens   515.2 s = 3.56x; ties when all work shrinks to 0.28
+  llama.cpp, draft at 160 tok/s  same tokens   415.6 s = 2.87x; ties when all work shrinks to 0.35
+  native target                  same tokens   233.3 s = 1.61x; ties when all work shrinks to 0.62
