@@ -1,6 +1,6 @@
 # Muse Glimmer 1.5 × RTX 4090：接入、提速、与 Qwen4 对比、数据采集
 
-2026-12-19 · 状态：方案，还没有实施（没有下载模型，没有停生产）· 台账 v3.0.480 · 证据：[回执](../../ledger/tools/q4/results/glimmer_plan_20261219/README.md)
+2026-12-19 · 状态：执行中，G0、G1 完成 · 台账 v3.0.481 · 证据：[回执](../../ledger/tools/q4/results/glimmer_plan_20261219/README.md)
 
 标注：[事实] 读过原文、文件头或运行结果；[推断] 基于证据的估算；[待验证] 需要实测。
 
@@ -314,4 +314,5 @@ AA 的输出比是 32%，正好落在打平线附近，所以**结果取决于�
 
 ## 版本记录
 
+- v3.0.481：用户批准执行，并指定 §5.2 的题目来源：`lkyprogramer/codex-java-lsp-mcp`，以及基于 `javastacks/spring-boot-best-practice` 的 Spring Boot 综合题（支付、订单、出入库、限流、高并发）。G0 采集网关上线，G1 完成：[回执](../../ledger/tools/q4/results/glimmer_g0_g1_20261219/README.md)。
 - v3.0.480：方案入库，等用户确认 §8。

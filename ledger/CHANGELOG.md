@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.481 · 2026-12-19
+
+- Glimmer 方案开始执行，G0 和 G1 完成。回执：[glimmer_g0_g1_20261219](tools/q4/results/glimmer_g0_g1_20261219/README.md)。
+  - [事实] 采集网关**已上线**：nginx → 网关 18343 → 引擎 18345。完整的提示和回答记录在 4090 的 `~/capture`，不进 git。`run.sh` 没有改。
+  - [事实] 门全部通过：回答与直连一致；首个内容 token 的 p95 增加 0.37 ms（短请求）和 4.89 ms（400 KB 请求，门限 5 ms）；采集出错不影响请求；11 步真实客户端 HTTP 门通过。
+  - [事实] 两个模型文件的 sha256 一致；llama.cpp `b4db4eb` 编译通过。
+  - 回滚：恢复 `run-iq3_xxs.sh.pre-gateway-20261219` 并重启。
+  - 新增 `tools/capture/`：capture_gw.py、task.py（任务标签）、start.sh、test_capture_gw.py 及门控和部署脚本。
+
 ## v3.0.480 · 2026-12-19
 
 - 重点转到 Muse Glimmer 1.5（`UD-Q4_K_XL`）：写了接入、提速、与 Qwen4 对比、数据采集的方案，**未实施**。方案：`projects/glimmer/Muse_Glimmer_1.5_4090_接入与对比方案_20261219.md`；依据：[glimmer_plan_20261219](tools/q4/results/glimmer_plan_20261219/README.md)。本轮没有下载模型，没有停生产。
