@@ -1,0 +1,179 @@
+--- a/common/parsers/muse-glimmer.cpp	2026-12-20 09:21:02.148000000 +0000
++++ b/common/parsers/muse-glimmer.cpp	2026-12-20 09:23:46.764000000 +0000
+@@ -1,5 +1,7 @@
+ #include "parsers.h"
+ 
++#include "log.h"
++
+ // An assistant turn is rendered as one or more messages, each
+ // "<|start|>assistant to=<recipient><|message|>{content}{END}" where END is
+ // <|eom|> (more messages follow) or <|eot|> (end of turn):
+@@ -48,7 +50,7 @@
+     // Constrained grammar whenever tools are offered or a response format is requested.
+     auto include_grammar     = has_response_format || (has_tools && inputs.tool_choice != COMMON_CHAT_TOOL_CHOICE_NONE);
+ 
+-    data.parser = build_chat_peg_parser(inputs.specials, [&](common_chat_peg_builder & p) {
++    auto build_parser = [&](bool strict) { return build_chat_peg_parser(inputs.specials, [&, strict](common_chat_peg_builder & p) {
+         auto start_token = p.token("<|start|>");
+         auto message     = p.token("<|message|>");
+         auto eom         = p.token("<|eom|>");
+@@ -81,6 +83,18 @@
+             auto string_value = p.through(p.tool_arg_string_value(p.until("</atem:parameter>")),
+                                         p.tool_arg_close(p.literal("</atem:parameter>")));
+ 
++            // reading only: a value ends at its closing tag, or at the end of the turn when the model left the tags out. The end of
++            // the turn is matched as a token, so the same text inside a value does not end it
++            auto eot         = p.token("<|eot|>");
++            auto arg_end     = p.literal("</atem:parameter>");
++            auto cut         = p.peek(eot);
++            auto loose_value = [&](bool is_string) {
++                auto text = p.until(p.choice({ arg_end, eot }));
++                return (is_string ? p.tool_arg_string_value(text) : p.tool_arg_json_value(text)) + p.tool_arg_close(p.choice({ arg_end, cut }));
++            };
++            auto loose_arg = p.tool_arg(p.tool_arg_open(p.literal("<atem:parameter name=\"") + p.tool_arg_name(p.until("\">")) + p.literal("\">")) + loose_value(true));
++            auto call_end  = p.literal("</atem:invoke>") + p.space() + p.literal("</atem:function_calls>");
++
+             auto tool_choice = p.choice();
+             foreach_function(inputs.tools, [&](size_t tool_index, const json & tool) {
+                 const auto &      function = tool.at("function");
+@@ -89,7 +103,10 @@
+                 std::vector<common_peg_parser> arg_rules;
+                 foreach_parameter(function, [&](size_t param_index, const common_chat_schema_property & prop, const common_chat_schema_document_ptr & doc) {
+                     auto value_parser = p.eps();
+-                    if (prop.schema->may_be_string()) {
++                    if (!strict) {
++                        // not checked here: the client reports invalid arguments to the model, which can then repeat the call
++                        value_parser = loose_value(prop.schema->may_be_string());
++                    } else if (prop.schema->may_be_string()) {
+                         value_parser = string_value;
+                     } else {
+                         value_parser = p.tool_arg_json_value(
+@@ -102,6 +119,9 @@
+                         value_parser));
+                 });
+ 
++                if (!strict) {
++                    arg_rules.push_back(loose_arg);
++                }
+                 auto args = p.eps();
+                 if (!arg_rules.empty()) {
+                     args = p.zero_or_more(p.choice(arg_rules) + p.space());
+@@ -111,11 +131,21 @@
+                 auto body = p.rule("tool-" + std::to_string(tool_index),
+                     p.literal("<atem:function_calls>") + p.space() + p.literal("<atem:invoke name=\"" + name + "\">") + p.space()
+                     << p.tool_args(args)
+-                    << p.tool_close(p.literal("</atem:invoke>") + p.space() + p.literal("</atem:function_calls>")));
++                    << p.tool_close(strict ? call_end : p.choice({ call_end, cut })));
+ 
+                 tool_choice |= open + body;
+             });
+ 
++            if (!strict) {
++                LOG_DBG("%s: loose tool call reader v2\n", __func__);
++                auto known = p.choice({ p.literal("user"), p.literal("self"), p.literal("commentary") });
++                auto open  = p.tool_open(start_token + p.literal("assistant to=") + p.negate(known + message) + p.tool_name(p.until(message)) + message);
++                tool_choice |= open + p.rule("tool-undeclared",
++                    p.literal("<atem:function_calls>") + p.space() + p.literal("<atem:invoke name=\"") + p.until("\">") + p.literal("\">") + p.space()
++                    << p.tool_args(p.zero_or_more(loose_arg + p.space()))
++                    << p.tool_close(p.choice({ call_end, cut })));
++            }
++
+             auto more       = inputs.parallel_tool_calls ? p.zero_or_more(eom + tool_choice) : p.eps();
+             auto tool_calls = p.rule("tool-calls", tool_choice + more);
+ 
+@@ -127,14 +157,15 @@
+         }
+ 
+         return p.zero_or_more(start + analysis) + start + final_msg;
+-    });
++    }); };
++    data.parser = build_parser(false);
+ 
+     if (include_grammar) {
+         // Every message starts with a recipient header, so the grammar is not lazy.
+         // The model cannot generate a recipient that is not self, user, or a tool.
+         data.grammar_lazy = false;
+         data.grammar      = build_grammar([&](const common_grammar_builder & builder) {
+-            data.parser.build_grammar(builder);
++            build_parser(true).build_grammar(builder);
+         });
+     }
+ 
+--- a/common/sampling.cpp	2026-12-20 09:21:02.432000000 +0000
++++ b/common/sampling.cpp	2026-12-20 09:23:46.748000000 +0000
+@@ -553,7 +553,6 @@
+     dst->cur        = src->cur;
+     dst->cur_p      = src->cur_p;
+     dst->cur_p.data = src->cur_p.data ? dst->cur.data() : nullptr; // re-point to dst's buffer
+-    dst->rng        = src->rng;
+     dst->t_total_us = src->t_total_us;
+ }
+ 
+--- a/tools/server/server-context.cpp	2026-12-20 09:21:02.384000000 +0000
++++ b/tools/server/server-context.cpp	2026-12-20 09:23:46.752000000 +0000
+@@ -5349,7 +5349,12 @@
+ 
+             // verify and try to accept the draft
+             {
+-                common_sampler_ptr smpl_save(common_sampler_clone(slot.smpl.get()));
++                // the recurrent snapshots are only guaranteed for batches of up to n_rs_seq + 1 tokens, so a longer draft uses its checkpoint
++                const bool use_ckpt_tgt =
++                    ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL ||
++                    (ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_RS && n_draft > llama_n_rs_seq(ctx_tgt));
++
++                common_sampler_ptr smpl_save(use_ckpt_tgt ? common_sampler_clone(slot.smpl.get()) : nullptr);
+ 
+                 GGML_ASSERT(spec_i_batch.size() == n_draft + 1);
+                 GGML_ASSERT(slot.spec_draft_q.empty() || (slot.spec_draft_q.size() == slot.spec_draft.size()));
+@@ -5376,11 +5381,6 @@
+ 
+                 const uint32_t n_rollback = slot.spec_draft.size() + 1 - accepted.size();
+ 
+-                // the recurrent snapshots are only guaranteed for batches of up to n_rs_seq + 1 tokens, so a longer draft uses its checkpoint
+-                const bool use_ckpt_tgt =
+-                    ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL ||
+-                    (ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_RS && n_draft > llama_n_rs_seq(ctx_tgt));
+-
+                 // check for partial draft acceptance
+                 if (n_rollback > 0) {
+                     if (use_ckpt_tgt) {
+--- a/tests/test-chat.cpp	2026-12-20 09:22:51.376000000 +0000
++++ b/tests/test-chat.cpp	2026-12-20 09:23:46.784000000 +0000
+@@ -7838,6 +7838,37 @@
+             .expect_rules({ "tool-0", "tool-calls" })
+             .run();
+ 
++        // Malformed calls reach the client. Not run through peg_tester: the strict grammar rejects these texts by design
++        {
++            auto tm = read_templates("models/templates/muse-glimmer.jinja");
++            common_peg_tokens sp; llama_token id = FAKE_TEXT_TOKEN + 1;
++            for (const std::string piece : { "<|start|>", "<|message|>", "<|eom|>", "<|eot|>" }) { sp.ids.emplace(piece, id); sp.tokens.emplace(id, common_peg_token{ piece, LLAMA_TOKEN_ATTR_CONTROL }); id++; }
++            common_chat_templates_set_specials(tm.get(), sp);
++            common_chat_templates_inputs in; common_chat_msg u; u.role = "user"; u.content = "hi"; in.messages = { u }; in.add_generation_prompt = true;
++            in.tools = { { "edit", "", R"({"type":"object","required":["path","edits"],"properties":{"path":{"type":"string"},"edits":{"type":"array","items":{"type":"object"}}}})" } };
++            in.reasoning_format = COMMON_REASONING_FORMAT_AUTO;
++            auto check = [&](const std::string & what, const std::string & text, const std::string & name, const std::string & args, const std::string & content = "") {
++                common_chat_session_params ps; ps.tokenize = [&](const std::string & t) { return fake_input(fake_tokenize(sp, t)); };
++                common_chat_session ses(tm.get(), nullptr, in, ps); common_chat_msg prev; prev.role = "assistant"; std::string got_args, got_name, got_content;
++                const auto toks = fake_tokenize(sp, text);
++                for (size_t i = 0; i < toks.size(); i++) {
++                    const common_chat_msg cur = i + 1 < toks.size() ? ses.feed(fake_input({ toks[i] })) : ses.finish(fake_input({ toks[i] }));
++                    for (const auto & d : common_chat_msg_diff::compute_diffs(prev, cur)) { got_content += d.content_delta; if (!d.tool_call_delta.name.empty()) { got_name = d.tool_call_delta.name; } got_args += d.tool_call_delta.arguments; }
++                    prev = cur;
++                }
++                printf("LOOSE %s: name=%s args=%s content=%s\n", what.c_str(), got_name.c_str(), got_args.c_str(), got_content.c_str());
++                if (got_name != name || got_args != args || got_content != content || (!name.empty() && (prev.tool_calls.size() != 1 || prev.tool_calls[0].arguments != args))) { throw std::runtime_error("loose reader: " + what); }
++            };
++            const std::string open = " to=edit<|message|><atem:function_calls>\n<atem:invoke name=\"edit\">\n<atem:parameter name=\"path\">a.txt</atem:parameter>\n";
++            const std::string close = "\n</atem:invoke>\n</atem:function_calls><|eot|>";
++            check("valid", open + R"(<atem:parameter name="edits">[{"oldText": "a", "newText": "b"}]</atem:parameter>)" + close, "edit", R"({"path":"a.txt","edits":[{"oldText": "a", "newText": "b"}]})");
++            check("invalid JSON", open + R"(<atem:parameter name="edits">[{"oldText": "a rel>;".replace(" rel>","}>"), "newText": "b"}]</atem:parameter>)" + close, "edit", R"({"path":"a.txt","edits":[{"oldText": "a rel>;".replace(" rel>","}>"), "newText": "b"}]})");
++            check("no closing tags", open + R"(<atem:parameter name="edits">[{"oldText": "a", "newText": "b"}]<|eot|>)", "edit", R"({"path":"a.txt","edits":[{"oldText": "a", "newText": "b"}]})");
++            check("undeclared parameters", open + "<atem:parameter name=\"oldText\">x \"q\"\n</atem:parameter>\n<atem:parameter name=\"newText\">y</atem:parameter>" + close, "edit", R"({"path":"a.txt","oldText":"x \"q\"\n","newText":"y"})");
++            check("undeclared tool", " to=grep<|message|><atem:function_calls>\n<atem:invoke name=\"grep\">\n<atem:parameter name=\"q\">x</atem:parameter>" + close, "grep", R"({"q":"x"})");
++            check("answer", " to=user<|message|>Hello <atem:invoke name=\"x\"> there<|eot|>", "", "", "Hello <atem:invoke name=\"x\"> there<|eot|>");
++        }
++
+         // Parallel calls, one message per call
+         tst.test(" to=special_function<|message|>" + call_markup + "<|eom|>"
+                  "<|start|>assistant to=special_function_with_opt<|message|>"

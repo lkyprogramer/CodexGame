@@ -1,5 +1,18 @@
 # 版本变更
 
+## v3.0.484 · 2026-12-20
+
+- Glimmer 对 Qwen4 的 xhigh 全量重跑：24 题 × 3 遍 × 2，共 144 次。**Qwen4 保持默认，不启动原生移植。** 回执：[glimmer_xhigh_20261220](tools/q4/results/glimmer_xhigh_20261220/README.md)。
+  - [事实] 成功率 66/72 对 64/72，+2.8 点 [−9.7, 15.3]；成功一次的期望耗时 363 s 对 291 s，比值 1.25 [0.81, 1.95]。
+  - [事实] 任务内 decode 131.2 对 346.9 tok/s，prefill 2,371 对 8,358 tok/s。
+  - [推断] 原生移植到目标速度（decode 178、prefill 5,000 tok/s）期望耗时 313 s，到硬件上限 281 s，都过不了默认的门（247 s）。
+  - [更正] v3.0.483 的“Glimmer xhigh”实际以 high 档发出（pi 配置漏了映射），那一节的 xhigh 结论作废。v3.0.483 的 s12 漏查 MySQL，用真 MySQL 8.4 重判 high 档是 Glimmer 0/3、Qwen4 2/3。
+  - [更正] 方案 §4.2 的原生目标“带草稿 220 tok/s”改为 178（乐观 196）。
+  - 修复：pi 的 bash 默认超时 600 s；llama.cpp 升到 3e09b63，放宽工具调用解析并合入 PR 33379；t03、s08 题面，t07、t08 测试，s12 加真 MySQL 评分。
+  - 服务端因格式错误的工具调用而中断的 3 次（Glimmer 2、Qwen4 1）作废重跑；Qwen4 引擎没有改。
+  - 生产分 6 次共停约 7.4 小时，已恢复，driver guard 未变。
+  - 新增 `tools/q4/glimmer/g4/`。
+
 ## v3.0.483 · 2026-12-19
 
 - Glimmer G3 完成：24 个编码任务 × 3 遍，另有 8 道难题的 xhigh 档，共 192 次。**不换默认模型，不启动 G4 原生移植。** 回执：[glimmer_g3_20261219](tools/q4/results/glimmer_g3_20261219/README.md)。
