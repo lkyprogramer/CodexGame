@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.485 · 2026-12-20
+
+- Qwen4 引擎处理格式错误的工具调用：解析不了的调用不再让请求以 `invalid_tool_call` 失败，而是带原文交给客户端，由客户端把错误回给模型重写。**已上线**，fork `11f28ca`。回执：[q4_rawcall_deploy_20261220](tools/q4/results/q4_rawcall_deploy_20261220/README.md)。
+  - [事实] 严格解析器不变，防注入的判定保留；原文以 `<function=NAME>` 开头，不会被当成 JSON。pi 对模拟服务器实测：不执行这次调用，回给模型 "Invalid arguments"，会话继续。
+  - [事实] fmt、clippy 通过，astral-api 69 个单测通过。真实客户端 HTTP 门 11 步 rc 0，答案 6 / 7；x1_2 是 Codex 倒写 nonce 写错两位，这一轮没有工具调用，与改动无关，上线后生产同题 5 / 5 正确。
+  - [待验证] t09 r2 那次调用的原文没有记录，具体错在哪种格式不清楚；Codex 对非 JSON 参数的处理没有实测。
+  - 上线停机 46 s，HTTP 门停机约 3 分 40 秒，driver guard 未变。
+  - 新增 `tools/q4/rawcall/`。
+
 ## v3.0.484 · 2026-12-20
 
 - Glimmer 对 Qwen4 的 xhigh 全量重跑：24 题 × 3 遍 × 2，共 144 次。**Qwen4 保持默认，不启动原生移植。** 回执：[glimmer_xhigh_20261220](tools/q4/results/glimmer_xhigh_20261220/README.md)。

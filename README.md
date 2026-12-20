@@ -6,7 +6,7 @@
 
 ## 当前状态（2026-12-20，台账 v3.0.484）
 
-- **生产服务**：`openclaw/Qwen4-35B-A3B`，跑在自有 Rust/CUDA 引擎上。引擎是 Astral 的 fork [lkyprogramer/inkling-4090-engine](https://github.com/lkyprogramer/inkling-4090-engine)，只有 `main` 一个分支；生产二进制来自 `9f075d4`（v3.0.479）。
+- **生产服务**：`openclaw/Qwen4-35B-A3B`，跑在自有 Rust/CUDA 引擎上。引擎是 Astral 的 fork [lkyprogramer/inkling-4090-engine](https://github.com/lkyprogramer/inkling-4090-engine)，只有 `main` 一个分支；生产二进制来自 `11f28ca`（v3.0.485；v3.0.479 起的 `ASTRAL_Q4_Q6MMA_PIPE=1` 等开关不变）。
 - **接口**：OpenAI Chat Completions 和 Responses（Codex App / CLI），经 nginx 对外，客户端主要是 pi 和 Codex。
 - **已上线的能力**：DFlash2 草稿投机解码与上下文 lookup；多会话 KV 主机层停放；按交互 / 后台分档的请求调度；共享前缀池；chat 请求的默认采样；服务端思考预算（默认 16,384 token）。
 - **最新进展**：[ledger/CHANGELOG.md](ledger/CHANGELOG.md)（每个版本一条）、[执行台账](ledger/docs/07_tasks.md)、[Muse Glimmer 1.5 的接入与对比](projects/glimmer/Muse_Glimmer_1.5_4090_接入与对比方案_20261219.md)（对比已完成，Qwen4 保持默认）；Qwen4 的主线方案是 [先到硬件极限，再做 Loop](projects/qwen4/Qwen4_4090_Limit_First_Plan_20261213.md)，剩余优化点暂缓。

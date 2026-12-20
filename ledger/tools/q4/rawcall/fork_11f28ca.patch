@@ -1,0 +1,199 @@
+From 11f28ca72cd5b6d9f4b44cb0376f777331f2233c Mon Sep 17 00:00:00 2001
+From: lkyprogramer <lkyprogramer@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 20:52:14 +0000
+Subject: [PATCH] fix(api): send Qwen4 tool calls that do not parse to the
+ client raw instead of failing the request
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/api/src/qwen4chat.rs | 94 ++++++++++++++++++++++++++++++++++---
+ crates/api/src/responses.rs | 30 ++++++++++--
+ 2 files changed, 112 insertions(+), 12 deletions(-)
+
+diff --git a/crates/api/src/qwen4chat.rs b/crates/api/src/qwen4chat.rs
+index e890cfa..6db56ab 100644
+--- a/crates/api/src/qwen4chat.rs
++++ b/crates/api/src/qwen4chat.rs
+@@ -538,6 +538,20 @@ impl Qwen4Chat {
+             Some(f @ Value::Object(_)) => (f.get("name"), f.get("arguments")),
+             _ => (tc.get("name"), tc.get("arguments")),
+         };
++        if let Some(raw) = raw_call_text(args) {
++            // A call that did not parse, sent back as it was generated: the same text between the control tokens.
++            match raw.strip_prefix('\n') {
++                Some(rest) => {
++                    self.sp(out, &format!("{TOOL_O}\n"))?;
++                    self.dt(out, rest)?;
++                }
++                None => {
++                    self.sp(out, TOOL_O)?;
++                    self.dt(out, raw)?;
++                }
++            }
++            return self.sp(out, TOOL_C);
++        }
+         let name = name.and_then(Value::as_str).unwrap_or("");
+         let mut body = format!("<function={name}>\n");
+         for (k, v) in arguments(args)? {
+@@ -779,25 +793,46 @@ impl Qwen4Parser {
+         Some((self.part, delta))
+     }
+ 
+-    /// Tool calls made by the answer, as OpenAI `tool_calls` entries (`call_<prefix>_<i>` ids). An unclosed
+-    /// or malformed call invalidates the batch.
++    /// Tool calls made by the answer, as OpenAI `tool_calls` entries (`call_<prefix>_<i>` ids).
++    ///
++    /// A call that is unclosed (the answer ended inside it) or whose markup `parse_call` refuses goes out with its raw
++    /// text as `arguments`, which is not JSON (the OpenAI API allows arguments that do not parse): clients such as pi
++    /// and Codex then report the error to the model, which can write the call again, instead of the request failing.
++    /// Nothing is cut or guessed, so the refusals that keep a value from being cut into an injected parameter still
++    /// hold. A call whose text does not start with `<function=NAME>` invalidates the batch.
+     pub fn tool_calls(&self, prefix: &str) -> Result<Vec<Value>, String> {
+         let mut v = Vec::new();
+         for (i, (raw, closed)) in self.calls.iter().enumerate() {
+-            if !closed {
+-                return Err(format!("tool call {i} is missing </tool_call>"));
+-            }
+-            let (name, args) = parse_call(raw, &self.tools).ok_or_else(|| format!("tool call {i}: invalid function/parameter markup"))?;
++            let parsed = if *closed { parse_call(raw, &self.tools) } else { None };
++            let (name, arguments) = match parsed {
++                Some((name, args)) => (name, Value::Object(args).to_string()),
++                None => (raw_call_name(raw).ok_or_else(|| format!("tool call {i}: no <function=NAME> markup"))?, raw.clone()),
++            };
+             v.push(json!({
+                 "id": format!("call_{prefix}_{i}"),
+                 "type": "function",
+-                "function": { "name": name, "arguments": Value::Object(args).to_string() },
++                "function": { "name": name, "arguments": arguments },
+             }));
+         }
+         Ok(v)
+     }
+ }
+ 
++/// The function name of a call's raw text, which must start (after whitespace) with `<function=NAME>`; the text then
++/// starts with `<`, so no client reads it as JSON arguments.
++fn raw_call_name(raw: &str) -> Option<String> {
++    let rest = raw.trim_start_matches(|c: char| c.is_ascii_whitespace()).strip_prefix("<function=")?;
++    let name = rest[..rest.find('>')?].trim_matches(py_space);
++    (!name.is_empty() && !name.contains(['\n', '<'])).then(|| name.to_string())
++}
++
++/// A call's raw text sent back as its `arguments` (see `Qwen4Parser::tool_calls`): not JSON and starting with
++/// `<function=`, it is rendered as it was generated.
++fn raw_call_text(args: Option<&Value>) -> Option<&str> {
++    let s = args?.as_str()?;
++    (raw_call_name(s).is_some() && serde_json::from_str::<Value>(s.trim()).is_err()).then_some(s)
++}
++
+ /// Strips one leading line break (`\r\n` or `\n`).
+ fn eat_newline(s: &str) -> Option<&str> {
+     s.strip_prefix("\r\n").or_else(|| s.strip_prefix('\n'))
+@@ -1263,4 +1298,49 @@ mod tests {
+         assert!(open.tool_calls("x").is_err());
+         assert!(parse_call("\n<function=f>\nno newline</function>", &Value::Null).is_none());
+     }
++
++    #[test]
++    fn calls_that_do_not_parse_go_out_raw_and_render_back_as_generated() {
++        // A refused or unclosed call goes out with its raw text as (non-JSON) arguments, so the client reports the error to
++        // the model instead of the request failing; sent back, it renders as generated. A call with no function name still
++        // invalidates the batch.
++        let q = toy();
++        let tools = json!([{"type": "function", "function": {"name": "f", "parameters": {"properties": {"x": {"type": "integer"}}}}}]);
++        let opt = Options { effort: Effort::High, preserve_thinking: true };
++        let undeclared = "\n<function=f>\n<parameter=y>\n1\n</parameter>\n</function>\n";
++        let valid = "\n<function=f>\n<parameter=x>\n2\n</parameter>\n</function>\n";
++        let cut = "\n<function=f>\n<parameter=x>\n3";
++        let feed = |p: &mut Qwen4Parser, s: &str| {
++            for ch in s.chars() {
++                p.push(u32::from(ch as u8), &q.tok);
++            }
++        };
++        let mut p = q.parser(opt, Some(&tools));
++        feed(&mut p, "plan");
++        p.push(q.c.think_close, &q.tok);
++        for (s, close) in [(undeclared, true), (valid, true), (cut, false)] {
++            p.push(q.c.tool_open, &q.tok);
++            feed(&mut p, s);
++            if close {
++                p.push(q.c.tool_close, &q.tok);
++            }
++        }
++        p.finish(&q.tok);
++        let calls = p.tool_calls("x").unwrap();
++        let args: Vec<&str> = calls.iter().map(|c| c["function"]["arguments"].as_str().unwrap()).collect();
++        assert_eq!(args, [undeclared, "{\"x\":2}", cut]);
++        assert!(calls.iter().all(|c| c["function"]["name"] == "f"));
++        // Sent back, the raw calls render as generated and the parsed one as the template writes it.
++        let msgs = json!([{"role": "user", "content": "go"}, {"role": "assistant", "reasoning_content": "plan", "content": "", "tool_calls": calls}]);
++        let t = text(&q, &q.render(&msgs, Some(&tools), opt).unwrap());
++        assert!(t.contains(&format!("[<tool_call>]{undeclared}[</tool_call>][<tool_call>]{valid}[</tool_call>][<tool_call>]{cut}[</tool_call>]")), "{t}");
++        for bad in ["\n{\"name\": \"f\", \"arguments\": {}}\n", "\n<function=>\n</function>\n", "\nplain text\n"] {
++            let mut p = q.parser(opt, Some(&tools));
++            p.push(q.c.think_close, &q.tok);
++            p.push(q.c.tool_open, &q.tok);
++            feed(&mut p, bad);
++            p.push(q.c.tool_close, &q.tok);
++            assert!(p.tool_calls("x").is_err(), "{bad:?}");
++        }
++    }
+ }
+diff --git a/crates/api/src/responses.rs b/crates/api/src/responses.rs
+index ee91de7..b86389e 100644
+--- a/crates/api/src/responses.rs
++++ b/crates/api/src/responses.rs
+@@ -9,9 +9,11 @@
+ //! with its text (`reasoning_text`); the client sends it back and it is rendered as the turn's reasoning again, so the next
+ //! request extends the prompt the engine has kept. Tools are `function`s, and `namespace`s of functions, whose members the
+ //! model sees as `<namespace>__<name>` (a name that would clash with another is refused); the answer's calls go back as
+-//! `function_call` items with the client's namespace and name. A tool call is sent only once the whole batch has parsed
+-//! against the tools (`response.output_item.done` is where clients run it); a batch that does not, or names an unknown
+-//! tool, fails the response (`invalid_tool_call`) without running anything.
++//! `function_call` items with the client's namespace and name. A tool call is sent only once the whole batch has been
++//! read (`response.output_item.done` is where clients run it). A call whose markup does not parse against the tools, or
++//! that the answer left unclosed, goes out with its raw text as `arguments` (not JSON), so the client reports the error
++//! to the model instead of running it; a batch with a call that has no `<function=NAME>`, or that names an unknown tool,
++//! fails the response (`invalid_tool_call`) without running anything.
+ //!
+ //! Without sampling fields a request samples with the release's settings (temperature 1, top_p 0.95, top_k 20); Codex
+ //! sends none, and greedy decoding loops on long agent tasks. Without `max_output_tokens` the output (reasoning
+@@ -1228,6 +1230,25 @@ mod tests {
+         assert_eq!(&again[..had.len()], &had[..]);
+     }
+ 
++    #[test]
++    fn calls_that_do_not_parse_go_to_the_client_raw() {
++        // An undeclared key, or a call the answer left unclosed: the response completes with the raw text as the arguments
++        // (not JSON), which the client reports to the model.
++        let c = toy().c;
++        let tools = json!([{"type": "function", "name": "f", "parameters": {"type": "object", "properties": {"x": {"type": "string"}}}}]);
++        for (raw, close) in [("\n<function=f>\n<parameter=y>\n1\n</parameter>\n</function>\n", true), ("\n<function=f>\n", false)] {
++            let tokens = [text("p"), vec![c.think_close, c.tool_open], text(raw), if close { vec![c.tool_close] } else { Vec::new() }].concat();
++            let body = json!({"model": "qwen4", "input": "go", "tools": tools, "stream": true});
++            let (a, jobs) = app(None);
++            let (_, wire, _) = exchange(a, jobs, &post(&body), tokens, "stop");
++            let evs = events(&wire);
++            let last = evs.last().unwrap();
++            assert_eq!(last["type"], "response.completed", "{raw:?}: {last}");
++            let fc = &evs[evs.len() - 2]["item"];
++            assert_eq!((fc["type"].as_str(), fc["name"].as_str(), fc["arguments"].as_str()), (Some("function_call"), Some("f"), Some(raw)), "{raw:?}");
++        }
++    }
++
+     #[test]
+     fn failed_and_cut_answers_run_no_tool() {
+         let c = toy().c;
+@@ -1236,8 +1257,7 @@ mod tests {
+         let ran = |evs: &[Value]| evs.iter().any(|e| e["type"] == "response.output_item.done" && e["item"]["type"] == "function_call");
+         for (name, tokens, extra) in [
+             ("unknown tool", [text("p"), vec![c.think_close], call("g")].concat(), json!({})),
+-            ("unclosed call", [text("p"), vec![c.think_close, c.tool_open], text("\n<function=f>\n")].concat(), json!({})),
+-            ("undeclared key", [text("p"), vec![c.think_close, c.tool_open], text("\n<function=f>\n<parameter=y>\n1\n</parameter>\n</function>\n"), vec![c.tool_close]].concat(), json!({})),
++            ("no function name", [text("p"), vec![c.think_close, c.tool_open], text("\nplain\n"), vec![c.tool_close]].concat(), json!({})),
+             ("two calls, not parallel", [text("p"), vec![c.think_close], call("f"), call("f")].concat(), json!({"parallel_tool_calls": false})),
+         ] {
+             let mut body = json!({"model": "qwen4", "input": "go", "tools": tools, "stream": true});
+-- 
+2.39.5
+
