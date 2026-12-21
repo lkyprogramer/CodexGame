@@ -3531,6 +3531,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **Qwen4 V3 路由专家 kernel**（v3.0.488，2026-12-21；[回执](../tools/q4/results/q4_v3_20261221/README.md)）：**按停止规则结束**。紧凑排布的 dq4（fork `ee5e19e`，未推送）逐位一致但更慢；原版网格换 (L,R,P) 按宽度加权，kernel 时间之和每轮只省 0.066 ms，低于 0.1 ms。生产占用 23.1 GB，selftest 只跑 IQ3 用例（248/248）。生产未停。
   - **Qwen4 S4 第一步：每轮 host 往返测量**（v3.0.489，2026-12-21；[回执](../tools/q4/results/q4_s4_20261221/README.md)）：**过线，进入写代码阶段**。host 往返集中在 verify 后的采样阶段：每轮 364.5 µs，其中 kernel 138.9 µs（每行单 block，47.5% 的轮次因 top_k 二分要 launch 3 次），其余约 211 µs 是同步和逐行拷贝。预计改成设备侧单次 launch 后每轮省 0.25–0.30 ms。生产停了两次，已恢复。
   - **Qwen4 S4-a 设备侧采样候选**（v3.0.490，2026-12-21；[回执](../tools/q4/results/q4_s4a_20261221/README.md)）：**Pi 回放门通过，未部署**。fork `b0399f7`（未推送，`ASTRAL_Q4_SAMPLE_SEL=1`）：输出逐位不变，每轮 −165 µs（S/N 0.9793 [0.9779, 0.9808]）。549 条标准集输出和质量不变，think 0.9834，greedy 1.0001。部署等用户确认。
+  - **Qwen4 S4-a 上线**（v3.0.491，2026-12-21；[回执](../tools/q4/results/q4_s4a_deploy_20261221/README.md)）：**已上线**。fork `b0399f7` 推送到 main，生产加 `ASTRAL_Q4_SAMPLE_SEL=1`。HTTP 门 11 步 rc 0、答案 7/7、panic 0；停机 46 s；经 nginx 检查通过；driver guard 未变。采样请求每轮 −2.07%，输出逐位不变。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。

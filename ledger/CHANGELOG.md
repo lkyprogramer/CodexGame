@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.491 · 2026-12-21
+
+- Qwen4 S4-a 上线。回执：[q4_s4a_deploy_20261221](tools/q4/results/q4_s4a_deploy_20261221/README.md)。
+  - [事实] fork `b0399f7` 快进推送到 main，生产换成它的二进制（sha256 `be323762…`），run.sh 新增 `export ASTRAL_Q4_SAMPLE_SEL=1`。fork 文档在 `ce70e3a`。
+  - [事实] 真实客户端 HTTP 门：11 步 rc 全 0，答案 7/7，X3 / X4 通过，panic / error 0 行，45 个请求强制收尾 0。
+  - [事实] 部署停机 46 s，HTTP 门另停约 3 分 52 秒。进程环境有开关，经 nginx 的检查全部通过，检查请求走 spec-sampled 模式。driver guard 未变，空闲显存 4,335 MiB。
+  - 新增 `tools/q4/s4/`：q4_s4a_http.sh、q4_deploy_s4a.sh。
+
 ## v3.0.490 · 2026-12-21
 
 - Qwen4 S4-a：采样候选改在设备上算，一次 host 往返。Pi 回放门通过，输出逐位不变，每轮 −2.07%。尚未部署。回执：[q4_s4a_20261221](tools/q4/results/q4_s4a_20261221/README.md)。
