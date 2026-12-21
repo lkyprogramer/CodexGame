@@ -1,0 +1,399 @@
+From 6ad738840b5b67c0350d50a1a8a575c3d37b712e Mon Sep 17 00:00:00 2001
+From: lkyprogramer
+Date: Mon, 21 Dec 2026 02:28:12 +0000
+Subject: [PATCH] qwen4: ASTRAL_Q4_HC_PIPE spreads the HC dz projection over
+ more blocks and loads the HC mix's weights early (A class)
+
+astral_gemv_bf16_mma_sk: astral_gemv_bf16_mma's 32 warps spread over 8 blocks per 16 rows (the dz
+projection's 17 row blocks kept 17 SMs reading); each warp keeps its chunks, fragments and sums, the
+last block of a row block adds the 32 warps' sums in warp order from a reserved workspace and resets
+its arrival counter, so the outputs are the 32-warp form's bits. Gemv::reserve_bf16_split reserves
+the workspace; the Qwen4 session does so under ASTRAL_Q4_HC_PIPE=1 or dz.
+astral_q4_hc_mix_s4r256_tcp: astral_q4_hc_mix_s4r256_tc with each lane's up words and the n values
+of its outputs loaded before the SiLU table; the same table, mma, sums and mix, so the same bits.
+Qwen4Ops::hc_mix takes it under ASTRAL_Q4_HC_PIPE=1 or mix.
+Selftest: both against their reference forms bit for bit, 1 to 8 tokens (dz: 260 / 256 rows of 8192
+and 40 of 4096, each launch twice; mix: with and without inject scales). Default off.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/kernels-src/cu/gemv.cu     | 56 +++++++++++++++++++++++
+ crates/kernels-src/cu/qwen4.cu    | 59 ++++++++++++++++++++++++
+ crates/kernels/src/ops.rs         | 39 ++++++++++++++++
+ crates/kernels/src/qwen4.rs       | 16 ++++++-
+ crates/model/src/qwen4/session.rs |  4 ++
+ crates/testing/src/selftest.rs    | 74 +++++++++++++++++++++++++++++++
+ 6 files changed, 246 insertions(+), 2 deletions(-)
+
+diff --git a/crates/kernels-src/cu/gemv.cu b/crates/kernels-src/cu/gemv.cu
+index eb27549..725327e 100644
+--- a/crates/kernels-src/cu/gemv.cu
++++ b/crates/kernels-src/cu/gemv.cu
+@@ -5198,6 +5198,62 @@ extern "C" __global__ void __launch_bounds__(1024) astral_gemv_bf16_mma_st(const
+     }
+ }
+ 
++// V2 (v3.0.487, A class, ASTRAL_Q4_HC_PIPE=1 or dz): astral_gemv_bf16_mma spread over gridDim.y blocks per 16 rows. The HC dz
++// projection (260 rows of 8192) has 17 row blocks, so the 32-warp form keeps only 17 SMs reading. Block (b, s) runs warps
++// s W .. s W + W - 1 (W = blockDim.x / 32) of the 32-warp form, each with its own chunks w, w + 32, ... of K, fragments and sums,
++// and stores the warps' sums to part[b][w]; the block that arrives last at cnt[b] adds the 32 warps' sums in warp order (the
++// 32-warp form's fold), writes y and puts cnt[b] back to 0. So the outputs are astral_gemv_bf16_mma's bits. grid
++// (ceil(N / 16), 32 / W), 32 W threads, W in {2, 4, 8, 16}; part holds ceil(N / 16) x 32 x 128 floats and cnt ceil(N / 16)
++// zeroed counters; launches that share part and cnt must run one after another. K % 512 == 0, x_stride % 4 == 0, x 16-byte aligned.
++extern "C" __global__ void __launch_bounds__(512) astral_gemv_bf16_mma_sk(const u8* __restrict__ qs, const float* __restrict__ x,
++                                                                          float* __restrict__ y, unsigned N, unsigned K, unsigned x_stride,
++                                                                          unsigned T, const float* __restrict__ mat_scale,
++                                                                          float* __restrict__ part, unsigned* __restrict__ cnt) {
++    PDL_WAIT();
++    __shared__ unsigned last;
++    const unsigned lane = threadIdx.x & 31u, g = lane >> 2, t4 = lane & 3u;
++    const unsigned warp = blockIdx.y * (blockDim.x >> 5) + (threadIdx.x >> 5);
++    const unsigned n0 = blockIdx.x * 16u;
++    const unsigned ra = min(n0 + g, N - 1u), rb = min(n0 + g + 8u, N - 1u);   // rows past N repeat the last (not written)
++    const unsigned short* pa = reinterpret_cast<const unsigned short*>(qs) + (u64)ra * K + 4u * t4;
++    const unsigned short* pb = reinterpret_cast<const unsigned short*>(qs) + (u64)rb * K + 4u * t4;
++    const bool tok = g < T;
++    const float* xr = x + (u64)(tok ? g : 0u) * x_stride + 4u * t4;
++    float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++    const unsigned nc = K >> 4;
++#pragma unroll 4
++    for (unsigned c = warp; c < nc; c += 32u) {
++        const uint2 wa = __ldg(reinterpret_cast<const uint2*>(pa + 16u * c)), wb = __ldg(reinterpret_cast<const uint2*>(pb + 16u * c));
++        unsigned b0 = 0u, b1 = 0u;
++        if (tok) {
++            const float4 xv = __ldg(reinterpret_cast<const float4*>(xr + 16u * c));
++            b0 = f16x2_rn(make_float2(xv.x, xv.y));
++            b1 = f16x2_rn(make_float2(xv.z, xv.w));
++        }
++        const unsigned a[4] = {bf16x2_f16x2(wa.x), bf16x2_f16x2(wb.x), bf16x2_f16x2(wa.y), bf16x2_f16x2(wb.y)};
++        mma_f16(acc, a, b0, b1);
++    }
++    float* pw = part + ((u64)blockIdx.x * 32u + warp) * 128u;   // [row 16][token 8], as the 32-warp form's red[warp]
++    pw[g * 8u + 2u * t4] = acc[0];
++    pw[g * 8u + 2u * t4 + 1u] = acc[1];
++    pw[(g + 8u) * 8u + 2u * t4] = acc[2];
++    pw[(g + 8u) * 8u + 2u * t4 + 1u] = acc[3];
++    __threadfence();
++    __syncthreads();
++    if (threadIdx.x == 0) last = atomicAdd(cnt + blockIdx.x, 1u) == gridDim.y - 1u;
++    __syncthreads();
++    if (!last) return;
++    __threadfence();
++    const float* pr = part + (u64)blockIdx.x * 32u * 128u;
++    for (unsigned i = threadIdx.x; i < 128u; i += blockDim.x) {
++        const unsigned r = i >> 3, t = i & 7u;
++        float s = __ldcg(pr + r * 8u + t);
++        for (unsigned w = 1; w < 32u; ++w) s += __ldcg(pr + w * 128u + r * 8u + t);
++        if (n0 + r < N && t < T) y[(u64)t * N + n0 + r] = mat_scale ? s * mat_scale[0] : s;
++    }
++    if (threadIdx.x == 0) cnt[blockIdx.x] = 0u;
++}
++
+ // Q4-21 (opt-in ASTRAL_Q4_GEMM_L=1, launches of at least 256 rows): gemm_q8_f16 in 128 x 128 tiles of 8 warps (64 x 32
+ // each). A stage's activations are rounded to f16 and its int8 weights widened to f16 once, when they are stored to shared
+ // memory (from registers loaded during the previous stage's mma), and the fragments come by ldmatrix. Every output is the
+diff --git a/crates/kernels-src/cu/qwen4.cu b/crates/kernels-src/cu/qwen4.cu
+index 21e45f9..c9a471f 100644
+--- a/crates/kernels-src/cu/qwen4.cu
++++ b/crates/kernels-src/cu/qwen4.cu
+@@ -4006,6 +4006,65 @@ extern "C" __global__ void __launch_bounds__(256) astral_q4_hc_mix_s4r256_tc(con
+     }
+ }
+ 
++// V2 (v3.0.487, A class, ASTRAL_Q4_HC_PIPE=1 or mix): astral_q4_hc_mix_s4r256_tc with each lane's 32 words of up and the n values
++// its outputs take loaded before the SiLU table, so their reads overlap the table's dz reads and SiLU instead of following the
++// barrier. The table, fragments, mma, sums, inject scales and the mix are astral_q4_hc_mix_s4r256_tc's: the same bits.
++extern "C" __global__ void __launch_bounds__(256) astral_q4_hc_mix_s4r256_tcp(const float* __restrict__ n, const float* __restrict__ dz, unsigned dz_stride,
++                                                                              const u16* __restrict__ up, unsigned R, float* __restrict__ in,
++                                                                              float* __restrict__ inj, unsigned S, unsigned H, unsigned T) { PDL_WAIT();
++    __shared__ __align__(16) __half at[8][264];   // SiLU table, token-major (264: conflict-free fragment reads)
++    __shared__ float dot[2][4][16][8];
++    const unsigned warp = threadIdx.x >> 5, lane = threadIdx.x & 31u, g = lane >> 2, t4 = lane & 3u;
++    const unsigned i0 = blockIdx.x * 16u;
++    const float inv_s = 1.0f / (float)S;
++    const unsigned k = warp >> 1, h = warp & 1u;
++    const u16* ra = up + ((u64)k * H + i0 + g) * 256u + 128u * h;
++    const u16* rb = ra + 8u * 256u;
++    unsigned wv[8][4];
++#pragma unroll
++    for (unsigned s = 0; s < 8u; ++s) {
++        const unsigned c = 16u * s + 2u * t4;
++        wv[s][0] = __ldg(reinterpret_cast<const unsigned*>(ra + c));
++        wv[s][1] = __ldg(reinterpret_cast<const unsigned*>(rb + c));
++        wv[s][2] = __ldg(reinterpret_cast<const unsigned*>(ra + c + 8u));
++        wv[s][3] = __ldg(reinterpret_cast<const unsigned*>(rb + c + 8u));
++    }
++    const unsigned orow = threadIdx.x >> 3, otok = threadIdx.x & 7u;
++    const bool out = threadIdx.x < 128u && otok < T;
++    float nv[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++    if (out) {
++#pragma unroll
++        for (unsigned kk = 0; kk < 4u; ++kk) nv[kk] = n[((u64)otok * 4u + kk) * H + i0 + orow];
++    }
++    for (unsigned c = threadIdx.x; c < 8u * 256u; c += 256u) {
++        const unsigned tt = c >> 8, r = c & 255u;
++        at[tt][r] = __float2half_rn(tt < T ? silu(dz[(u64)tt * dz_stride + r] * inv_s) : 0.0f);
++    }
++    if (inj && blockIdx.x == 0 && threadIdx.x < 32u) {
++        const unsigned tt = threadIdx.x >> 2, kq = threadIdx.x & 3u;
++        if (tt < T) inj[(u64)tt * S + kq] = 2.0f * sigm(dz[(u64)tt * dz_stride + R + kq] * inv_s);
++    }
++    __syncthreads();
++    float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++#pragma unroll
++    for (unsigned s = 0; s < 8u; ++s) {
++        const unsigned cb = 128u * h + 16u * s + 2u * t4;
++        const unsigned a[4] = {hc_bf2h2(wv[s][0]), hc_bf2h2(wv[s][1]), hc_bf2h2(wv[s][2]), hc_bf2h2(wv[s][3])};
++        hc_mma16816(acc, a, *reinterpret_cast<const unsigned*>(&at[g][cb]), *reinterpret_cast<const unsigned*>(&at[g][cb + 8u]));
++    }
++    dot[h][k][g][2u * t4] = acc[0];
++    dot[h][k][g][2u * t4 + 1u] = acc[1];
++    dot[h][k][g + 8u][2u * t4] = acc[2];
++    dot[h][k][g + 8u][2u * t4 + 1u] = acc[3];
++    __syncthreads();
++    if (out) {
++        float o = 0.0f;
++#pragma unroll
++        for (unsigned kk = 0; kk < 4u; ++kk) o = fmaf(sigm(dot[0][kk][orow][otok] + dot[1][kk][orow][otok]), nv[kk], o);
++        in[(u64)otok * H + i0 + orow] = o * inv_s;
++    }
++}
++
+ // astral_q4_router for E == 32 J: each lane's J logits (e = lane + 32 j) are loaded once into registers; the max, the
+ // sum, the k picks (same ties) and the weights are those of astral_q4_router.
+ // Token t in the warp of lane "lane"; CG: the logits are read through L2 (ld.global.cg), for astral_q4_router_fused_r<J>.
+diff --git a/crates/kernels/src/ops.rs b/crates/kernels/src/ops.rs
+index b7c2a8f..a4dddb7 100644
+--- a/crates/kernels/src/ops.rs
++++ b/crates/kernels/src/ops.rs
+@@ -570,6 +570,10 @@ const BF16_ST_MAX_SMEM: u32 = 2 * 24_576 * 2;
+ const Q6P_STAGES: u32 = 4;
+ const Q6P_MAX_SMEM: u32 = Q6P_STAGES * (16 * 208 + 8 * 1056) + 8 * 16 * 8 * 4;
+ const Q6P_MAX_BLOCKS: u32 = 256;
++/// V2 (v3.0.487): blocks per 16 rows of `astral_gemv_bf16_mma_sk` (each runs 32 / [`BF16SK_SPLIT`] of the 32-warp form's warps)
++/// and the most row blocks its workspace holds (the HC dz projection has 17).
++const BF16SK_SPLIT: u32 = 8;
++const BF16SK_MAX_BLOCKS: u32 = 32;
+ const S8W4_SMEM: u32 = 2 * 256 * 144 + 2 * 128 * 16 + 2 * 128 * 8;
+ /// L4 (v3.0.435): the most rows a six-bit int8 GEMM runs on the packed rows ([`Gemv::launch_q8_s8_l`]); larger ones unpack first.
+ const Q6_S8_FUSED_ROWS: u32 = 1024;
+@@ -761,6 +765,10 @@ pub struct Gemv {
+     /// [`Q6P_STAGES`] chunks deep, for matrices of fewer than [`Q6P_MAX_BLOCKS`] row blocks.
+     q6_mma_p: Function,
+     q6_mma_pipe: bool,
++    /// V2 (v3.0.487, A class, `ASTRAL_Q4_HC_PIPE=1` or `dz`): `astral_gemv_bf16_mma_sk`, `astral_gemv_bf16_mma`'s bits spread over
++    /// [`BF16SK_SPLIT`] blocks per 16 rows, and its workspace (per-warp sums, arrival counters) once [`Gemv::reserve_bf16_split`] ran.
++    bf16_mma_sk: Function,
++    bf16_sk: Option<(DeviceBuffer<f32>, DeviceBuffer<u32>)>,
+     q8_f16: bool,
+     /// Q4-21: `astral_gemm_q8_0_f16_l` (128 x 128 tiles, the same bits as `astral_gemm_q8_0_f16`) and whether f16 launches of at
+     /// least 256 rows take it (`ASTRAL_Q4_GEMM_L=1`, opt-in).
+@@ -1235,6 +1243,8 @@ impl Gemv {
+                 x
+             },
+             q6_mma_pipe: matches!(std::env::var("ASTRAL_Q4_Q6MMA_PIPE").as_deref(), Ok("1")),
++            bf16_mma_sk: f("astral_gemv_bf16_mma_sk")?,
++            bf16_sk: None,
+             q8_f16: false,
+             f16q_l: f("astral_gemm_q8_0_f16_l")?,
+             hc_mix_mma: f("astral_q4_hc_mix_mma")?,
+@@ -1781,6 +1791,20 @@ impl Gemv {
+         let (mut pq, mut px, mut py) = (m.qs.device_ptr(), x.dptr(), y.dptr());
+         let (mut n, mut k, mut xs, mut t) = (m.n, m.k, x_stride, rows);
+         let mut psc = m.mat_scale.as_ref().map_or(0, |b| b.device_ptr());
++        // V2 (v3.0.487, ASTRAL_Q4_HC_PIPE): the same bits spread over BF16SK_SPLIT blocks per 16 rows.
++        if let Some((part, cnt)) = &self.bf16_sk
++            && !self.mma_stage
++            && m.n.div_ceil(16) <= BF16SK_MAX_BLOCKS
++        {
++            let (mut pp, mut pc) = (part.device_ptr(), cnt.device_ptr());
++            let cfg = LaunchConfig { grid: (m.n.div_ceil(16), BF16SK_SPLIT, 1), block: (1024 / BF16SK_SPLIT, 1, 1), shared_mem_bytes: 0 };
++            let mut params = [param(&mut pq), param(&mut px), param(&mut py), param(&mut n), param(&mut k), param(&mut xs), param(&mut t), param(&mut psc), param(&mut pp), param(&mut pc)];
++            // SAFETY: params match astral_gemv_bf16_mma_sk in gemv.cu; the plane and x / y as for astral_gemv_bf16_mma below; part
++            // holds BF16SK_MAX_BLOCKS x 32 x 128 floats and cnt BF16SK_MAX_BLOCKS zeroed counters (reserve_bf16_split), enough for
++            // the m.n.div_ceil(16) row blocks checked above; the last block of a row block puts its counter back to 0, and launches
++            // through this Gemv are ordered on the caller's stream, so they never share the workspace at once.
++            return unsafe { self.bf16_mma_sk.launch(cfg, stream, &mut params) };
++        }
+         // L4 (ASTRAL_Q4_MMA_STAGE=1): the staged form, the same sums (two 16 x 1056-byte stages of dynamic shared memory).
+         let (f, smem) = if self.mma_stage { (&self.bf16_mma_st, 2 * 16 * 1056) } else { (&self.bf16_mma, 0) };
+         let cfg = LaunchConfig { grid: (m.n.div_ceil(16), 1, 1), block: (1024, 1, 1), shared_mem_bytes: smem };
+@@ -1808,6 +1832,21 @@ impl Gemv {
+         self.q6_mma_pipe = on;
+     }
+ 
++    /// V2 (v3.0.487, `ASTRAL_Q4_HC_PIPE`): reserves `astral_gemv_bf16_mma_sk`'s workspace ([`BF16SK_MAX_BLOCKS`] row blocks of
++    /// 32 warps' sums and zeroed arrival counters); [`Gemv::launch_bf16_mma`] then takes it for matrices of at most that many row
++    /// blocks (the same bits). The launches share it, so they must be ordered on one stream.
++    pub fn reserve_bf16_split(&mut self, ctx: &std::sync::Arc<astral_gpu::Context>) -> Result<()> {
++        let part = DeviceBuffer::<f32>::zeroed(ctx, (BF16SK_MAX_BLOCKS * 32 * 128) as usize)?;
++        let cnt = DeviceBuffer::<u32>::zeroed(ctx, BF16SK_MAX_BLOCKS as usize)?;
++        self.bf16_sk = Some((part, cnt));
++        Ok(())
++    }
++
++    /// V2 (v3.0.487): drops the workspace of [`Gemv::reserve_bf16_split`], so [`Gemv::launch_bf16_mma`] takes the 32-warp form.
++    pub fn release_bf16_split(&mut self) {
++        self.bf16_sk = None;
++    }
++
+     /// L4 (v3.0.446, `ASTRAL_Q4_MMA_STAGE`): the staged forms of [`Gemv::launch_q6_mma`] (8 warps, k % 256 == 0) and
+     /// [`Gemv::launch_bf16_mma`] (the same bits).
+     pub fn set_mma_stage(&mut self, on: bool) {
+diff --git a/crates/kernels/src/qwen4.rs b/crates/kernels/src/qwen4.rs
+index 685acbd..aab87af 100644
+--- a/crates/kernels/src/qwen4.rs
++++ b/crates/kernels/src/qwen4.rs
+@@ -249,6 +249,10 @@ pub struct Qwen4Ops {
+     /// L4 (v3.0.444, B class, `ASTRAL_Q4_HC_MIX_TC=m`): `astral_q4_hc_mix_s4r256_tc` for more than m and at most 8 tokens.
+     hc_mix_s4r256_tc: Function,
+     hc_mix_tc_min: u32,
++    /// V2 (v3.0.487, A class, `ASTRAL_Q4_HC_PIPE=1` or `mix`): `astral_q4_hc_mix_s4r256_tcp` in place of `_tc` (its up and n reads
++    /// before the SiLU table; the same bits).
++    hc_mix_s4r256_tcp: Function,
++    hc_pipe: bool,
+     hc_mix_mt: bool,
+     router_r: [Function; 3],
+     fast_small: bool,
+@@ -403,6 +407,8 @@ impl Qwen4Ops {
+             hc_mix_s4r256_mt: f("astral_q4_hc_mix_s4r256_mt")?,
+             hc_mix_s4r256_tc: f("astral_q4_hc_mix_s4r256_tc")?,
+             hc_mix_tc_min: std::env::var("ASTRAL_Q4_HC_MIX_TC").ok().and_then(|v| v.parse().ok()).unwrap_or(8),
++            hc_mix_s4r256_tcp: f("astral_q4_hc_mix_s4r256_tcp")?,
++            hc_pipe: matches!(std::env::var("ASTRAL_Q4_HC_PIPE").as_deref(), Ok("1" | "mix")),
+             hc_mix_mt: matches!(std::env::var("ASTRAL_Q4_HC_MIX_MT").as_deref(), Ok("1")),
+             router_r: [f("astral_q4_router_r4")?, f("astral_q4_router_r8")?, f("astral_q4_router_r16")?],
+             fast_small: false,
+@@ -896,8 +902,9 @@ impl Qwen4Ops {
+         let mut t = ntok;
+         let mut p = [param(&mut pn), param(&mut pd), param(&mut ds), param(&mut pu), param(&mut r), param(&mut pi), param(&mut pj), param(&mut st), param(&mut h), param(&mut t)];
+         if streams == 4 && lowrank == 256 && ntok > self.hc_mix_tc_min && ntok <= 8 && hidden.is_multiple_of(16) {
+-            // L4 (B class): the dot products on tensor cores (f16 SiLU table, f32 sums).
+-            return Self::go(&self.hc_mix_s4r256_tc, s, Self::cfg((hidden / 16, 1, 1), 256, 0), &mut p);
++            // L4 (B class): the dot products on tensor cores (f16 SiLU table, f32 sums); V2: _tcp, the same bits.
++            let f = if self.hc_pipe { &self.hc_mix_s4r256_tcp } else { &self.hc_mix_s4r256_tc };
++            return Self::go(f, s, Self::cfg((hidden / 16, 1, 1), 256, 0), &mut p);
+         }
+         if self.hc_tile && ntok > HC_TILE_MIN_T && lowrank <= HC_TILE_MAX_R && hidden.is_multiple_of(16) {
+             let cfg = Self::cfg((hidden / 16, ntok.div_ceil(HC_TT), 1), 256, 4 * HC_TT * lowrank);
+@@ -1090,6 +1097,11 @@ impl Qwen4Ops {
+         self.hc_mix_tc_min = m;
+     }
+ 
++    /// V2 (v3.0.487, `ASTRAL_Q4_HC_PIPE`): `astral_q4_hc_mix_s4r256_tcp` for the tensor-core launches of [`Qwen4Ops::hc_mix`].
++    pub fn set_hc_pipe(&mut self, on: bool) {
++        self.hc_pipe = on;
++    }
++
+     /// L1 (v3.0.422): whether the draft runs its attention as [`Qwen4Ops::draft_attn_split`] (`ASTRAL_Q4_DRAFT_ATTN2=1`).
+     pub fn draft_attn2(&self) -> bool {
+         self.draft_attn2
+diff --git a/crates/model/src/qwen4/session.rs b/crates/model/src/qwen4/session.rs
+index c6cdcc9..ac6c9cc 100644
+--- a/crates/model/src/qwen4/session.rs
++++ b/crates/model/src/qwen4/session.rs
+@@ -2570,6 +2570,10 @@ impl Session {
+             gemv.reserve_s8_workspace(ctx, kmax, tmax as u32)?;
+         }
+         gemv.reserve_q6_workspace(w.q6_max);
++        // V2 (v3.0.487, ASTRAL_Q4_HC_PIPE=1 or dz): verify rounds' HC dz projections spread over more blocks (the same bits).
++        if matches!(std::env::var("ASTRAL_Q4_HC_PIPE").as_deref(), Ok("1" | "dz")) {
++            gemv.reserve_bf16_split(ctx)?;
++        }
+         let ops = Ops { gemv, qw: QwenOps::new(&reg)?, q4: Qwen4Ops::new(&reg)? };
+         let z = |n: usize| DeviceBuffer::<f32>::zeroed(ctx, n.max(1));
+         let (h, st, r) = (s.hidden as usize, s.hc.streams as usize, s.hc.lowrank as usize);
+diff --git a/crates/testing/src/selftest.rs b/crates/testing/src/selftest.rs
+index df16fed..5f9bb1d 100644
+--- a/crates/testing/src/selftest.rs
++++ b/crates/testing/src/selftest.rs
+@@ -87,6 +87,7 @@ pub fn run(ctx: &Arc<Context>) -> Result<Vec<CaseResult>> {
+     q4_iq_lb_cases(ctx, &mut out)?;
+     q4_hc_mix_mt_cases(ctx, &mut out)?;
+     q4_hc_mix_tc_cases(ctx, &mut out)?;
++    hc_pipe_cases(ctx, &mut out)?;
+     q4_draft_attn2_cases(ctx, &mut out)?;
+     q4_hc_tile_cases(ctx, &mut out)?;
+     q4_idx_rows_cases(ctx, &mut out)?;
+@@ -392,6 +393,79 @@ fn q4_hc_mix_mt_cases(ctx: &Arc<Context>, out: &mut Vec<CaseResult>) -> Result<(
+     Ok(())
+ }
+ 
++/// V2 (v3.0.487, A class) ASTRAL_Q4_HC_PIPE: `astral_gemv_bf16_mma_sk` against `astral_gemv_bf16_mma` on the HC dz shape (260 rows
++/// of 8192), 256 rows of 8192 and 40 rows of 4096 (a partial block of 16), 1 to 8 tokens, each launch twice (the arrival counters
++/// go back to 0), bit for bit; then `astral_q4_hc_mix_s4r256_tcp` against `astral_q4_hc_mix_s4r256_tc` at 1 to 8 tokens with and
++/// without inject scales, bit for bit.
++fn hc_pipe_cases(ctx: &Arc<Context>, out: &mut Vec<CaseResult>) -> Result<()> {
++    use astral_kernels::qwen4::Qwen4Ops;
++    let reg = KernelRegistry::load(ctx)?;
++    let (g, mut gs) = (Gemv::new(&reg)?, Gemv::new(&reg)?);
++    gs.reserve_bf16_split(ctx)?;
++    let stream = Stream::new(ctx)?;
++    let mut rng = Rng::new(0x0B87);
++    let dx = DeviceBuffer::from_slice(ctx, &rng.vec_f32(8 * 8192, 1.0))?;
++    let bits = |a: &[f32], b: &[f32]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count() + a.len().abs_diff(b.len());
++    let mut dz_diff = 0usize;
++    for (n, k) in [(260usize, 8192usize), (256, 8192), (40, 4096)] {
++        let raw = random_ggml(&mut rng, GemvType::Bf16, 1, n, k);
++        let m = GemvMatrix::upload(ctx, GemvType::Bf16, n as u32, k as u32, 1, &raw, &[], None)?;
++        for t in 1..=8usize {
++            let mut y0 = DeviceBuffer::<f32>::zeroed(ctx, t * n)?;
++            g.launch_bf16_mma(&stream, &m, &dx, k as u32, &mut y0, t as u32)?;
++            stream.synchronize()?;
++            let a = y0.to_vec()?;
++            for _ in 0..2 {
++                let mut y1 = DeviceBuffer::<f32>::zeroed(ctx, t * n)?;
++                gs.launch_bf16_mma(&stream, &m, &dx, k as u32, &mut y1, t as u32)?;
++                stream.synchronize()?;
++                dz_diff += bits(&a, &y1.to_vec()?);
++            }
++        }
++    }
++    out.push(exact(
++        "astral_gemv_bf16_mma_sk",
++        "bf16 n260 / n256 k8192 and n40 k4096, 1 to 8 tokens, twice each: astral_gemv_bf16_mma bit for bit".to_string(),
++        dz_diff == 0,
++        Some(format!("values differing {dz_diff}")),
++    ));
++    let mut q4 = Qwen4Ops::new(&reg)?;
++    q4.set_fast_small(true);
++    q4.set_hc_mix_tc_min(0);
++    let (s, h, r, ds) = (4usize, 2048usize, 256usize, 260usize);
++    let up: Vec<u16> = rng.vec_f32(s * h * r, 0.25).iter().map(|v| (v.to_bits() >> 16) as u16).collect();
++    let du = DeviceBuffer::from_slice(ctx, &up)?;
++    let nb = DeviceBuffer::from_slice(ctx, &rng.vec_f32(8 * s * h, 1.0))?;
++    let dz = DeviceBuffer::from_slice(ctx, &rng.vec_f32(8 * ds, 2.0))?;
++    let mut mix_diff = 0usize;
++    for t in 1..=8usize {
++        for with_inj in [true, false] {
++            let mut res = Vec::new();
++            for pipe in [false, true] {
++                q4.set_hc_pipe(pipe);
++                let (mut inp, mut inj) = (DeviceBuffer::<f32>::zeroed(ctx, t * h)?, DeviceBuffer::<f32>::zeroed(ctx, t * s)?);
++                if with_inj {
++                    q4.hc_mix(&stream, &nb, &dz, ds, &du, r as u32, &mut inp, Some(&mut inj), s as u32, h as u32, t as u32)?;
++                } else {
++                    q4.hc_mix(&stream, &nb, &dz, ds, &du, r as u32, &mut inp, None, s as u32, h as u32, t as u32)?;
++                }
++                stream.synchronize()?;
++                res.push((inp.to_vec()?, inj.to_vec()?));
++            }
++            mix_diff += bits(&res[0].0, &res[1].0) + bits(&res[0].1, &res[1].1);
++        }
++    }
++    q4.set_hc_pipe(false);
++    q4.set_hc_mix_tc_min(8);
++    out.push(exact(
++        "astral_q4_hc_mix_s4r256_tcp",
++        "1 to 8 tokens s4r256, with and without inject scales: astral_q4_hc_mix_s4r256_tc bit for bit".to_string(),
++        mix_diff == 0,
++        Some(format!("values differing {mix_diff}")),
++    ));
++    Ok(())
++}
++
+ /// L4 (v3.0.444, B class) ASTRAL_Q4_HC_MIX_TC: `astral_q4_hc_mix_s4r256_tc` against the per-token `astral_q4_hc_mix_s4r256` at
+ /// 1, 2, 3, 5, 7 and 8 tokens (prefixes of the same 8) on Qwen4's shape: the inject scales bit for bit, the sub-layer inputs within
+ /// a relative rms error of 3e-3 (f16 SiLU table), and each token's inputs the same bits at every width.
+-- 
+2.39.5
