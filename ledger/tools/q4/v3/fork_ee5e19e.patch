@@ -1,0 +1,354 @@
+From ee5e19ee4941c13646da03bf09da01750efadabf Mon Sep 17 00:00:00 2001
+From: lkyprogramer
+Date: Mon, 21 Dec 2026 02:57:59 +0000
+Subject: [PATCH] qwen4: ASTRAL_Q4_IQ_V3 packs the routed-expert IQ3 GEMV
+ blocks by distinct expert, rows and slots per pass as variants (A class)
+
+astral_gemv_iq3_{s,xxs}_dq4_l<L>r<R>p<P>: iq3_grouped_dq3's arithmetic (so the dq kernel's bits); block (x, y) takes the y-th
+distinct expert in slot order (first slots by __match_any_sync per 32-slot half), so live blocks come first and the others
+exit at once. 14 (L, R, P) variants in Gemv::IQ_V3; ASTRAL_Q4_IQ_V3=<gate>,<down>[,<min slots>] picks them in launch_ids_dq,
+default off. iq3_grouped_dq3's per-slot loop moves into iq3_dq3_slots unchanged. Selftest iq_v3_cases: every variant against
+the dq kernel bit for bit (xdiv 8 and 1, gate_up and down shapes, 1 to 8 tokens, first slots in the upper half, clamped id);
+ASTRAL_SELFTEST_ONLY=iq3 runs only the IQ3 expert cases, for a GPU with little free memory.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/kernels-src/cu/gemv.cu  | 72 ++++++++++++++++++++++++--
+ crates/kernels/src/ops.rs      | 74 +++++++++++++++++++++++++++
+ crates/testing/src/selftest.rs | 93 ++++++++++++++++++++++++++++++++++
+ 3 files changed, 236 insertions(+), 3 deletions(-)
+
+diff --git a/crates/kernels-src/cu/gemv.cu b/crates/kernels-src/cu/gemv.cu
+index eb27549..fe24272 100644
+--- a/crates/kernels-src/cu/gemv.cu
++++ b/crates/kernels-src/cu/gemv.cu
+@@ -813,20 +813,34 @@ __device__ __forceinline__ float iq3xxs_unit_h(const u8* p, unsigned ob, unsigne
+     return scale;
+ }
+ 
++template <int F, int L, int R, int P>
++__device__ __forceinline__ void iq3_dq3_slots(const u8* __restrict__ qs, const signed char* __restrict__ xq, const float* __restrict__ xd,
++                                              float* __restrict__ y, unsigned N, unsigned K, u64 mat_qs, unsigned xdiv,
++                                              const float* __restrict__ mat_scale, unsigned e, u64 m);
++
+ // grid (N / (8 (32 / L) R), slots), 256 threads; N % (8 (32 / L) R) == 0, K % 512 == 0, slots <= 64.
+ template <int F, int L, int R, int P>
+ __device__ __forceinline__ void iq3_grouped_dq3(const u8* __restrict__ qs, const signed char* __restrict__ xq, const float* __restrict__ xd,
+                                                  float* __restrict__ y, unsigned N, unsigned K, u64 mat_qs, unsigned xdiv,
+                                                  const int* __restrict__ ids, const float* __restrict__ mat_scale, unsigned n_mats,
+                                                  unsigned slots) {
+-    constexpr int G = 32 / L, T = 32 / L;
+-    const unsigned warp = threadIdx.x >> 5, lane = threadIdx.x & 31u, j = lane % (unsigned)L, grp = lane / (unsigned)L;
++    const unsigned lane = threadIdx.x & 31u;
+     const unsigned s = blockIdx.y, top = n_mats - 1u;
+     const unsigned e = min((unsigned)ids[s], top);
+     const bool in_a = lane < slots && min((unsigned)ids[lane], top) == e;
+     const bool in_b = lane + 32u < slots && min((unsigned)ids[lane + 32u], top) == e;
+-    u64 m = (u64)__ballot_sync(0xffffffffu, in_a) | ((u64)__ballot_sync(0xffffffffu, in_b) << 32);
++    const u64 m = (u64)__ballot_sync(0xffffffffu, in_a) | ((u64)__ballot_sync(0xffffffffu, in_b) << 32);
+     if ((unsigned)(__ffsll((long long)m) - 1) != s) return;
++    iq3_dq3_slots<F, L, R, P>(qs, xq, xd, y, N, K, mat_qs, xdiv, mat_scale, e, m);
++}
++
++// The slots in m (all of expert e) for iq3_grouped_dq3 / iq3_packed_dq4: P per pass, R rows per lane group.
++template <int F, int L, int R, int P>
++__device__ __forceinline__ void iq3_dq3_slots(const u8* __restrict__ qs, const signed char* __restrict__ xq, const float* __restrict__ xd,
++                                              float* __restrict__ y, unsigned N, unsigned K, u64 mat_qs, unsigned xdiv,
++                                              const float* __restrict__ mat_scale, unsigned e, u64 m) {
++    constexpr int G = 32 / L, T = 32 / L;
++    const unsigned warp = threadIdx.x >> 5, lane = threadIdx.x & 31u, j = lane % (unsigned)L, grp = lane / (unsigned)L;
+     const unsigned n0 = (blockIdx.x * (blockDim.x >> 5) + warp) * (unsigned)(G * R) + grp * (unsigned)R;
+     const unsigned bpr = K >> 8, kb = K >> 5, nk = bpr >> 1;
+     const u64 rb = (u64)bpr * IqBlock<F>::B;
+@@ -921,6 +935,58 @@ GEMV_IQ3_DQ3_ENTRY(iq3_xxs, 8, a, 32, 2, 2)
+ GEMV_IQ3_DQ3_ENTRY(iq3_xxs, 8, b, 32, 2, 3)
+ GEMV_IQ3_DQ3_ENTRY(iq3_xxs, 8, c, 8, 1, 2)
+ 
++// V3 (v3.0.488, A class, ASTRAL_Q4_IQ_V3): iq3_grouped_dq3's arithmetic (so astral_gemv_iq3_*_dq's bits) with the blocks packed
++// by distinct expert: block (x, y) takes the y-th distinct expert in slot order, so the live blocks are the grid's first D rows
++// and the rest exit at once. A slot is the first of its expert when no lower slot has it: __match_any_sync inside each 32-slot
++// half, and for the upper half a scan of the lower half's ids. Rows per block 8 (32 / L) R, slots per pass P (Gemv::IQ_V3).
++template <int F, int L, int R, int P>
++__device__ __forceinline__ void iq3_packed_dq4(const u8* __restrict__ qs, const signed char* __restrict__ xq, const float* __restrict__ xd,
++                                               float* __restrict__ y, unsigned N, unsigned K, u64 mat_qs, unsigned xdiv,
++                                               const int* __restrict__ ids, const float* __restrict__ mat_scale, unsigned n_mats,
++                                               unsigned slots) {
++    const unsigned lane = threadIdx.x & 31u, top = n_mats - 1u;
++    // Slots past the launch get ids no expert has (top < 2^31), different per lane.
++    const unsigned ea = lane < slots ? min((unsigned)ids[lane], top) : 0x80000000u + lane;
++    const unsigned eb = lane + 32u < slots ? min((unsigned)ids[lane + 32u], top) : 0x80000040u + lane;
++    const unsigned ma = __match_any_sync(0xffffffffu, ea), mb = __match_any_sync(0xffffffffu, eb);
++    bool low = false;
++#pragma unroll 8
++    for (int i = 0; i < 32; ++i) low |= __shfl_sync(0xffffffffu, ea, i) == eb;
++    const bool fa = lane < slots && (unsigned)(__ffs((int)ma) - 1) == lane;
++    const bool fb = lane + 32u < slots && (unsigned)(__ffs((int)mb) - 1) == lane && !low;
++    u64 f = (u64)__ballot_sync(0xffffffffu, fa) | ((u64)__ballot_sync(0xffffffffu, fb) << 32);
++    if (blockIdx.y >= (unsigned)__popcll(f)) return;
++    for (unsigned i = 0; i < blockIdx.y; ++i) f &= f - 1ull;
++    const unsigned s = (unsigned)(__ffsll((long long)f) - 1);
++    const unsigned e = s < 32u ? __shfl_sync(0xffffffffu, ea, s) : __shfl_sync(0xffffffffu, eb, s - 32u);
++    const u64 m = (u64)__ballot_sync(0xffffffffu, ea == e) | ((u64)__ballot_sync(0xffffffffu, eb == e) << 32);
++    iq3_dq3_slots<F, L, R, P>(qs, xq, xd, y, N, K, mat_qs, xdiv, mat_scale, e, m);
++}
++
++// One entry per (L, R, P) in Gemv::IQ_V3 (ops.rs), for IQ3_S and IQ3_XXS: astral_gemv_iq3_{s,xxs}_dq4_l<L>r<R>p<P>.
++#define GEMV_IQ3_DQ4_ENTRY(T, F, L, R, P)                                                                             \
++    extern "C" __global__ void __launch_bounds__(256, 4) astral_gemv_##T##_dq4_l##L##r##R##p##P(                     \
++        const u8* __restrict__ qs, const signed char* __restrict__ xq, const float* __restrict__ xd, float* __restrict__ y, \
++        unsigned N, unsigned K, u64 mat_qs, unsigned xdiv, const int* __restrict__ ids, const float* __restrict__ mat_scale, \
++        unsigned n_mats, unsigned slots) { PDL_WAIT();                                                             \
++        iq3_packed_dq4<F, L, R, P>(qs, xq, xd, y, N, K, mat_qs, xdiv, ids, mat_scale, n_mats, slots);             \
++    }
++#define GEMV_IQ3_DQ4_ALL(L, R, P) GEMV_IQ3_DQ4_ENTRY(iq3_s, 9, L, R, P) GEMV_IQ3_DQ4_ENTRY(iq3_xxs, 8, L, R, P)
++GEMV_IQ3_DQ4_ALL(32, 2, 2)
++GEMV_IQ3_DQ4_ALL(32, 2, 3)
++GEMV_IQ3_DQ4_ALL(32, 4, 3)
++GEMV_IQ3_DQ4_ALL(32, 2, 4)
++GEMV_IQ3_DQ4_ALL(32, 1, 2)
++GEMV_IQ3_DQ4_ALL(32, 4, 2)
++GEMV_IQ3_DQ4_ALL(16, 2, 2)
++GEMV_IQ3_DQ4_ALL(16, 2, 3)
++GEMV_IQ3_DQ4_ALL(16, 1, 3)
++GEMV_IQ3_DQ4_ALL(16, 1, 2)
++GEMV_IQ3_DQ4_ALL(8, 1, 2)
++GEMV_IQ3_DQ4_ALL(8, 2, 2)
++GEMV_IQ3_DQ4_ALL(8, 1, 3)
++GEMV_IQ3_DQ4_ALL(8, 2, 1)
++
+ // Q4-14b / Q4-14c: astral_gemv_nvfp4's arithmetic for r <= 4 slots (sl) of expert e that share each weight load: per
+ // slot the same lane split, order and reduction, so each output is that kernel's bit for bit.
+ __device__ __forceinline__ void nvfp4_slots4(const u8* __restrict__ wq, const u8* __restrict__ wd, const float* __restrict__ x,
+diff --git a/crates/kernels/src/ops.rs b/crates/kernels/src/ops.rs
+index b7c2a8f..a254cd1 100644
+--- a/crates/kernels/src/ops.rs
++++ b/crates/kernels/src/ops.rs
+@@ -731,6 +731,11 @@ pub struct Gemv {
+     /// [`Gemv::launch_ids_dq`] uses them for IQ3_XXS (`ASTRAL_Q4_IQ_DQ3X=1`).
+     dq3_iq3xxs: [Function; 3],
+     iq_dq3x: bool,
++    /// V3 (v3.0.488, A class): `astral_gemv_iq3_{xxs,s}_dq4_l<L>r<R>p<P>` for each of [`Gemv::IQ_V3`] (the dq bits, blocks packed by
++    /// distinct expert) and, under `ASTRAL_Q4_IQ_V3=<gate>,<down>[,<min slots>]`, the variants [`Gemv::launch_ids_dq`] takes for
++    /// IQ3 matrices with k >= 1024 (gate_up) and k < 1024 (down) at launches of at least min slots (default 2).
++    dq4_iq: Vec<[Function; 2]>,
++    iq_v3: Option<(usize, usize, u32)>,
+     sorted_iq: [Function; 6],
+     moe_sort: bool,
+     /// Q4-14d: `astral_gemm_bf16_tf32`, `astral_moe_mma_items` and which P1 prefill paths are on ([`Gemv::set_p1_prefill`]).
+@@ -1205,6 +1210,12 @@ impl Gemv {
+             iq_dq3: matches!(std::env::var("ASTRAL_Q4_IQ_DQ3").as_deref(), Ok("1")),
+             dq3_iq3xxs: [f("astral_gemv_iq3_xxs_dq3a")?, f("astral_gemv_iq3_xxs_dq3b")?, f("astral_gemv_iq3_xxs_dq3c")?],
+             iq_dq3x: matches!(std::env::var("ASTRAL_Q4_IQ_DQ3X").as_deref(), Ok("1")),
++            dq4_iq: Self::IQ_V3.iter().map(|&(l, r, p)| Ok([f(&format!("astral_gemv_iq3_xxs_dq4_l{l}r{r}p{p}"))?, f(&format!("astral_gemv_iq3_s_dq4_l{l}r{r}p{p}"))?])).collect::<Result<_>>()?,
++            iq_v3: match std::env::var("ASTRAL_Q4_IQ_V3") {
++                Err(_) => None,
++                Ok(v) if v == "0" => None,
++                Ok(v) => Some(Self::parse_iq_v3(&v)?),
++            },
+             sorted_iq: [
+                 f("astral_gemv_iq1_m_sorted")?,
+                 f("astral_gemv_iq2_xxs_sorted")?,
+@@ -1453,6 +1464,38 @@ impl Gemv {
+         self.iq_dq3x = on;
+     }
+ 
++    /// V3 (v3.0.488): (L lanes per row, R rows per lane group, P slots per pass) of each `astral_gemv_iq3_*_dq4_*` kernel; a block
++    /// covers 8 (32 / L) R rows.
++    pub const IQ_V3: [(u32, u32, u32); 14] =
++        [(32, 2, 2), (32, 2, 3), (32, 4, 3), (32, 2, 4), (32, 1, 2), (32, 4, 2), (16, 2, 2), (16, 2, 3), (16, 1, 3), (16, 1, 2), (8, 1, 2), (8, 2, 2), (8, 1, 3), (8, 2, 1)];
++
++    /// `<gate>,<down>[,<min slots>]` with each variant written `l<L>r<R>p<P>` (one of [`Gemv::IQ_V3`]).
++    fn parse_iq_v3(v: &str) -> Result<(usize, usize, u32)> {
++        let bad = || invalid(format!("ASTRAL_Q4_IQ_V3={v} (<gate>,<down>[,<min slots 1 to 64>], variants l<L>r<R>p<P> of Gemv::IQ_V3)"));
++        let find = |s: &str| Self::IQ_V3.iter().position(|&(l, r, p)| format!("l{l}r{r}p{p}") == s);
++        let parts: Vec<&str> = v.split(',').collect();
++        let (g, d) = match parts.as_slice() {
++            [g, d] | [g, d, _] => (find(g).ok_or_else(bad)?, find(d).ok_or_else(bad)?),
++            _ => return Err(bad()),
++        };
++        let min = match parts.get(2) {
++            None => 2,
++            Some(s) => s.parse::<u32>().ok().filter(|m| (1..=64).contains(m)).ok_or_else(bad)?,
++        };
++        Ok((g, d, min))
++    }
++
++    /// V3 (v3.0.488): sets the `ASTRAL_Q4_IQ_V3` choice (variant indices into [`Gemv::IQ_V3`] and the least slot count), or off.
++    pub fn set_iq_v3(&mut self, v: Option<(usize, usize, u32)>) -> Result<()> {
++        if let Some((g, d, _)) = v
++            && (g >= Self::IQ_V3.len() || d >= Self::IQ_V3.len())
++        {
++            return Err(invalid(format!("set_iq_v3: variant {g} / {d} of {}", Self::IQ_V3.len())));
++        }
++        self.iq_v3 = v;
++        Ok(())
++    }
++
+     /// Whether [`Gemv::launch_ids_dq`] takes `m` (an IQ3_XXS / IQ3_S matrix) under [`Gemv::set_iq_dq`].
+     pub fn iq_dq(&self, m: &GemvMatrix) -> bool {
+         self.iq_dq && matches!(m.ty, GemvType::Iq3Xxs | GemvType::Iq3S)
+@@ -3558,6 +3601,22 @@ impl Gemv {
+     /// (`astral_gemv_<iq>_dq`): slot `s` reads quantised row `s / xdiv` of `x` ([`Gemv::quantize`] or a SwiGLU that quantises;
+     /// `x.k == m.k`). Not the bits of [`Gemv::launch_ids`]: the activations' int8 rounding, as the prefill int8 kernels.
+     pub fn launch_ids_dq(&self, stream: &Stream, m: &GemvMatrix, x: &QAct, xdiv: u32, y: &mut impl DevMut<f32>, ids: &impl Dev<i32>) -> Result<()> {
++        self.launch_ids_dq_v(stream, m, x, xdiv, y, ids, None)
++    }
++
++    /// V3 (v3.0.488): [`Gemv::launch_ids_dq`] with the `astral_gemv_iq3_*_dq4` kernel of variant `v` of [`Gemv::IQ_V3`] (tests and
++    /// benches); errors when n is not a multiple of its rows per block or k of 512.
++    #[allow(clippy::too_many_arguments)]
++    pub fn launch_ids_dq4(&self, stream: &Stream, m: &GemvMatrix, x: &QAct, xdiv: u32, y: &mut impl DevMut<f32>, ids: &impl Dev<i32>, v: usize) -> Result<()> {
++        let (l, r, _) = *Self::IQ_V3.get(v).ok_or_else(|| invalid(format!("launch_ids_dq4: variant {v}")))?;
++        if !m.n.is_multiple_of(8 * (32 / l) * r) || !m.k.is_multiple_of(512) {
++            return Err(invalid(format!("launch_ids_dq4: n {} k {} for {} rows a block", m.n, m.k, 8 * (32 / l) * r)));
++        }
++        self.launch_ids_dq_v(stream, m, x, xdiv, y, ids, Some(v))
++    }
++
++    #[allow(clippy::too_many_arguments)]
++    fn launch_ids_dq_v(&self, stream: &Stream, m: &GemvMatrix, x: &QAct, xdiv: u32, y: &mut impl DevMut<f32>, ids: &impl Dev<i32>, force: Option<usize>) -> Result<()> {
+         let slots = ids.dlen() as u32;
+         let fi = match m.ty {
+             GemvType::Iq3Xxs => 0,
+@@ -3589,6 +3648,21 @@ impl Gemv {
+             param(&mut nm),
+             param(&mut sl),
+         ];
++        // V3 (v3.0.488): ASTRAL_Q4_IQ_V3 (or a forced variant) takes the packed dq4 kernel where n divides into its blocks.
++        let v4 = force.or(match self.iq_v3 {
++            Some((g, d, min)) if slots >= min && m.k.is_multiple_of(512) => Some(if m.k >= 1024 { g } else { d }),
++            _ => None,
++        });
++        if let Some(v) = v4 {
++            let (l, r, _) = Self::IQ_V3[v];
++            let rows = 8 * (32 / l) * r;
++            if m.n.is_multiple_of(rows) && m.k.is_multiple_of(512) {
++                let cfg = LaunchConfig { grid: (m.n / rows, slots, 1), block: (256, 1, 1), shared_mem_bytes: 0 };
++                // SAFETY: params match GEMV_IQ3_DQ4_ENTRY in gemv.cu (the GEMV_IQ_DQ_ENTRY list); n % rows == 0 and k % 512 == 0 as
++                // for the dq3 kernels below, slots <= 64 (the two 32-slot halves), device ids clamped to n_mats - 1 in the kernel.
++                return unsafe { self.dq4_iq[v][fi].launch(cfg, stream, &mut params) };
++            }
++        }
+         // L4 (v3.0.436): IQ3_S under ASTRAL_Q4_IQ_DQ3, by window 41: gate_up-like (k >= 1024) a at 9..=32 slots, b above, the dq
+         // kernel up to 8; down-like (k < 1024) a at 9..=16 slots, c otherwise. a / b: 16 rows a block, c: 32 (n must divide).
+         // L4 (v3.0.441): IQ3_XXS under ASTRAL_Q4_IQ_DQ3X with the same choice.
+diff --git a/crates/testing/src/selftest.rs b/crates/testing/src/selftest.rs
+index df16fed..0ce26a5 100644
+--- a/crates/testing/src/selftest.rs
++++ b/crates/testing/src/selftest.rs
+@@ -37,6 +37,12 @@ fn exact(kernel: &'static str, case: String, pass: bool, info: Option<String>) -
+ 
+ pub fn run(ctx: &Arc<Context>) -> Result<Vec<CaseResult>> {
+     let mut out = Vec::new();
++    // V3 (v3.0.488): ASTRAL_SELFTEST_ONLY=iq3 runs only the IQ3 expert GEMV cases (dq / dq3 / dq4), for a GPU with little free memory.
++    if matches!(std::env::var("ASTRAL_SELFTEST_ONLY").as_deref(), Ok("iq3")) {
++        q4_iq_group_cases(ctx, &mut out)?;
++        iq_v3_cases(ctx, &mut out)?;
++        return Ok(out);
++    }
+     rmsnorm_cases(ctx, &mut out)?;
+     backend_cases(ctx, &mut out)?;
+     arena_cases(ctx, &mut out)?;
+@@ -82,6 +88,7 @@ pub fn run(ctx: &Arc<Context>) -> Result<Vec<CaseResult>> {
+     q4_p1_cases(ctx, &mut out)?;
+     q4_iq_cases(ctx, &mut out)?;
+     q4_iq_group_cases(ctx, &mut out)?;
++    iq_v3_cases(ctx, &mut out)?;
+     q4_iq_mma_cases(ctx, &mut out)?;
+     q4_iq_s8_cases(ctx, &mut out)?;
+     q4_iq_lb_cases(ctx, &mut out)?;
+@@ -4078,6 +4085,92 @@ fn q4_iq_group_cases(ctx: &Arc<Context>, out: &mut Vec<CaseResult>) -> Result<()
+     Ok(())
+ }
+ 
++/// V3 (v3.0.488, A class): every `astral_gemv_iq3_{s,xxs}_dq4_*` variant of [`Gemv::IQ_V3`] (blocks packed by distinct expert)
++/// against `astral_gemv_iq3_*_dq`, bit for bit, at 1 to 8 tokens on the gate_up (1024 x 2048) and down (2048 x 512) shapes of 40
++/// experts, xdiv 8 (token rows) and 1 (slot rows): one expert in every token, random top 8, and first slots in the upper 32-slot
++/// half with an out-of-range id; plus `ASTRAL_Q4_IQ_V3`'s dispatch through [`Gemv::launch_ids_dq`].
++fn iq_v3_cases(ctx: &Arc<Context>, out: &mut Vec<CaseResult>) -> Result<()> {
++    let reg = KernelRegistry::load(ctx)?;
++    let mut gd = Gemv::new(&reg)?;
++    gd.set_iq_dq(true);
++    gd.set_iq_dq3(false);
++    gd.set_iq_dq3x(false);
++    gd.set_iq_v3(None)?;
++    let mut gv = Gemv::new(&reg)?;
++    gv.set_iq_dq(true);
++    gv.set_iq_v3(Some((1, 11, 2)))?;
++    let stream = Stream::new(ctx)?;
++    let mut rng = Rng::new(0x488);
++    let mats = 40usize;
++    let top8 = |rng: &mut Rng| -> Vec<i32> {
++        let mut v: Vec<i32> = Vec::with_capacity(8);
++        while v.len() < 8 {
++            let e = (rng.next_u64() % mats as u64) as i32;
++            if !v.contains(&e) {
++                v.push(e);
++            }
++        }
++        v
++    };
++    for ty in [GemvType::Iq3S, GemvType::Iq3Xxs] {
++        for (n, k) in [(1024usize, 2048usize), (2048, 512)] {
++            let raw = random_ggml(&mut rng, ty, mats, n, k);
++            let scales: Vec<f32> = (0..mats).map(|e| 0.5 + 0.125 * e as f32).collect();
++            let m = GemvMatrix::upload(ctx, ty, n as u32, k as u32, mats as u32, &raw, &[], Some(&scales))?;
++            for t in [1usize, 2, 3, 4, 5, 8] {
++                let mut pats: Vec<(&str, Vec<i32>)> = vec![("expert 0 in every token", (0..t * 8).map(|s| if s % 8 == 0 { 0 } else { 1 + ((s % 8 - 1 + s / 8) % (mats - 1)) as i32 }).collect())];
++                pats.push(("random top 8", (0..t).flat_map(|_| top8(&mut rng)).collect()));
++                if t >= 5 {
++                    let mut ids: Vec<i32> = (0..32).collect();
++                    ids.extend(32..40);
++                    for _ in 5..t {
++                        ids.extend(top8(&mut rng));
++                    }
++                    ids[t * 8 - 1] = 1000;
++                    pats.push(("first slots in the upper half, id 1000 clamped", ids));
++                }
++                for (pat, ids) in pats {
++                    let slots = ids.len();
++                    let xt = rng.vec_f32(t * k, 1.0);
++                    let rep: Vec<f32> = (0..slots).flat_map(|sl| xt[(sl / 8) * k..(sl / 8 + 1) * k].iter().copied()).collect();
++                    let (dt, dr) = (DeviceBuffer::from_slice(ctx, &xt)?, DeviceBuffer::from_slice(ctx, &rep)?);
++                    let dids = DeviceBuffer::from_slice(ctx, &ids)?;
++                    let (mut qt, mut qr) = (QAct::new(ctx, k as u32, t as u32)?, QAct::new(ctx, k as u32, slots as u32)?);
++                    gd.quantize(&stream, &dt, k as u32, t as u32, &mut qt)?;
++                    gd.quantize(&stream, &dr, k as u32, slots as u32, &mut qr)?;
++                    let (mut r8, mut r1) = (DeviceBuffer::<f32>::zeroed(ctx, slots * n)?, DeviceBuffer::<f32>::zeroed(ctx, slots * n)?);
++                    gd.launch_ids_dq(&stream, &m, &qt, 8, &mut r8, &dids)?;
++                    gd.launch_ids_dq(&stream, &m, &qr, 1, &mut r1, &dids)?;
++                    stream.synchronize()?;
++                    let (want8, want1) = (r8.to_vec()?, r1.to_vec()?);
++                    let (mut checked, mut same) = (0usize, true);
++                    for (v, &(l, r, _)) in Gemv::IQ_V3.iter().enumerate() {
++                        if n % (8 * (32 / l as usize) * r as usize) != 0 {
++                            continue;
++                        }
++                        let (mut y8, mut y1) = (DeviceBuffer::<f32>::from_slice(ctx, &vec![f32::NAN; slots * n])?, DeviceBuffer::<f32>::from_slice(ctx, &vec![f32::NAN; slots * n])?);
++                        gd.launch_ids_dq4(&stream, &m, &qt, 8, &mut y8, &dids, v)?;
++                        gd.launch_ids_dq4(&stream, &m, &qr, 1, &mut y1, &dids, v)?;
++                        stream.synchronize()?;
++                        let (g8, g1) = (y8.to_vec()?, y1.to_vec()?);
++                        same &= want8.iter().zip(&g8).chain(want1.iter().zip(&g1)).all(|(p, q)| p.to_bits() == q.to_bits());
++                        checked += 1;
++                    }
++                    let mut yv = DeviceBuffer::<f32>::from_slice(ctx, &vec![f32::NAN; slots * n])?;
++                    gv.launch_ids_dq(&stream, &m, &qt, 8, &mut yv, &dids)?;
++                    stream.synchronize()?;
++                    let gvv = yv.to_vec()?;
++                    let same_env = want8.iter().zip(&gvv).all(|(p, q)| p.to_bits() == q.to_bits());
++                    let nonzero = want8.iter().filter(|v| **v != 0.0).count();
++                    let case = format!("{ty:?} n{n} k{k} {t} tokens ({slots} slots), {pat}: {checked} dq4 variants (xdiv 8 and 1) and the ASTRAL_Q4_IQ_V3 dispatch == dq, bit for bit");
++                    out.push(exact("astral_gemv_iq3 dq4", case, same && same_env && checked >= 10 && nonzero > want8.len() / 2, Some(format!("{nonzero} of {} outputs nonzero", want8.len()))));
++                }
++            }
++        }
++    }
++    Ok(())
++}
++
+ /// Q4-10a: a launch-invariant [`Gemv`] gives each of 128 tokens the same output bits in one launch of 128 as in
+ /// 128 launches of one, on a BF16 matrix short enough (the Qwen4 GDN a / b projection) for the block-per-row
+ /// kernel at one token. The default Gemv runs the same work for the info line: its differing outputs show that
+-- 
+2.39.5

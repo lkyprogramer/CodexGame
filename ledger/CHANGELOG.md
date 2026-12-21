@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.488 · 2026-12-21
+
+- Qwen4 V3（路由专家 IQ3 kernel）完成 selftest 和微基准，按停止规则结束。回执：[q4_v3_20261221](tools/q4/results/q4_v3_20261221/README.md)。
+  - [事实] fork `ee5e19e`（本地分支 q4-v3，未推送，默认关）新增按不同专家紧凑排布的 `astral_gemv_iq3_*_dq4`，14 组变体，全部和 dq 逐位一致（`ASTRAL_SELFTEST_ONLY=iq3`，248/248）。但它更慢，T8 的 down 从 18.63 µs 涨到 25.29 µs，放弃。
+  - [事实] 原版 dq3 网格换 (L,R,P)：iq3_s down 每次调用省 1.2–1.6 µs，gate_up 没有收益。按宽度加权，kernel 时间之和每轮只省 0.066 ms，低于 0.1 ms；其中 IQ3_XXS 部分在 HX49 上过 server 门时没有收益。
+  - [事实] 生产占用 23.1 GB 显存，只剩 993 MiB，完整 selftest 跑不了，bench 改为只放一份权重。
+  - 生产未停，driver guard 未变。
+  - 新增 `tools/q4/v3/`。
+
 ## v3.0.487 · 2026-12-21
 
 - Qwen4 V2 阶段 0、1 完成，按停止规则结束 V2。回执：[q4_v2_20261221](tools/q4/results/q4_v2_20261221/README.md)。
