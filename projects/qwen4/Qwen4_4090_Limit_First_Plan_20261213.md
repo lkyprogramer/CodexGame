@@ -232,6 +232,8 @@
 
 **v3.0.488：V3 路由专家 kernel，按停止规则结束（[回执](../../ledger/tools/q4/results/q4_v3_20261221/README.md)）：** 紧凑排布的 dq4 逐位一致但更慢。原版 dq3 网格换 (L,R,P) 只有 iq3_s down 每次调用省 1.2–1.6 µs，按 pi 宽度加权，kernel 时间之和每轮最多省 0.066 ms，而且路由专家和共享专家并行，跨度只会更少。V2 和 V3 都不再继续；复盘文档顺序里下一项是 S4。
 
+**v3.0.489：S4 第一步，测量每轮 host 往返，过线（[回执](../../ledger/tools/q4/results/q4_s4_20261221/README.md)）：** 往返集中在 verify 后的采样阶段（`cand_rows`），每轮 364.5 µs，其中 `sample_cand` kernel 占 138.9 µs。这个 kernel 每行只用一个 block，带 top_k 时 host 二分要重试，47.5% 的轮次 launch 3 次；每行候选还要单独拷一次。下一步做 S4-a：一次多 block 的 launch，在设备上求 top_k 阈值，一次拷回。预计每轮省 0.25–0.30 ms（3–4%），按预登记的 server 门验收。
+
 **v3.0.470：极限差距复核与诊断方案（[方案](Qwen4_4090_极限差距复核与诊断方案_20261218.md)、[回执](../../ledger/tools/q4/results/q4_limit_gap_20261218/README.md)）：**
 - **锚点更正**：本方案 §2 的每步 3.23 GB 早于 hybrid head 和六位稠密。按当前格式重跑后，每步权重为 2.666 GB，下限 8K 2.985 ms、204,800 3.251 ms。服务路径 plain 为 4.29–4.39 / 4.85 ms，带宽效率 67–70%。窗口 63 的 4.95 / 5.42 ms 含工具开销。
 - **外部对照**：NInfer 系在相近字节上自报约 80%，Seppia 的 prefill 自报是我们的 1.4 倍。没有到硬件极限，差距在 kernel 效率。

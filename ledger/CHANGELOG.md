@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.489 · 2026-12-21
+
+- Qwen4 S4 第一步：测量每轮的 host 往返。超过 0.1 ms 的停止线，S4 进入写代码阶段，改动对象定为采样阶段。回执：[q4_s4_20261221](tools/q4/results/q4_s4_20261221/README.md)。
+  - [事实] 在 nsys 30 s 窗口里，verify 之后的采样阶段（`cand_rows`）每轮平均 364.5 µs，其中 `astral_q4_sample_cand` kernel 占 138.9 µs，拷贝 14.4 µs，host 同步、逐行拷贝和二分约占 211 µs。
+  - [事实] 47.5% 的轮次要 launch 3 次。原因是默认采样带 top_k，候选超过 4096 个时由 host 二分重试。这个 kernel 每行只用一个 block，每次 launch 67.5 µs。每轮平均 7.2 次 D2H。
+  - [推断] 改成一次多 block 的 launch、在设备上求 top_k 阈值、一次拷回，预计每轮省 0.25–0.30 ms，即 3–4%。
+  - [事实] A 臂（不挂 profiler）每轮 7,974 µs，nsys 本身多出 4.4%。102 个回放请求在 A、B 两臂输出相同。整段 trace 导入时 nsys 2023.3 报 “Wrong event order”，改为截取 30 s 窗口。
+  - 生产停了两次，共约 15 分钟。重启后空闲显存从 993 MiB 回到 4,335 MiB。driver guard 未变。
+  - 新增 `tools/q4/s4/`。
+
 ## v3.0.488 · 2026-12-21
 
 - Qwen4 V3（路由专家 IQ3 kernel）完成 selftest 和微基准，按停止规则结束。回执：[q4_v3_20261221](tools/q4/results/q4_v3_20261221/README.md)。
