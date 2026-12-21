@@ -4,6 +4,8 @@ Inkling-2-Mini 在单张 4090 上的自有引擎（Astral fork）研究：实验
 
 | 日期 | 文档 | 内容 |
 |---|---|---|
+| 2026-12-21 | [Inkling_4090_Native_Loop_Model_and_Engine_Deep_Research_20261221.md](Inkling_4090_Native_Loop_Model_and_Engine_Deep_Research_20261221.md) | Inkling 原生循环推理模型与 4090 引擎深度调研及演进方案（含 `Inkling-2-Mini-Base` 与语料库交叉核查） |
+| 2026-12-20 | [../qwen4/Qwen4_Inkling_4090_Raschka_Review_20261220/](../qwen4/Qwen4_Inkling_4090_Raschka_Review_20261220/) | Raschka 综述对照：Inkling / Qwen4 / Loop 推理引擎深度复盘与演进反馈 （2 个文件） |
 | 2026-12-12 | [Inkling_2_Mini_Base_Exploration_20261212/](Inkling_2_Mini_Base_Exploration_20261212/) | Inkling 2 Mini Base 后续探索方案 （4 个文件） |
 | 2026-12-04 | [Inkling_4090_Loop_Joint_Optimization_Exploration_Plan_20261204.md](Inkling_4090_Loop_Joint_Optimization_Exploration_Plan_20261204.md) | Inkling-4090 循环模型联合优化体系 |
 | 2026-12-02 | [Inkling_4090_State_Kernel_and_Diffusion_Followup_20261202.md](Inkling_4090_State_Kernel_and_Diffusion_Followup_20261202.md) | 单张 RTX 4090 上的状态提交、4-bit KV 与块扩散探索方案 |

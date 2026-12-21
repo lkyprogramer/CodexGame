@@ -6,6 +6,7 @@ Qwen4-35B-A3B 接入 Astral fork 引擎（[lkyprogramer/inkling-4090-engine](htt
 
 | 日期 | 文档 | 内容 |
 |---|---|---|
+| 2026-12-20 | [Qwen4_Inkling_4090_Raschka_Review_20261220/](Qwen4_Inkling_4090_Raschka_Review_20261220/) | Raschka 综述对照：Inkling / Qwen4 / Loop 推理引擎深度复盘与演进反馈 （2 个文件） |
 | 2026-12-18 | [Qwen4_4090_极限差距复核与诊断方案_20261218.md](Qwen4_4090_极限差距复核与诊断方案_20261218.md) | Qwen4 × RTX 4090：离硬件极限还差多少，下一步怎么查 |
 | 2026-12-18 | [Astral_Qwen4_4090_多会话并发调研_20261218.md](Astral_Qwen4_4090_多会话并发调研_20261218.md) | 单张 RTX 4090：Qwen4 多会话并发与吞吐平衡点 |
 | 2026-12-17 | [Qwen4_多会话KV分层与调度方案_20261217.md](Qwen4_多会话KV分层与调度方案_20261217.md) | Qwen4 多会话：KV 分层停放与调度方案（2026-12-17） |

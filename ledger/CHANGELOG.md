@@ -1,5 +1,14 @@
 # 版本变更
 
+## v3.0.486 · 2026-12-21
+
+- 归档两份只读调研与复盘文档（无 GPU 实验，未修改引擎代码与 4090 运行状态）：
+  - Raschka 综述对照与推理引擎深度复盘：`projects/qwen4/Qwen4_Inkling_4090_Raschka_Review_20261220/`（含原文归档与核实修订报告）。按 Mac Pi `xhigh` 每成功任务总耗时、单流 decode、单次冷预填与多会话排队分离计量，明确 Qwen4 后续顺序（V2 → V3 → S4）、Loop Qwen4 现有控制器停线边界及验收合同。
+  - 原生 Inkling 循环推理模型与 4090 引擎深度调研：`projects/inkling/Inkling_4090_Native_Loop_Model_and_Engine_Deep_Research_20261221.md`。交叉核查 `Inkling-2-Mini-Base` / `Inkling-2-Mini` / `TML-d24-varloop-research` 三套权重、`inkling-4090-engine @ 45822e93`、台账回执与研究语料库：
+    - [事实] 梳理 Prelude 重启、99.7% 步 $\cos(d_{21}, d_{32}) < 0$（[T58](tools/t58/results/20261204T062834Z/verdict.txt)）、48 路独立 `shortconv`、`NoPE + unit-RMS V + 1024 rel_bias` 与已证伪禁区；`Base` 相对 `Mini` 的 144 个循环控制器矩阵相对 Frobenius 差中位数为 54.95%，4090 未下载 `Base`。
+    - [推断] 引擎 `N0 / N1` 优先项为服务层状态化改造（消除每请求 `s.reset()`，补 `3.66 MiB` `conv` 轮中 `EOS` 回滚、双层驻留、VMM 按需映射与 `thinking_budget` 收口）、投机 `ntok=2..8` 多行 NVFP4 Tensor Core 迁移，以及只读 `1024` SWA 环解锁 `tmax=4096`（[K22-T](tools/k22/results/ts0_20261205T005625Z/report.txt)）；模型 `N2` 候选（`A4` [R17](tools/r17/results/20261204T052532Z-kl/verdict.txt) + `R=4`、离卡 `C32` 控制器蒸馏配对 R2 草稿、SM89 `EXLR8 tr3` 混合包、超长/并发 `SRFT + LoopKV`）均设定独立身份与最便宜证伪门。
+  - 更新索引：`projects/qwen4/README.md`、`projects/inkling/README.md`。
+
 ## v3.0.485 · 2026-12-20
 
 - Qwen4 引擎处理格式错误的工具调用：解析不了的调用不再让请求以 `invalid_tool_call` 失败，而是带原文交给客户端，由客户端把错误回给模型重写。**已上线**，fork `11f28ca`。回执：[q4_rawcall_deploy_20261220](tools/q4/results/q4_rawcall_deploy_20261220/README.md)。
