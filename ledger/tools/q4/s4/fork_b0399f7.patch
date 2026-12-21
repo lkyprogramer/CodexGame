@@ -1,0 +1,504 @@
+From b0399f788fabeb86f0b7863e5d3a666f13039f65 Mon Sep 17 00:00:00 2001
+From: lkyprogramer
+Date: Mon, 21 Dec 2026 03:56:02 +0000
+Subject: [PATCH] qwen4: ASTRAL_Q4_SAMPLE_SEL finds the sampling candidates and
+ the top_k narrowing on the device in one host round trip (S4-a)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/kernels-src/cu/qwen4.cu    | 225 ++++++++++++++++++++++++++++++
+ crates/kernels/src/qwen4.rs       |  44 ++++++
+ crates/model/src/qwen4/session.rs |  42 ++++++
+ crates/testing/src/selftest.rs    |  83 +++++++++++
+ 4 files changed, 394 insertions(+)
+
+diff --git a/crates/kernels-src/cu/qwen4.cu b/crates/kernels-src/cu/qwen4.cu
+index 21e45f9..0d35d0b 100644
+--- a/crates/kernels-src/cu/qwen4.cu
++++ b/crates/kernels-src/cu/qwen4.cu
+@@ -4273,6 +4273,231 @@ extern "C" __global__ void __launch_bounds__(1024) astral_q4_sample_cand(const f
+     if (threadIdx.x == 0) { out[2u * r] = __float_as_uint(m); out[2u * r + 1u] = cnt; }
+ }
+ 
++// S4-a (opt-in ASTRAL_Q4_SAMPLE_SEL=1): what astral_q4_sample_cand and the host's top_k bisection in Session::cand_rows give,
++// in one host round trip. Grid (B, R), 256 threads: block b of row r reads chunk b (of ceil(n / B)) of row r. One span and one
++// k for every row. Scratch sel (u32): pmax[R][B] (partial maxima), pcnt[R][B] (finite logits >= lo = m - span), pcnt2[R][B]
++// (finite logits >= the row's threshold), hist[R][4][256] (radix histograms of the ordered keys of the finite logits >= lo,
++// a byte per pass from the top) and st[R][4][4] (st[r][j - 1] = {key prefix of j bytes, rank left} after selection j;
++// st[r][3] = {m bits, threshold bits, more than C}). A row with more than C logits in its span and 0 < k <= C keeps every
++// finite logit >= its k-th largest (they lie in the span); other rows keep the span (lo, as astral_q4_sample_cand). The host
++// orders candidates by (logit, index) and keeps top_k, so this gives the bisection's distribution: both sets hold every
++// logit at or above the k-th largest. out: R heads {m bits (-inf when none), count (~0 when more than C: the host reads the
++// row whole), offset}, then the rows' {index, logit bits} pairs in row order from out + 3R, unordered within a row.
++__device__ __forceinline__ unsigned sel_key(float v) {
++    const unsigned u = __float_as_uint(v);
++    return u ^ ((u >> 31) ? 0xffffffffu : 0x80000000u);
++}
++__device__ __forceinline__ float sel_unkey(unsigned k) { return __uint_as_float(k ^ ((k >> 31) ? 0x80000000u : 0xffffffffu)); }
++struct SelRow {
++    const float* l;
++    unsigned lo, hi;
++    unsigned *pmax, *pcnt, *pcnt2, *hist, *st;
++};
++__device__ __forceinline__ SelRow sel_row(const float* x, unsigned n, unsigned stride, unsigned* sel, unsigned r) {
++    const unsigned b = blockIdx.x, B = gridDim.x, R = gridDim.y;
++    const unsigned chunk = (n + B - 1u) / B;
++    SelRow s;
++    s.l = x + (u64)r * stride;
++    s.lo = min(b * chunk, n);
++    s.hi = min(s.lo + chunk, n);
++    s.pmax = sel + (u64)r * B;
++    s.pcnt = sel + (u64)R * B + (u64)r * B;
++    s.pcnt2 = sel + 2ull * R * B + (u64)r * B;
++    s.hist = sel + 3ull * R * B + 1024ull * r;
++    s.st = sel + 3ull * R * B + 1024ull * R + 16ull * r;
++    return s;
++}
++// Block reductions (blockDim.x = 256); every thread gets the result.
++__device__ float sel_max_all(float m, float* sv) {
++    for (int o = 16; o > 0; o >>= 1) m = fmaxf(m, __shfl_xor_sync(0xffffffffu, m, o));
++    __syncthreads();
++    if ((threadIdx.x & 31u) == 0) sv[threadIdx.x >> 5] = m;
++    __syncthreads();
++    m = sv[0];
++    for (unsigned w = 1; w < (blockDim.x >> 5); w++) m = fmaxf(m, sv[w]);
++    return m;
++}
++__device__ unsigned sel_sum_all(unsigned s, unsigned* su) {
++    for (int o = 16; o > 0; o >>= 1) s += __shfl_xor_sync(0xffffffffu, s, o);
++    __syncthreads();
++    if ((threadIdx.x & 31u) == 0) su[threadIdx.x >> 5] = s;
++    __syncthreads();
++    s = 0;
++    for (unsigned w = 0; w < (blockDim.x >> 5); w++) s += su[w];
++    return s;
++}
++// The row's largest finite logit from its B partials, and the sum of the first nb of B unsigned partials.
++__device__ float sel_rowmax(const unsigned* pmax, unsigned B, float* sv) {
++    float m = -INFINITY;
++    for (unsigned i = threadIdx.x; i < B; i += blockDim.x) m = fmaxf(m, __uint_as_float(pmax[i]));
++    return sel_max_all(m, sv);
++}
++__device__ unsigned sel_psum(const unsigned* p, unsigned nb, unsigned* su) {
++    unsigned s = 0;
++    for (unsigned i = threadIdx.x; i < nb; i += blockDim.x) s += p[i];
++    return sel_sum_all(s, su);
++}
++// One radix step over a 256-bin histogram (blockDim.x = 256): the bin d holding the krem-th largest key (counting from the top
++// bin) and the rank left within it. Every thread gets both.
++__device__ void sel_digit(const unsigned* h, unsigned krem, unsigned* su, unsigned& d, unsigned& left) {
++    __shared__ unsigned pick[2];
++    const unsigned t = threadIdx.x, lane = t & 31u, w = t >> 5;
++    const unsigned c = h[255u - t];
++    unsigned inc = c;
++    for (int o = 1; o < 32; o <<= 1) {
++        const unsigned y = __shfl_up_sync(0xffffffffu, inc, o);
++        if (lane >= (unsigned)o) inc += y;
++    }
++    __syncthreads();
++    if (lane == 31u) su[w] = inc;
++    __syncthreads();
++    for (unsigned i = 0; i < w; i++) inc += su[i];
++    const unsigned exc = inc - c;
++    if (exc < krem && krem <= inc) { pick[0] = 255u - t; pick[1] = krem - exc; }
++    __syncthreads();
++    d = pick[0];
++    left = pick[1];
++}
++__device__ __forceinline__ bool sel_narrow(unsigned total, unsigned C, unsigned k) { return total > C && k > 0u && k <= C; }
++
++extern "C" __global__ void __launch_bounds__(256) astral_q4_sel_max(const float* __restrict__ x, unsigned n, unsigned stride, unsigned* __restrict__ sel) { PDL_WAIT();
++    __shared__ float sv[8];
++    const SelRow s = sel_row(x, n, stride, sel, blockIdx.y);
++    for (unsigned i = blockIdx.x * blockDim.x + threadIdx.x; i < 1024u; i += gridDim.x * blockDim.x) s.hist[i] = 0u;
++    float m = -INFINITY;
++    for (unsigned i = s.lo + threadIdx.x; i < s.hi; i += blockDim.x) {
++        const float v = s.l[i];
++        if (isfinite(v)) m = fmaxf(m, v);
++    }
++    m = sel_max_all(m, sv);
++    if (threadIdx.x == 0) s.pmax[blockIdx.x] = __float_as_uint(m);
++}
++
++// pcnt, and the histogram of the top byte of the keys of the finite logits >= lo.
++extern "C" __global__ void __launch_bounds__(256) astral_q4_sel_count(const float* __restrict__ x, unsigned n, unsigned stride, float span, unsigned* __restrict__ sel) { PDL_WAIT();
++    __shared__ float sv[8];
++    __shared__ unsigned su[8];
++    __shared__ unsigned h[256];
++    const SelRow s = sel_row(x, n, stride, sel, blockIdx.y);
++    const float m = sel_rowmax(s.pmax, gridDim.x, sv);
++    h[threadIdx.x] = 0u;
++    __syncthreads();
++    unsigned c = 0;
++    if (m != -INFINITY) {
++        const float lo = m - span;
++        for (unsigned i = s.lo + threadIdx.x; i < s.hi; i += blockDim.x) {
++            const float v = s.l[i];
++            if (isfinite(v) && v >= lo) {
++                c++;
++                atomicAdd(&h[sel_key(v) >> 24], 1u);
++            }
++        }
++    }
++    c = sel_sum_all(c, su);
++    if (threadIdx.x == 0) s.pcnt[blockIdx.x] = c;
++    if (h[threadIdx.x]) atomicAdd(&s.hist[threadIdx.x], h[threadIdx.x]);
++}
++
++// Pass p (1..3) of a narrowed row: selects byte p - 1 of the k-th largest key from hist[p - 1], then counts byte p of the keys
++// that share the p bytes chosen so far.
++extern "C" __global__ void __launch_bounds__(256) astral_q4_sel_pass(const float* __restrict__ x, unsigned n, unsigned stride, float span, unsigned C,
++                                                                   unsigned k, unsigned p, unsigned* __restrict__ sel) { PDL_WAIT();
++    __shared__ float sv[8];
++    __shared__ unsigned su[8];
++    __shared__ unsigned h[256];
++    const SelRow s = sel_row(x, n, stride, sel, blockIdx.y);
++    const float m = sel_rowmax(s.pmax, gridDim.x, sv);
++    if (m == -INFINITY) return;
++    if (!sel_narrow(sel_psum(s.pcnt, gridDim.x, su), C, k)) return;
++    unsigned prefix = p == 1u ? 0u : s.st[4u * (p - 2u)], krem = p == 1u ? k : s.st[4u * (p - 2u) + 1u], d, left;
++    sel_digit(s.hist + 256u * (p - 1u), krem, su, d, left);
++    prefix = (prefix << 8) | d;
++    if (blockIdx.x == 0 && threadIdx.x == 0) {
++        s.st[4u * (p - 1u)] = prefix;
++        s.st[4u * (p - 1u) + 1u] = left;
++    }
++    h[threadIdx.x] = 0u;
++    __syncthreads();
++    const float lo = m - span;
++    const unsigned sh = 24u - 8u * p;
++    for (unsigned i = s.lo + threadIdx.x; i < s.hi; i += blockDim.x) {
++        const float v = s.l[i];
++        if (isfinite(v) && v >= lo) {
++            const unsigned key = sel_key(v);
++            if ((key >> (sh + 8u)) == prefix) atomicAdd(&h[(key >> sh) & 255u], 1u);
++        }
++    }
++    __syncthreads();
++    if (h[threadIdx.x]) atomicAdd(&s.hist[256u * p + threadIdx.x], h[threadIdx.x]);
++}
++
++// The row's threshold (its k-th largest logit for a narrowed row, else lo) and pcnt2; block 0 records them in st[r][3].
++extern "C" __global__ void __launch_bounds__(256) astral_q4_sel_thresh(const float* __restrict__ x, unsigned n, unsigned stride, float span, unsigned C,
++                                                                     unsigned k, unsigned* __restrict__ sel) { PDL_WAIT();
++    __shared__ float sv[8];
++    __shared__ unsigned su[8];
++    const SelRow s = sel_row(x, n, stride, sel, blockIdx.y);
++    const float m = sel_rowmax(s.pmax, gridDim.x, sv);
++    const unsigned total = sel_psum(s.pcnt, gridDim.x, su);
++    const bool narrow = m != -INFINITY && sel_narrow(total, C, k);
++    const bool over = m != -INFINITY && total > C && !narrow;
++    float th = m - span;
++    if (narrow) {
++        unsigned d, left;
++        sel_digit(s.hist + 768u, s.st[9], su, d, left);
++        th = sel_unkey((s.st[8] << 8) | d);
++    }
++    unsigned c = 0;
++    if (m != -INFINITY && !over)
++        for (unsigned i = s.lo + threadIdx.x; i < s.hi; i += blockDim.x) {
++            const float v = s.l[i];
++            if (isfinite(v) && v >= th) c++;
++        }
++    c = sel_sum_all(c, su);
++    if (threadIdx.x == 0) s.pcnt2[blockIdx.x] = c;
++    if (blockIdx.x == 0 && threadIdx.x == 0) {
++        s.st[12] = __float_as_uint(m);
++        s.st[13] = __float_as_uint(th);
++        s.st[14] = over ? 1u : 0u;
++    }
++}
++
++// The heads and the candidates: row r's pairs start after the rows before it that are not over C.
++extern "C" __global__ void __launch_bounds__(256) astral_q4_sel_emit(const float* __restrict__ x, unsigned n, unsigned stride, unsigned C,
++                                                                   unsigned* __restrict__ sel, unsigned* __restrict__ out) { PDL_WAIT();
++    __shared__ unsigned su[8];
++    __shared__ unsigned cnt;
++    const unsigned r = blockIdx.y, R = gridDim.y, B = gridDim.x;
++    unsigned base = 0;
++    for (unsigned q = 0; q < r; q++) {
++        const SelRow o = sel_row(x, n, stride, sel, q);
++        const unsigned nq = sel_psum(o.pcnt2, B, su);
++        if (o.st[14] == 0u && nq <= C) base += nq;
++    }
++    const SelRow s = sel_row(x, n, stride, sel, r);
++    const unsigned nr = sel_psum(s.pcnt2, B, su);
++    const bool over = s.st[14] != 0u || nr > C;
++    if (blockIdx.x == 0 && threadIdx.x == 0) {
++        out[3u * r] = s.st[12];
++        out[3u * r + 1u] = over ? 0xffffffffu : nr;
++        out[3u * r + 2u] = base;
++    }
++    if (over || nr == 0u) return;
++    const unsigned off = base + sel_psum(s.pcnt2, blockIdx.x, su);
++    const float th = __uint_as_float(s.st[13]);
++    if (threadIdx.x == 0) cnt = 0u;
++    __syncthreads();
++    unsigned* body = out + 3u * R;
++    for (unsigned i = s.lo + threadIdx.x; i < s.hi; i += blockDim.x) {
++        const float v = s.l[i];
++        if (isfinite(v) && v >= th) {
++            const unsigned q = off + atomicAdd(&cnt, 1u);
++            body[2u * (u64)q] = i;
++            body[2u * (u64)q + 1u] = __float_as_uint(v);
++        }
++    }
++}
++
+ // xr[t k + j] = x[t] (rows of dim): the expert GEMV reads one input row per (token, slot).
+ // grid = (ceil(dim / 256), T k).
+ extern "C" __global__ void astral_q4_rep_rows(const float* __restrict__ x, float* __restrict__ xr, unsigned dim, unsigned k) { PDL_WAIT();
+diff --git a/crates/kernels/src/qwen4.rs b/crates/kernels/src/qwen4.rs
+index 685acbd..45572cf 100644
+--- a/crates/kernels/src/qwen4.rs
++++ b/crates/kernels/src/qwen4.rs
+@@ -62,6 +62,13 @@ const TOPK_SEG_S: u32 = 4096;
+ /// Q4-21 (`ASTRAL_Q4_ARGMAX_MB`): blocks per row of `astral_q4_argmax_part`, and the most rows a session's partials hold.
+ pub const ARGMAX_MB_P: u32 = 128;
+ pub const ARGMAX_MB_ROWS: u32 = 64;
++/// S4-a (`ASTRAL_Q4_SAMPLE_SEL`): blocks per row of [`Qwen4Ops::sample_sel`].
++pub const SAMPLE_SEL_B: u32 = 64;
++
++/// S4-a: the u32 scratch [`Qwen4Ops::sample_sel`] needs for `rows` rows.
++pub fn sample_sel_scratch(rows: usize) -> usize {
++    rows * (3 * SAMPLE_SEL_B as usize + 1024 + 16)
++}
+ const TOPK_SEG_CAP: u32 = 8192;
+ const TOPK_SEG_ROWS: u32 = 16;
+ /// L4 (`ASTRAL_Q4_TOPK4`): dynamic shared memory of `astral_q4_idx_topk4`: 8,192 histogram bins and 8,192 candidate keys and
+@@ -214,6 +221,12 @@ pub struct Qwen4Ops {
+     argmax_fin: Function,
+     /// Q4-21 (`ASTRAL_Q4_GPU_SAMPLE`): `astral_q4_sample_cand`, a sampled row's candidates ([`Qwen4Ops::sample_cand`]).
+     sample_cand: Function,
++    /// S4-a (`ASTRAL_Q4_SAMPLE_SEL`): `astral_q4_sel_{max,count,pass,thresh,emit}` ([`Qwen4Ops::sample_sel`]).
++    sel_max: Function,
++    sel_count: Function,
++    sel_pass: Function,
++    sel_thresh: Function,
++    sel_emit: Function,
+     argmax_mb: bool,
+     read_ahead: Function,
+     /// Q4-19: `astral_q4_rms_groups_2048`, `astral_q4_hc_mix_s4r256`, `astral_q4_router_r{4,8,16}` and whether
+@@ -381,6 +394,11 @@ impl Qwen4Ops {
+             argmax_part: f("astral_q4_argmax_part")?,
+             argmax_fin: f("astral_q4_argmax_fin")?,
+             sample_cand: f("astral_q4_sample_cand")?,
++            sel_max: f("astral_q4_sel_max")?,
++            sel_count: f("astral_q4_sel_count")?,
++            sel_pass: f("astral_q4_sel_pass")?,
++            sel_thresh: f("astral_q4_sel_thresh")?,
++            sel_emit: f("astral_q4_sel_emit")?,
+             argmax_mb: false,
+             read_ahead: f("astral_q4_read_ahead")?,
+             rms_groups_2048: f("astral_q4_rms_groups_2048")?,
+@@ -1862,6 +1880,32 @@ impl Qwen4Ops {
+         Self::go(&self.sample_cand, s, Self::cfg((rows, 1, 1), 1024, 0), &mut p)
+     }
+ 
++    /// S4-a (`ASTRAL_Q4_SAMPLE_SEL`): [`Qwen4Ops::sample_cand`] for `rows` rows with one `span`, plus the host's top_k narrowing,
++    /// in five launches and no host step. Per row `r`: `out[3r]` = the bits of its largest finite logit `m` (-inf when none),
++    /// `out[3r + 1]` = how many candidates it has (`u32::MAX` when more than `cap`), `out[3r + 2]` = where its {index, logit
++    /// bits} pairs start, counted in pairs from `out[3 rows]` (rows in order, unordered within a row). A row's candidates are its
++    /// finite logits in `[m - span, m]` when at most `cap`; otherwise, with `0 < k <= cap`, its finite logits at or above its
++    /// k-th largest (which lie in the span). `sel` holds [`sample_sel_scratch`] values.
++    #[allow(clippy::too_many_arguments)]
++    pub fn sample_sel(&self, s: &Stream, x: &impl Dev<f32>, n: u32, stride: usize, span: f32, cap: u32, k: u32, sel: &mut impl DevMut<u32>, out: &mut impl DevMut<u32>, rows: u32) -> Result<()> {
++        if rows == 0 || n == 0 || cap == 0 || n as usize > stride || stride > u32::MAX as usize || span.is_nan() || span < 0.0 {
++            return Err(invalid(format!("qwen4 sample_sel: {rows} rows of {n} (stride {stride}), cap {cap}, span {span}")));
++        }
++        need("sample_sel x", x.dlen(), (rows as usize - 1) * stride + n as usize)?;
++        need("sample_sel scratch", sel.dlen(), sample_sel_scratch(rows as usize))?;
++        need("sample_sel out", out.dlen(), rows as usize * (3 + 2 * cap as usize))?;
++        let grid = || Self::cfg((SAMPLE_SEL_B, rows, 1), 256, 0);
++        let (mut px, mut nn, mut st, mut sp, mut c, mut kk, mut ps, mut po) = (x.dptr(), n, stride as u32, span, cap, k, sel.dptr(), out.dptr());
++        Self::go(&self.sel_max, s, grid(), &mut [param(&mut px), param(&mut nn), param(&mut st), param(&mut ps)])?;
++        Self::go(&self.sel_count, s, grid(), &mut [param(&mut px), param(&mut nn), param(&mut st), param(&mut sp), param(&mut ps)])?;
++        for pass in 1..=3u32 {
++            let mut pp = pass;
++            Self::go(&self.sel_pass, s, grid(), &mut [param(&mut px), param(&mut nn), param(&mut st), param(&mut sp), param(&mut c), param(&mut kk), param(&mut pp), param(&mut ps)])?;
++        }
++        Self::go(&self.sel_thresh, s, grid(), &mut [param(&mut px), param(&mut nn), param(&mut st), param(&mut sp), param(&mut c), param(&mut kk), param(&mut ps)])?;
++        Self::go(&self.sel_emit, s, grid(), &mut [param(&mut px), param(&mut nn), param(&mut st), param(&mut c), param(&mut ps), param(&mut po)])
++    }
++
+     /// Q4-21: with `on` [`Qwen4Ops::argmax_rows_mb`] picks over ARGMAX_MB_P blocks per row (the same choices).
+     pub fn set_argmax_mb(&mut self, on: bool) {
+         self.argmax_mb = on;
+diff --git a/crates/model/src/qwen4/session.rs b/crates/model/src/qwen4/session.rs
+index c6cdcc9..e247153 100644
+--- a/crates/model/src/qwen4/session.rs
++++ b/crates/model/src/qwen4/session.rs
+@@ -1202,6 +1202,10 @@ struct Scratch {
+     /// Q4-21 (`ASTRAL_Q4_GPU_SAMPLE`): the sampling candidates of the logits rows ([`Session::cand_rows`]) and their per-row
+     /// spans, allocated at first use.
+     cand: Option<(DeviceBuffer<u32>, DeviceBuffer<f32>)>,
++    /// S4-a (`ASTRAL_Q4_SAMPLE_SEL=1`, default off): [`Session::cand_rows`] through `Qwen4Ops::sample_sel` (one host round
++    /// trip), and its scratch, output and row count, allocated at first use.
++    sample_sel: bool,
++    cand_sel: Option<(DeviceBuffer<u32>, DeviceBuffer<u32>, usize)>,
+     /// L0 (`ASTRAL_Q4_ROUTE_LOG=1`, diagnostics, default off): `[ROUTE_LOG_VISITS][lmax][top_k]`, each visit's routed ids of
+     /// the last launch of at most lmax rows, copied after the router ([`Session::route_distinct`]).
+     route_log: Option<DeviceBuffer<i32>>,
+@@ -1796,6 +1800,8 @@ fn same_shape(h: &HostCk, ck: &Checkpoint) -> bool {
+ pub const SAMPLE_CAP: usize = 4096;
+ /// Q4-21 (ASTRAL_Q4_GPU_SAMPLE): the most `astral_q4_sample_cand` launches [`Session::cand_rows`] makes.
+ pub const SAMPLE_TRIES: usize = 10;
++/// S4-a: a row's largest finite logit and its candidates (None: read the row whole), as [`Session::cand_rows`] returns them.
++type RowCands = (f32, Option<Vec<(u32, f32)>>);
+ 
+ /// Q4-18: what one session keeps between requests to skip a prompt's computed prefix: the tokens its state holds
+ /// (when known) and the last prompt with the checkpoint taken right after its prefill. A new prompt that extends the
+@@ -2803,6 +2809,8 @@ impl Session {
+             choice: DeviceBuffer::zeroed(ctx, lmax)?,
+             choice_part: DeviceBuffer::zeroed(ctx, (lmax.min(astral_kernels::qwen4::ARGMAX_MB_ROWS as usize) * astral_kernels::qwen4::ARGMAX_MB_P as usize * 2).max(1))?,
+             cand: None,
++            sample_sel: flag("ASTRAL_Q4_SAMPLE_SEL")?,
++            cand_sel: None,
+             route_log: match flag("ASTRAL_Q4_ROUTE_LOG")? {
+                 true => Some(DeviceBuffer::zeroed(ctx, ROUTE_LOG_VISITS * lmax * s.moe.top_k as usize)?),
+                 false => None,
+@@ -4561,6 +4569,9 @@ impl Session {
+     /// [`SAMPLE_TRIES`] launches) until it holds between top_k and SAMPLE_CAP, which contain its top_k exactly (every logit at or
+     /// above the k-th largest); otherwise, or when no span fits, None (read the row with [`Session::logits_row`]).
+     pub fn cand_rows(&mut self, rows: usize, span: f32, top_k: usize) -> Result<Vec<(f32, Option<Vec<(u32, f32)>>)>> {
++        if self.s.sample_sel {
++            return self.cand_rows_sel(rows, span, top_k);
++        }
+         let v = self.w.spec.vocab as usize;
+         let lmax = self.s.lmax.max(rows);
+         if self.s.cand.as_ref().is_none_or(|b| b.1.len() < rows) {
+@@ -4604,6 +4615,37 @@ impl Session {
+         out.into_iter().map(|o| o.ok_or_else(|| bad("cand_rows: a row left open".into()))).collect()
+     }
+ 
++    /// S4-a (`ASTRAL_Q4_SAMPLE_SEL=1`): [`Session::cand_rows`] in one launch sequence, one synchronize and two copies. A row
++    /// over SAMPLE_CAP keeps, with top_k > 0, every logit at or above its top_k-th largest (the bisection's sets hold them too,
++    /// so the ordered top_k is the same); the rows that still do not fit come back None.
++    fn cand_rows_sel(&mut self, rows: usize, span: f32, top_k: usize) -> Result<Vec<RowCands>> {
++        let v = self.w.spec.vocab as usize;
++        if self.s.cand_sel.as_ref().is_none_or(|b| b.2 < rows) {
++            let n = self.s.lmax.max(rows);
++            self.s.cand_sel = Some((DeviceBuffer::zeroed(&self.ctx, astral_kernels::qwen4::sample_sel_scratch(n))?, DeviceBuffer::zeroed(&self.ctx, n * (3 + 2 * SAMPLE_CAP))?, n));
++        }
++        let (sel, buf, _) = self.s.cand_sel.as_mut().ok_or_else(|| bad("cand_rows_sel: no buffer".into()))?;
++        let k = u32::try_from(top_k).unwrap_or(u32::MAX);
++        self.ops.q4.sample_sel(&self.stream, &self.s.logits, v as u32, v, span, SAMPLE_CAP as u32, k, &mut *sel, &mut *buf, rows as u32)?;
++        self.stream.synchronize()?;
++        let head = buf.to_vec_range(0, 3 * rows)?;
++        let heads = head.as_chunks::<3>().0;
++        let total: usize = heads.iter().filter(|h| h[1] != u32::MAX).map(|h| h[1] as usize).sum();
++        let body = if total == 0 { Vec::new() } else { buf.to_vec_range(3 * rows, 2 * total)? };
++        heads
++            .iter()
++            .map(|h| {
++                let max = f32::from_bits(h[0]);
++                if h[1] == u32::MAX {
++                    return Ok((max, None));
++                }
++                let (o, n) = (h[2] as usize, h[1] as usize);
++                let pairs = body.get(2 * o..2 * (o + n)).ok_or_else(|| bad(format!("cand_rows_sel: {n} candidates at {o} of {total}")))?;
++                Ok((max, Some(pairs.as_chunks::<2>().0.iter().map(|p| (p[0], f32::from_bits(p[1]))).collect())))
++            })
++            .collect()
++    }
++
+     /// Q4-14: [`Session::step`] returning the greedy choice after the token.
+     pub fn step_greedy(&mut self, token: u32) -> Result<u32> {
+         self.plain(&[token], 1, None, None, None)?;
+diff --git a/crates/testing/src/selftest.rs b/crates/testing/src/selftest.rs
+index df16fed..d969e37 100644
+--- a/crates/testing/src/selftest.rs
++++ b/crates/testing/src/selftest.rs
+@@ -1290,6 +1290,89 @@ fn q4_argmax_cases(ctx: &Arc<Context>, out: &mut Vec<CaseResult>) -> Result<()>
+         }
+         out.push(exact("astral_q4_sample_cand", format!("4 x {n}, span {span}"), ok, Some(info)));
+     }
++    // S4-a (ASTRAL_Q4_SAMPLE_SEL): astral_q4_sel_* against the host's sets: the span when it holds at most cap logits, else
++    // with 0 < k <= cap every finite logit >= the k-th largest in the span (None when that is over cap), else None. Rows: a
++    // peak, uniform (the span holds the whole row), nothing finite, flat (ties past the cap), quarter steps (ties at the k-th),
++    // and NaN / inf among small values.
++    let rows = 6usize;
++    let mut y = rng.vec_f32(rows * n, 3.0);
++    y[17] = 30.0;
++    y[2 * n..3 * n].fill(f32::NEG_INFINITY);
++    y[3 * n..4 * n].fill(0.5);
++    for v in &mut y[4 * n..5 * n] {
++        *v = (*v * 4.0).round() / 4.0;
++    }
++    for (j, v) in y[5 * n..].iter_mut().enumerate() {
++        *v = match j % 1000 {
++            7 => f32::NAN,
++            8 => f32::INFINITY,
++            9 => f32::NEG_INFINITY,
++            _ => *v / 3.0,
++        };
++    }
++    let dy = DeviceBuffer::from_slice(ctx, &y)?;
++    let mut sel = DeviceBuffer::<u32>::zeroed(ctx, astral_kernels::qwen4::sample_sel_scratch(rows))?;
++    let mut so = DeviceBuffer::<u32>::zeroed(ctx, rows * (3 + 2 * cap))?;
++    for span in [6.0f32, 20.0] {
++        for k in [0u32, 1, 20, 4096, 5000] {
++            q4.sample_sel(&stream, &dy, n as u32, n, span, cap as u32, k, &mut sel, &mut so, rows as u32)?;
++            stream.synchronize()?;
++            let all = so.to_vec()?;
++            let mut ok = true;
++            let mut info = String::new();
++            for r in 0..rows {
++                let row = &y[r * n..(r + 1) * n];
++                let m = row.iter().copied().filter(|v| v.is_finite()).fold(f32::NEG_INFINITY, f32::max);
++                let want: Option<Vec<(u32, u32)>> = if !m.is_finite() {
++                    Some(Vec::new())
++                } else {
++                    let lo = m - span;
++                    let keep = |th: f32| -> Vec<(u32, u32)> { row.iter().enumerate().filter(|(_, v)| v.is_finite() && **v >= th).map(|(i, v)| (i as u32, v.to_bits())).collect() };
++                    let inspan = keep(lo);
++                    if inspan.len() <= cap {
++                        Some(inspan)
++                    } else if k == 0 || k as usize > cap {
++                        None
++                    } else {
++                        let mut vals: Vec<f32> = inspan.iter().map(|p| f32::from_bits(p.1)).collect();
++                        vals.sort_unstable_by(|a, b| b.total_cmp(a));
++                        let set = keep(vals[k as usize - 1]);
++                        if set.len() > cap {
++                            None
++                        } else {
++                            Some(set)
++                        }
++                    }
++                };
++                let (gm, cnt, off) = (all[3 * r], all[3 * r + 1], all[3 * r + 2] as usize);
++                let got: Option<Vec<(u32, u32)>> = (cnt != u32::MAX).then(|| {
++                    let b = 3 * rows + 2 * off;
++                    let mut g: Vec<(u32, u32)> = all[b..b + 2 * cnt as usize].as_chunks::<2>().0.iter().map(|p| (p[0], p[1])).collect();
++                    g.sort_unstable();
++                    g
++                });
++                ok &= gm == m.to_bits() && got == want;
++                info += &format!(" row {r}: {}/{};", got.as_ref().map_or(-1, |g| g.len() as i64), want.as_ref().map_or(-1, |w| w.len() as i64));
++            }
++            if span == 20.0 && k == 20 {
++                let t0 = Instant::now();
++                for _ in 0..20 {
++                    q4.sample_sel(&stream, &dy, n as u32, n, span, cap as u32, k, &mut sel, &mut so, rows as u32)?;
++                }
++                stream.synchronize()?;
++                let us_sel = t0.elapsed().as_secs_f64() * 1e6 / 20.0;
++                let spans = DeviceBuffer::from_slice(ctx, &[span; 6])?;
++                let mut d = DeviceBuffer::<u32>::zeroed(ctx, 2 * rows * (1 + cap))?;
++                let t0 = Instant::now();
++                for _ in 0..20 {
++                    q4.sample_cand(&stream, &dy, n as u32, n, &spans, cap as u32, &mut d, rows as u32)?;
++                }
++                stream.synchronize()?;
++                info += &format!(" {us_sel:.1} us per call vs sample_cand {:.1} us per launch", t0.elapsed().as_secs_f64() * 1e6 / 20.0);
++            }
++            out.push(exact("astral_q4_sel", format!("{rows} x {n}, span {span}, k {k}"), ok, Some(info)));
++        }
++    }
+     Ok(())
+ }
+ 
+-- 
+2.39.5
+
