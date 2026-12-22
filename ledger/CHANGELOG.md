@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.496 · 2026-12-22
+
+- Qwen4 多会话同时 decode 第 1 步（统一 KV 池）**上线**。回执：[q4_kv1_deploy_20261222](tools/q4/results/q4_kv1_deploy_20261222/README.md)。
+  - [事实] 生产换成 fork `4457dbb`（已推送），并加 `ASTRAL_Q4_KVPOOL=5120`，其余环境不变。停机 46 s。
+  - [事实] 经 nginx 的检查通过，引擎端口 HTTP 检查 12/12，panic 0 行，driver guard 未变。
+  - [事实] 空闲剩余显存由 4,335 MiB 变为约 1,560 MiB：池在启动时就占好，不再临时分配。
+  - 新增 `tools/q4/kv1/kv1_deploy.sh`，没就绪或开关没生效时自动回滚。下一步是第 2 步：轮流 decode。
+
 ## v3.0.495 · 2026-12-22
 
 - Qwen4 多会话同时 decode 第 1 步：统一 KV 池写完并通过全部门，**未部署**。回执：[q4_kv1_20261222](tools/q4/results/q4_kv1_20261222/README.md)。
