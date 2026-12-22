@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.498 · 2026-12-22
+
+- Qwen4 多会话轮流 decode **上线**。回执：[q4_kv2_deploy_20261222](tools/q4/results/q4_kv2_deploy_20261222/README.md)。
+  - [事实] 生产换成 fork `2a2e331`（已推送），并加 `ASTRAL_Q4_SESSIONS=4`，其余环境不变。停机 46 s。
+  - [事实] 经 nginx 的检查通过，引擎端口 HTTP 检查 12/12，panic 0 行，driver guard 未变，空闲剩余显存不变。
+  - 新增 `tools/q4/kv2/kv2_deploy.sh`，没就绪或开关没生效时自动回滚。下一步是第 3 步：合批。
+
 ## v3.0.497 · 2026-12-22
 
 - Qwen4 多会话同时 decode 第 2 步：轮流 decode 和后台搬运写完，门全过，**未推送、未部署**。回执：[q4_kv2_20261222](tools/q4/results/q4_kv2_20261222/README.md)。
