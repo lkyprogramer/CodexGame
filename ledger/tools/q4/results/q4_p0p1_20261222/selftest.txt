@@ -1,0 +1,102 @@
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  astral_gemv_head_scatter split head n3000 k1024 (1286 Q8_0 rows), 1 to 11 tokens: the dense Q8_0 head's rows and the NVFP4 rows' own matrix max_scaled_err=0.000e0 (tol 0.0e0)
+      Q8_0 values differing 0, NVFP4 values differing 0
+PASS  GemvMatrix::plain_rows split and tiled heads n3000 k1024: refused by the TF32 GEMM max_scaled_err=0.000e0 (tol 0.0e0)
+      taken [false, false]
+2 / 2 cases passed
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+error: cuMemAlloc_v2 failed: CUDA_ERROR_OUT_OF_MEMORY (2)
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  gpu: CUDA graph replay 48-launch forward == eager max_scaled_err=0.000e0 (tol 0.0e0)
+      48 launches/forward: eager 121.6 us GPU (108.8 us host enqueue), graph 92.9 us GPU (2.0 us host)
+1 / 1 cases passed
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  gemm_q8_0_mma4       Q8_0 n2048 k256 t600: bit-identical to mma3 max_scaled_err=0.000e0 (tol 0.0e0)
+      1228800 of 1228800 equal, 1228800 nonzero, exact shape true
+PASS  gemm_q8_0_mma4       Q8_0 n4096 k128 t305: bit-identical to mma3 max_scaled_err=0.000e0 (tol 0.0e0)
+      1249280 of 1249280 equal, 1249280 nonzero, exact shape true
+2 / 2 cases passed
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+error: cuMemAlloc_v2 failed: CUDA_ERROR_OUT_OF_MEMORY (2)
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  astral_gemv_q6_mma_st six-bit n4160 and n1025 k2048, 1 to 8 tokens: the staged form against astral_gemv_q6_mma bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      values differing 0
+PASS  astral_gemv_q6_mma   six-bit n4160 and n1025 k2048, 8 warps and ASTRAL_Q4_Q6MMA_WIDE (16 / 32), 1 to 8 tokens: relative rms error vs launch_ids < 2e-3, every width the same bits max_scaled_err=0.000e0 (tol 0.0e0)
+      worst relative rms error 1.893e-4, values differing across widths 0
+PASS  astral_gemv_q6_mma_p six-bit n2048 and n1025, k 512 / 2048 / 4096, 1 to 8 tokens: the pipelined form against astral_gemv_q6_mma bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      values differing 0, pipelined launches 30 of 30
+PASS  astral_gemv_q6       six-bit dense n4160 k2048: 1 to 8 tokens (one-slot and shared kernels) and 12 to 1100-token GEMMs (tf32 / f16 / s8_l / s8_lw) bit for bit Q8_0 (6389760 vs 8519680 bytes) max_scaled_err=0.000e0 (tol 0.0e0)
+      all equal
+4 / 4 cases passed
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  astral_gemm_nvfp4_items1 n2304 k2304 x_rows1: vs items, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      18432 of 18432 outputs nonzero
+PASS  astral_gemm_nvfp4_items1 n2304 k1152 x_rows8: vs items, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      18432 of 18432 outputs nonzero
+2 / 2 cases passed
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  astral_gemv_bf16 (launch-invariant) n64 k2048: 128 tokens in one launch vs one per launch, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      8192 of 8192 outputs nonzero; default kernel choice: 6784 differ
+1 / 1 cases passed
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  astral_gemv_bf16_x (shared rows) n1000 k2048 B2 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n1000 k2048 B4 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n1000 k2048 B8 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n1000 k2048 B2 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n1000 k2048 B4 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n1000 k2048 B8 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n4096 k1024 B2 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n4096 k1024 B4 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n4096 k1024 B8 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n4096 k1024 B2 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n4096 k1024 B4 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_bf16_x (shared rows) n4096 k1024 B8 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n1000 k2048 B2 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n1000 k2048 B4 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n1000 k2048 B8 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n1000 k2048 B2 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n1000 k2048 B4 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n1000 k2048 B8 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 179000 differ, 179000 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n4096 k1024 B2 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n4096 k1024 B4 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n4096 k1024 B8 scale None: slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n4096 k1024 B2 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n4096 k1024 B4 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+PASS  astral_gemv_q8_0_x (shared rows) n4096 k1024 B8 scale Some(0.75): slots [2, 3, 5, 7, 8, 9, 17, 128] vs warp-per-row, bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      0 of 733184 differ, 733184 nonzero
+24 / 24 cases passed
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  gpu: host-to-device prefix copy (M4-A1) prefix/rest/empty/oversize max_scaled_err=0.000e0 (tol 0.0e0)
+1 / 1 cases passed
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  pinned_h2d_async     3000001 of 4194304 bytes: the pinned async prefix copy equals the pageable one max_scaled_err=0.000e0 (tol 0.0e0)
+1 / 1 cases passed
+device 0: NVIDIA GeForce RTX 4090 (cc (8, 9))
+PASS  astral_gemv_bf16_mma_st bf16 n260 k8192 and n40 k4096, 1 to 8 tokens: the staged form bit for bit max_scaled_err=0.000e0 (tol 0.0e0)
+      values differing 0
+PASS  astral_gemv_bf16_mma bf16 n260 k8192 and n40 k4096, 1 to 8 tokens: relative rms error vs launch_ids < 2e-3, every width the same bits max_scaled_err=0.000e0 (tol 0.0e0)
+      worst relative rms error 1.877e-4, values differing across widths 0
+2 / 2 cases passed

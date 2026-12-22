@@ -238,6 +238,8 @@
 
 **v3.0.491：S4-a 上线（[回执](../../ledger/tools/q4/results/q4_s4a_deploy_20261221/README.md)）：** fork `b0399f7` 推送到 main，生产换二进制并加 `ASTRAL_Q4_SAMPLE_SEL=1`。真实客户端 HTTP 门通过（11 步 rc 0，答案 7/7），停机 46 s。生产现在是 v3.0.485 + S4-a。
 
+**v3.0.492：代码评审 P0 修复、P1 测量（[回执](../../ledger/tools/q4/results/q4_p0p1_20261222/README.md)）：** fork `main` 到 `0cbfa6a`，六项正确性问题已修，未部署。性能五项（每轮同步上传、Lookup 首轮建表、稀疏注意力 PV 的 bank conflict 和 scale、indexer 打分、8 行/block 的 Q6 GEMV）逐项实测，都没到开工条件，全部关闭。生产不变。
+
 **v3.0.470：极限差距复核与诊断方案（[方案](Qwen4_4090_极限差距复核与诊断方案_20261218.md)、[回执](../../ledger/tools/q4/results/q4_limit_gap_20261218/README.md)）：**
 - **锚点更正**：本方案 §2 的每步 3.23 GB 早于 hybrid head 和六位稠密。按当前格式重跑后，每步权重为 2.666 GB，下限 8K 2.985 ms、204,800 3.251 ms。服务路径 plain 为 4.29–4.39 / 4.85 ms，带宽效率 67–70%。窗口 63 的 4.95 / 5.42 ms 含工具开销。
 - **外部对照**：NInfer 系在相近字节上自报约 80%，Seppia 的 prefill 自报是我们的 1.4 倍。没有到硬件极限，差距在 kernel 效率。
