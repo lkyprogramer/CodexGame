@@ -1,0 +1,33 @@
+01:32:10 request log idle 11101 s
+01:32:11 production stopped (inactive)
+run.sh 16bd333ebc9eb836 binary ac2008c6189502f4
+01:32:57 production ready after 45 s
+production active; running binary ac2008c6189502f4; ASTRAL_ environment equal to before: true; free 4335 MiB
+guard unchanged
+== rs_prodchk.sh (through nginx 127.0.0.1:28343; the key is never printed)
+1 no key: responses 401, catalog 401
+2 catalog: [('openclaw/Qwen4-35B-A3B', 'Qwen4 35B-A3B (4090)', ['low', 'high', 'xhigh'], 206848)]
+3 chat stream: chunks 16, [DONE] True, finish stop, answer '391'
+4 responses stream: events ['response.created', 'response.in_progress', 'response.output_item.added', 'response.reasoning_text.delta', 'response.reasoning_text.done', 'response.output_item.done', 'response.output_item.added', 'response.content_part.added', 'response.output_text.delta', 'response.output_text.done', 'response.content_part.done', 'response.output_item.done', 'response.completed'] | status completed | text ['391'] | usage 37 7
+5 codex exec via nginx: rc=0 12 s, answer == nonce: true, commands: 2
+nginx access log not readable
+prod log, requests since the checks began:
+  chatcmpl-1 prompt 37 reused 0 gen 15 finish stop prefill_ms 41
+  resp prompt 37 reused 0 gen 7 finish stop prefill_ms 39
+  resp prompt 8413 reused 0 gen 49 finish stop prefill_ms 845
+  resp prompt 8537 reused 8462 gen 60 finish stop prefill_ms 41
+== p0d_http_check.py on 127.0.0.1:18343
+PASS completion: ends at the stop string: finish stop, text '15, 16, 17, 18, 19, 20, ', prompt 5246, cached 0
+PASS completion: follow-up reuses the prompt: prompt 5322, cached 5303 of the first 5246; finish stop
+PASS completion streamed: ends at the stop string: finish stop, text '15, 16, 17, 18, 19, 20, ', prompt 5249, cached 0
+PASS completion streamed: follow-up reuses the prompt: prompt 5325, cached 5306 of the first 5249; finish stop
+PASS chat streamed: ends at the stop string: finish stop, text '15, 16, 17, 18, 19, 20, ', prompt 5293, cached 0
+PASS chat streamed: follow-up reuses the prompt: prompt 5388, cached 5293 of the first 5293; finish stop
+PASS header without a colon: want 400, got HTTP/1.1 400 Bad Request
+PASS content-length +5: want 400, got HTTP/1.1 400 Bad Request
+FAIL content-length 10^12: want 413, got closed without an answer (TimeoutError)
+PASS header line of 20 KiB: want 431, got HTTP/1.1 431 Request Header Fields Too Large
+PASS transfer-encoding chunked: want 501, got HTTP/1.1 501 Not Implemented
+PASS a request with an 8 KB header line still works
+p0d_http_check rc=1
+DEPLOY_DONE
