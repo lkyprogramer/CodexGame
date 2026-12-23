@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.504 · 2026-12-23
+
+- 4090 磁盘清理：按用户指示永久删除 Qwen3.8-Flash-Next 和 Qwen3.8-27B 的模型、构建和数据。回执：[q4_disk_cleanup_20261223](tools/q4/results/q4_disk_cleanup_20261223/README.md)。
+  - [事实] 释放约 336 GiB，根分区可用 433 GiB。生产没有停，就绪检查正常。
+  - **生产不能再回退到 Strata**，旧回执里的相关办法失效；旧报告指向的 4090 原始数据路径也不再存在。
+  - 没有提交过的源码改动打包保留在 4090（17 MB）。约 1.4 GB 的 root 文件待用户用 sudo 删除。
+  - [02](docs/02_site_and_safety.md) 的磁盘和生产两行改为现状。
+
 ## v3.0.503 · 2026-12-23
 
 - 合入 22 个 PR 后的引擎**上线**。回执：[q4_prs_deploy_20261223](tools/q4/results/q4_prs_deploy_20261223/README.md)。

@@ -8,10 +8,10 @@
 | 驱动 | KMD 610.57.04，支持到 CUDA 13.3 |
 | 系统 CUDA | 只有 `/usr/local/cuda-12.3`（nvcc 12.3.107）；**低于 Astral 要求的 12.8** |
 | 主机 | Xeon Silver 4216 16C/32T；内存 62.46 GiB，无 swap，生产运行时可用约 9 GiB（Strata RSS ≈44.6 GiB）；PCIe Gen3 x16（pinned H2D ≈8.1 GB/s） |
-| 磁盘 | NVMe 980 1TB，根分区剩余 213 GB |
+| 磁盘 | NVMe 980 1TB，根分区剩余 433 GiB（2026-12-23 清理后） |
 | 工具 | gcc 12.2、cmake 3.25.1、Python 3.11.2、anaconda3、aria2c、docker + nvidia-ctk；**没有 Rust、hf CLI、modelscope SDK** |
 | 网络 | github.com 可达；**huggingface.co 超时**；hf-mirror.com 的 API 可用，但大文件跳到 HF CDN，0.06–1.5 MB/s；**ModelScope 可用，约 10.9 MB/s** |
-| 生产 | `openclaw-qwen38-next.service`（Strata v0.2.17），端口 127.0.0.1:18343 / 0.0.0.0:28343；`/health` 的 `loaded` 约 30 s 后变为 true；`/metrics` 的 `live.state` 为 `idle` 表示空闲；监控 cron 每分钟记录 prod/lab/down |
+| 生产 | `openclaw-qwen38-next.service`（2026-12-13 起是 Qwen4-35B-A3B + Astral 引擎；Strata 已于 2026-12-23 删除）；nginx 28343 → 采集网关 127.0.0.1:18343 → 引擎 127.0.0.1:18345；`/ready` 返回 200 表示就绪；监控 cron 每分钟采样主机和 GPU |
 | 权限 | hhtele 只有对该 unit 的 `systemctl start` / `stop` / `restart` 免密 sudo；其余 sudo 需要密码 |
 
 更正 v2.1：v2.1 记为“huggingface.co 返回 200”，本次在 4090 上直连超时，以本次观察为准。
