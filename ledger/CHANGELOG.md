@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.503 · 2026-12-23
+
+- 合入 22 个 PR 后的引擎**上线**。回执：[q4_prs_deploy_20261223](tools/q4/results/q4_prs_deploy_20261223/README.md)。
+  - [事实] 生产换成 fork `ef90d89`，只换二进制，环境和草稿不变。停机 45 s。
+  - [事实] 上线前补跑真实客户端并发 HTTP 门：14 步 rc 全 0，答案全对。上线后经 nginx 的检查通过，引擎端口 HTTP 检查 12/12，panic 0 行，driver guard 未变。
+  - fork 的 27 个 `stitch/*` 分支已删除，只剩 `main`。
+  - 新增 `tools/q4/prs/prs_http.sh`、`tools/q4/prs/prs_deploy.sh`。
+
 ## v3.0.502 · 2026-12-23
 
 - 引擎 fork 的 PR #5–#31 全部核实完：合入 22 个，关闭 5 个。fork `main` = `ef90d89`，**未部署**，生产仍是 `a6c44d5`。回执：[q4_prs_20261223](tools/q4/results/q4_prs_20261223/README.md)。
