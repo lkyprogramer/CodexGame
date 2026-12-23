@@ -8,8 +8,8 @@
 
 1. **不动驱动。** 不运行 apt/dpkg/dkms/modprobe/rmmod、NVIDIA 驱动安装器、`nvidia-smi -pl/-pm/-r/-ac`；不以 root 运行任何安装器；CUDA 编译工具只装在非 root 用户的家目录（`~`），版本不超过驱动支持的 CUDA 13.3。
 2. **每个安装/构建步骤前后跑 `tools/driver_guard.sh check`**；退出码 3（驱动指纹变化）或任何安装器输出提到 driver / kernel module / DKMS / nouveau，立即停止后续一切操作，保留现场输出，通知用户。
-3. **生产停启以用户最新授权和现场状态为准**（[08](docs/08_runbooks.md) 开头）：窗口结束要自动恢复时用 `tools/lab_window.sh`；用户授权生产可以停的期间，窗口脚本直接执行下面的命令，结束时再启动。只允许免密的 `systemctl start|stop|restart openclaw-qwen38-next.service`；禁止 kill/pkill 生产进程；生产忙（state 不是 idle）不进窗口。
-4. 不 drop page cache、不改 power limit/时钟、不改 systemd unit、不动 `/data/strata-data` 和生产目录。
+3. **生产停启以用户最新授权和现场状态为准**（[08](docs/08_runbooks.md) 开头）：停之前先告知用户，请求日志空闲满 120 秒才停，窗口结束后恢复并确认健康检查通过。只允许免密的 `systemctl start|stop|restart openclaw-qwen38-next.service`；禁止 kill/pkill 生产进程。`tools/lab_window.sh` 是为旧 Strata 服务写的，依赖 `/metrics`，对现在的 Qwen4 生产会拒绝进入窗口，不要使用。
+4. 不 drop page cache、不改 power limit/时钟、不改 systemd unit、不动 `/data/strata-data`；不动生产目录，用户已同意的部署除外。
 
 ## 工作规则
 
@@ -32,4 +32,4 @@
 
 ## 需要用户介入的情况
 
-驱动风险（红线 1–2）；需要 root；需要停服超过计划窗口；要放弃 Astral 改走其他引擎；要下载未列在 [01](docs/01_model.md) 的大文件（>30 GiB）；任何对外发布（推送 fork、提 PR、上传权重）。
+驱动风险（红线 1–2）；需要 root；需要停服超过计划窗口；要放弃 Astral 改走其他引擎；要下载未列在 [01](docs/01_model.md) 的大文件（>30 GiB）；部署，以及提 PR、上传权重等对外发布（台账和已过门控的 fork 提交可以直接推送，见仓库根 AGENTS.md 的"提交"一节）。

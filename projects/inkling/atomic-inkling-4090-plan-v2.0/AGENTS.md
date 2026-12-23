@@ -75,6 +75,6 @@ physical-layer 与 logical-visit 映射；各 loop 的 KV 与 convolution；posi
 ## v2.1 现场与上游补充
 
 - 现场（2026-11-26只读观察，43 §2）：driver 610.57.04、Toolkit仅CUDA 12.3、PCIe Gen3 x16、62.46 GiB RAM、根分区可用213G（替代“SSD约600GB”）；生产Strata占23.3 GiB显存与约44.6 GiB RSS。
-- 用户已授权为本测试停启 `openclaw-qwen38-next.service`；只能用43 §9的包装脚本（idle检查、EXIT trap恢复、health确认），不得pkill/kill生产进程，不改驱动/power limit/page cache。上文“不要自行停生产”对此授权窗口以外仍有效。
+- （已结束：这条授权只用于 2026-11-26 的测试窗口，现在的停启规则见仓库的 `ledger/AGENTS.md`。）用户已授权为本测试停启 `openclaw-qwen38-next.service`；只能用43 §9的包装脚本（idle检查、EXIT trap恢复、health确认），不得pkill/kill生产进程，不改驱动/power limit/page cache。上文“不要自行停生产”对此授权窗口以外仍有效。
 - mainline llama.cpp b12751是T02必选跨引擎oracle；Atomic与mainline差异未解释前不得作正式Mini基线。上游未合并PR只认锁定head SHA。是否把底座换成mainline是用户决策（D-BASE），执行代理不得自行切换。
 - W1–W3探索数字记为 `exploratory_gpu`，不能填G1–G6 PASS。
