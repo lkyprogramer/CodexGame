@@ -252,6 +252,8 @@
 
 **v3.0.498：多会话轮流 decode 上线（[回执](../../ledger/tools/q4/results/q4_kv2_deploy_20261222/README.md)）：** 生产换成 fork `2a2e331` 并加 `ASTRAL_Q4_SESSIONS=4`，停机 46 s，检查全过。下一步是合批。
 
+**v3.0.499：合批、草稿微调与抽样草稿（[合批](../../ledger/tools/q4/results/q4_kv3_20261222/README.md)、[草稿](../../ledger/tools/q4/results/q4_draftft_20261222/README.md)）：** 12-22 真实会话 decode 每 token −17.7%，12-20 Pi 重放集 −3.6%（区间跨 0）；主会话旁有 1–3 个后台会话时速度为单独跑的 81–91%；质量集不变。门控通过，未推送、未部署，生产不变。
+
 **v3.0.470：极限差距复核与诊断方案（[方案](Qwen4_4090_极限差距复核与诊断方案_20261218.md)、[回执](../../ledger/tools/q4/results/q4_limit_gap_20261218/README.md)）：**
 - **锚点更正**：本方案 §2 的每步 3.23 GB 早于 hybrid head 和六位稠密。按当前格式重跑后，每步权重为 2.666 GB，下限 8K 2.985 ms、204,800 3.251 ms。服务路径 plain 为 4.29–4.39 / 4.85 ms，带宽效率 67–70%。窗口 63 的 4.95 / 5.42 ms 含工具开销。
 - **外部对照**：NInfer 系在相近字节上自报约 80%，Seppia 的 prefill 自报是我们的 1.4 倍。没有到硬件极限，差距在 kernel 效率。
