@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.500 · 2026-12-23
+
+- Qwen4 合批、抽样草稿与微调草稿**上线**。回执：[q4_kv3_deploy_20261223](tools/q4/results/q4_kv3_deploy_20261223/README.md)。
+  - [事实] 生产换成 fork `a6c44d5`（已推送），多七个开关，草稿换成微调后的权重（不发布）。停机 46 s。
+  - [事实] 上线前补跑真实客户端并发 HTTP 门：14 步 rc 全 0，答案全对。
+  - [事实] 经 nginx 的检查通过，引擎端口 HTTP 检查 12/12，panic 0 行，driver guard 未变，剩余显存基本不变。
+  - 新增 `tools/q4/kv3/kv3_http.sh`、`tools/q4/kv3/kv3_deploy.sh`。多会话并发方案的三步到此全部上线（3b 关闭）。
+
 ## v3.0.499 · 2026-12-23
 
 - Qwen4 多会话第 3 步（合批）、草稿微调与抽样草稿：门控通过，**未推送、未部署**，等用户决定。回执：[q4_kv3_20261222](tools/q4/results/q4_kv3_20261222/README.md)、[q4_draftft_20261222](tools/q4/results/q4_draftft_20261222/README.md)。
