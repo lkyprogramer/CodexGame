@@ -1,0 +1,63 @@
+13:18:39 binary 0b8e26bc29e286d2adc38e12c5cb5d95d7f156175153e9f339118bff9028ecf9; draft d2f2892fc7d5f63ee0b3789d3a82c6aeb5335bf3ea768f186c9e97ea7fa19189; run.sh cc9f901b4dee7696
+13:21:57 http gate rc=0
+13:21:57 production inactive
+N24HTTP_DONE
+p1 rc=0 wall=14.9 requests=2..11
+x1_1 rc=0 wall=11.7 requests=11..13
+x2_1 rc=0 wall=19.3 requests=13..14
+p2 rc=0 wall=7.0 requests=14..20
+x1_2 rc=0 wall=13.7 requests=20..21
+x2_2 rc=0 wall=10.3 requests=21..22
+p3 rc=0 wall=3.7 requests=22..28
+x1_3 rc=0 wall=10.3 requests=28..29
+p4 rc=0 wall=6.5 requests=31..43
+x3 rc=0 wall=12.9 requests=29..43
+p6 rc=0 wall=5.0 requests=47..59
+p5 rc=0 wall=11.9 requests=43..65
+p7 rc=0 wall=8.8 requests=49..66
+p5 names the IncompleteRead lines 567,597,621,632,640,695: PASS
+p6 names the IncompleteRead lines 567,597,621,632,640,695: PASS
+p7 names the IncompleteRead lines 567,597,621,632,640,695: PASS
+x4 rc=0 wall=16.2 requests=66..70
+check_b rc=0 ok
+serve.txt panic|error lines: 0
+== checks
+x1_1 answer is the nonce                     PASS
+x1_2 answer is the nonce reversed            PASS
+x1_3 answer is its first 6 characters        PASS
+x2_1 answer has the vault code               PASS
+x2_2 answer has the vault code               PASS
+p3 names IncompleteRead lines 567,597,621,632,640,695 PASS
+check_b.py prints ok                         PASS
+server RSS peak 30.43 GiB; MemFree min 7.19 GiB; MemAvailable min 46.02 GiB
+requests 70, host_parked max [3, 5613862912, 6442450944]
+x3 answer is nonce3 (read by its subagent)   PASS
+x4 review names the skipped first element: True (876 chars)
+requests by x-openai-subagent and class:
+  -                      interactive  64
+  collab_spawn           background   2
+  review                 background   4
+yields: 0
+background requests: 6, prefill ms p50 75, first ms max 836
+== switches read by the server
+astral: DFlash2 draft attached (799 MiB, block 8)
+astral: KV pool of 5120 MiB shared by up to 6 conversations' states (fixed part 408 MiB, a checkpoint 104 MiB)
+qwen4 draft: context rows with the next proposal, one for several conversations: true
+astral: embedding and PLE tables mapped in 2.1 s
+astral: shared prefix pool: up to 12 prefixes (a prompt's leading system turns, at least 1024 tokens) on the host tier
+astral: shared prefixes: the first of two ends close together is stored
+astral: a sampled request's drafts are drawn at 0.7 times its temperature
+astral: decode rounds of several requests in one verify: up to 8 rows, 2 background ones beside an interactive one
+astral: up to 4 requests take turns (at most 3 of them background; interactive ones get 65% of the time beside those)
+== against production's run.sh
+> ASTRAL_Q4_ATTN_FUSE=1
+> ASTRAL_Q4_DRAFT=q6
+> ASTRAL_Q4_DRAFT_ATTN_TC=1
+> ASTRAL_Q4_DRAFT_FUSE=1
+> ASTRAL_Q4_DRAFT_PAR=1
+> ASTRAL_Q4_GDN_FUSE=1
+> ASTRAL_Q4_IDX_FUSE=1
+> ASTRAL_Q4_PREFIX_FIRST=1
+< ASTRAL_REQUEST_LOG="$P/logs/requests.jsonl"
+> ASTRAL_REQUEST_LOG=~/inkling-lab-v3/runs/q4/n24/h1/requests.jsonl
+> D=~/inkling-lab-v3/runs/q4/n24/t3

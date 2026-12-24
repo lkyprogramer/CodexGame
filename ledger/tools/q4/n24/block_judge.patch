@@ -1,0 +1,517 @@
+diff --git a/crates/api/src/qwen4engine.rs b/crates/api/src/qwen4engine.rs
+index 5f56a44..bced3a2 100644
+--- a/crates/api/src/qwen4engine.rs
++++ b/crates/api/src/qwen4engine.rs
+@@ -57,6 +57,8 @@ struct Backend {
+     /// `ASTRAL_Q4_DRAFT_TEMP=<r>` (default off, with ASTRAL_Q4_LAZY_DRAFT): a sampled request's drafts are drawn from the draft's own
+     /// distribution at r times the request's temperature, and accepted so that the output keeps the target's distribution ([`judge_drawn`]).
+     draft_temp: Option<f32>,
++    /// `ASTRAL_Q4_BLOCK_JUDGE=1` (default off, with ASTRAL_Q4_DRAFT_TEMP): drawn drafts are judged as a block ([`BlockJudge`]).
++    block_judge: bool,
+     /// Q4-23 (`ASTRAL_Q4_PARK=<MiB>`, with REUSE): other conversations' states parked on the device.
+     park: Option<Park>,
+     /// `ASTRAL_REQUEST_LOG_TOKENS=0`: the request log leaves out the generated token ids.
+@@ -132,6 +134,9 @@ struct Park {
+     pool_max: usize,
+     /// Q4-26 (`ASTRAL_Q4_PREFIX_MIN=<tokens>`, default 1024): the shortest prefix stored.
+     pool_min: usize,
++    /// `ASTRAL_Q4_PREFIX_FIRST=1` (default off): of two ends of leading system turns fewer than `pool_min` tokens apart the first is stored,
++    /// not the second ([`spaced`]).
++    pool_first: bool,
+     /// KV-1 (`ASTRAL_Q4_KVPOOL`): device-parked conversations stay where they ran, in the session's block pool ([`Tier::Slot`]).
+     pooled: bool,
+     /// KV-1: whether the last request of the session's own conversation was a background one.
+@@ -173,6 +178,21 @@ fn longest_prefix<'a>(prefixes: impl Iterator<Item = &'a [u32]>, prompt: &[u32])
+     prefixes.enumerate().filter(|(_, p)| !p.is_empty() && p.len() < prompt.len() && prompt.starts_with(p)).map(|(i, p)| (p.len(), i)).max()
+ }
+ 
++/// Of the ascending `ends` of a prompt's leading system turns, those a shared prefix is stored at when each has to add at least `min` tokens
++/// to the one before it (the first: to nothing). A client sends the tools alike in every conversation; the system messages after them may
++/// name its working directory, so that a prefix up to their end is of no use to another conversation: the earlier end goes first.
++fn spaced(ends: impl Iterator<Item = usize>, min: usize) -> Vec<usize> {
++    let mut at = 0;
++    ends.filter(|&e| {
++        let far = e >= at + min;
++        if far {
++            at = e;
++        }
++        far
++    })
++    .collect()
++}
++
+ /// Q4-24: where the lane of version `ver` is now, of the lanes' versions.
+ fn place_of(mut vers: impl Iterator<Item = u64>, ver: u64) -> Option<usize> {
+     vers.position(|v| v == ver)
+@@ -1250,6 +1270,7 @@ fn load(cfg: &Qwen4Config) -> Result<Backend> {
+                 pool: Vec::new(),
+                 pool_max: 0,
+                 pool_min: 1024,
++                pool_first: false,
+                 pooled: kvpool > 0,
+                 bg: false,
+                 copies: Vec::new(),
+@@ -1302,7 +1323,11 @@ fn load(cfg: &Qwen4Config) -> Result<Backend> {
+                 p.pool_min = m.parse::<usize>().ok().filter(|&m| m > 0).ok_or_else(|| AstralError::Invalid(format!("ASTRAL_Q4_PREFIX_MIN={m}: tokens")))?;
+             }
+             p.pool_max = n;
++            p.pool_first = flag("ASTRAL_Q4_PREFIX_FIRST");
+             eprintln!("astral: shared prefix pool: up to {n} prefixes (a prompt's leading system turns, at least {} tokens) on the host tier", p.pool_min);
++            if p.pool_first {
++                eprintln!("astral: shared prefixes: the first of two ends close together is stored");
++            }
+         }
+     }
+     let log_tokens = !std::env::var_os("ASTRAL_REQUEST_LOG_TOKENS").is_some_and(|v| v == "0");
+@@ -1336,6 +1361,13 @@ fn load(cfg: &Qwen4Config) -> Result<Backend> {
+             Some(r)
+         }
+     };
++    let block_judge = flag("ASTRAL_Q4_BLOCK_JUDGE");
++    if block_judge {
++        if draft_temp.is_none() {
++            return Err(AstralError::Invalid("ASTRAL_Q4_BLOCK_JUDGE takes ASTRAL_Q4_DRAFT_TEMP".into()));
++        }
++        eprintln!("astral: drawn drafts are judged as a block");
++    }
+     let turns = (sessions > 1).then(|| Turns {
+         max: sessions,
+         share: share as f64 / 100.0,
+@@ -1365,6 +1397,7 @@ fn load(cfg: &Qwen4Config) -> Result<Backend> {
+         spec_sample: flag("ASTRAL_Q4_SPEC_SAMPLE"),
+         spec_lead,
+         draft_temp,
++        block_judge,
+         park,
+         log_tokens,
+         log_rounds,
+@@ -1444,6 +1477,8 @@ struct Stats {
+     merged: (usize, usize, usize, usize),
+     /// KV-3: how often its drafts were right in the last merged rounds.
+     right: Option<f32>,
++    /// ASTRAL_Q4_BLOCK_JUDGE: the drafts its rounds were expected to keep, given the drafts, judged one by one and judged as a block.
++    expect: (f64, f64),
+ }
+ 
+ /// v3.0.453: one speculative round for the lab request log: the committed position before it, the drafts, how many of them the
+@@ -1666,6 +1701,7 @@ struct Knobs {
+     spec_sample: bool,
+     spec_lead: usize,
+     draft_temp: Option<f32>,
++    block_judge: bool,
+     lookup: Option<(usize, usize)>,
+ }
+ 
+@@ -1724,6 +1760,9 @@ fn trace_end(b: &Backend, job: &Job, finish: &str, st: &Stats, committed: u64) {
+                 v["merged"] = json!([st.merged.0, st.merged.1, st.merged.2, st.merged.3]);
+             }
+         }
++        if b.block_judge {
++            v["judge_expect"] = json!([st.expect.0, st.expect.1]);
++        }
+         if b.log_rounds {
+             v["prompt"] = json!(job.prompt);
+             v["max_tokens"] = json!(job.max_tokens);
+@@ -1771,7 +1810,7 @@ fn begin(b: &mut Backend, a: &mut Active) -> Result<()> {
+ /// One launch of `a`'s prefill or one round of its decode, on the session's state (its own); Some(finish) when it is over. Before a
+ /// prefill launch `gate` is asked with the prompt tokens left: true ends the request there ("cancelled").
+ fn advance(b: &mut Backend, a: &mut Active, gate: &dyn Fn(&Job, usize) -> bool) -> Result<Option<&'static str>> {
+-    let k = Knobs { block: b.block as u64, gpu_sample: b.gpu_sample, spec_sample: b.spec_sample, spec_lead: b.spec_lead, draft_temp: b.draft_temp, lookup: b.lookup };
++    let k = Knobs { block: b.block as u64, gpu_sample: b.gpu_sample, spec_sample: b.spec_sample, spec_lead: b.spec_lead, draft_temp: b.draft_temp, block_judge: b.block_judge, lookup: b.lookup };
+     let (job, st) = (&a.job, &mut a.st);
+     let fin = match &mut a.ph {
+         Phase::Prefill(p) => match p.launch(&mut b.s, &mut b.pc, &mut b.park, job, st, gate)? {
+@@ -2937,7 +2976,7 @@ fn close_after(b: &mut Backend, run: &mut Vec<Active>, id: u64) -> Result<Option
+ /// KV-3: proposes, verifies all rows at once, then judges, sends and commits each request's.
+ fn merged_round(b: &mut Backend, run: &mut [Active], parts: &mut [Part]) -> Result<()> {
+     let most = b.turns.as_ref().map_or(0, |t| t.merge);
+-    let (gpu, temp) = (b.gpu_sample, b.draft_temp);
++    let (gpu, temp, block) = (b.gpu_sample, b.draft_temp, b.block_judge);
+     let s = &mut b.s;
+     let members = parts.iter().filter(|p| !p.step.is_empty()).count();
+     // The interactive ones propose first; the others only while rows are left.
+@@ -2973,7 +3012,7 @@ fn merged_round(b: &mut Backend, run: &mut [Active], parts: &mut [Part]) -> Resu
+         let draws: Vec<Draw> = parts
+             .iter()
+             .map(|p| match (temp, &run[p.i].ph) {
+-                (Some(r), Phase::Decode(Decode { sp: Some(sp), .. })) => sp.draw(r, p.c0),
++                (Some(r), Phase::Decode(Decode { sp: Some(sp), .. })) => sp.draw(r, p.c0, block),
+                 _ => Draw::default(),
+             })
+             .collect();
+@@ -3048,7 +3087,7 @@ fn merged_round(b: &mut Backend, run: &mut [Active], parts: &mut [Part]) -> Resu
+                 let acc = ds.iter().zip(c).take_while(|(d, c)| d == c).count();
+                 (acc, c[acc])
+             }
+-            Some(sp) => judge_found(s, st, sp, found.as_deref().map(|f| &f[at..at + t]), at, &Round { step: &p.step, dist: &p.dist, c0: p.c0 }, &mut b.sample_scratch)?,
++            Some(sp) => judge_found(s, st, sp, found.as_deref().map(|f| &f[at..at + t]), at, &Round { step: &p.step, dist: &p.dist, c0: p.c0, block }, &mut b.sample_scratch)?,
+         };
+         d.t = next;
+         let kept = emit_round(job, st, &ds[..acc], next, &mut d.fin);
+@@ -3192,6 +3231,7 @@ impl Prefill {
+     /// Of `job`'s prompt after its first `start` tokens, which the state holds.
+     fn new(park: Option<&Park>, job: &Job, start: usize) -> Self {
+         let anchors = match park.filter(|p| p.pool_max > 0) {
++            Some(p) if p.pool_first => spaced(job.anchors.iter().copied().filter(|&a| a < job.prompt.len()), p.pool_min),
+             Some(p) => job.anchors.iter().copied().filter(|&a| a >= p.pool_min && a < job.prompt.len()).collect(),
+             None => Vec::new(),
+         };
+@@ -3340,7 +3380,7 @@ impl Decode {
+         let looked = hit.is_some();
+         let Guess { ids: drafts, dist, .. } = match (hit, k.draft_temp.zip(self.sp.as_ref())) {
+             (Some(ids), _) => Guess { ids, ..Guess::default() },
+-            (None, Some((r, sp))) => s.propose_drawn(self.t, sp.draw(r, c0))?,
++            (None, Some((r, sp))) => s.propose_drawn(self.t, sp.draw(r, c0, k.block_judge))?,
+             (None, None) => Guess { ids: s.propose(self.t, None)?, ..Guess::default() },
+         };
+         let tv = tp.map(|_| Instant::now());
+@@ -3353,7 +3393,7 @@ impl Decode {
+                 let acc = drafts.iter().zip(&choice).take_while(|(d, c)| d == c).count();
+                 (acc, choice[acc])
+             }
+-            Some(sp) => judge_rows(s, st, sp, k.gpu_sample, &Round { step: &step, dist: &dist, c0 }, scratch)?,
++            Some(sp) => judge_rows(s, st, sp, k.gpu_sample, &Round { step: &step, dist: &dist, c0, block: k.block_judge }, scratch)?,
+         };
+         self.t = next;
+         let kept = emit_round(job, st, &drafts[..acc], next, &mut self.fin);
+@@ -3369,11 +3409,13 @@ impl Decode {
+     }
+ }
+ 
+-/// A round to judge: the anchor and the drafts, from position `c0`, and the distribution each draft was drawn from (none: not drawn).
++/// A round to judge: the anchor and the drafts, from position `c0`, the distribution each draft was drawn from (none: not drawn), and whether
++/// drawn drafts are judged as a block ([`BlockJudge`]).
+ struct Round<'a> {
+     step: &'a [u32],
+     dist: &'a [Vec<(u32, f64)>],
+     c0: u64,
++    block: bool,
+ }
+ 
+ /// Q4-21: a sampled speculative round's verify of `step` (the anchor, then the drafts) from position `c0`: how many drafts are accepted
+@@ -3389,30 +3431,23 @@ fn judge_rows(s: &mut Session, st: &mut Stats, sp: &Sampling, gpu: bool, r: &Rou
+ 
+ /// [`judge_rows`] on the last verify's rows from `at` on, whose candidates are `found` (within the request's span or a wider one).
+ fn judge_found(s: &Session, st: &mut Stats, sp: &Sampling, found: Option<&[Cands]>, at: usize, r: &Round<'_>, scratch: &mut SampleScratch) -> Result<(usize, u32)> {
+-    let Round { step, dist, c0 } = *r;
+-    let (span, top_k, drafts) = (sp.span(), sp.top_k as usize, &step[1..]);
++    let Round { step, dist, c0, block } = *r;
++    let drafts = &step[1..];
++    if block && !drafts.is_empty() && dist.len() >= drafts.len() {
++        let mut j = BlockJudge::new();
++        for i in 0..step.len() {
++            let mass = row_dist(s, st, sp, found, at, i, scratch)?;
++            let next = drafts.get(i).map(|&d| (d, dist[i].as_slice()));
++            if !j.row(&scratch.weights, mass, next, unit(sp.seed ^ BLOCK_SALT, round_key(c0, i))) {
++                break;
++            }
++        }
++        st.expect = (st.expect.0 + j.one_by_one, st.expect.1 + j.as_block);
++        return Ok(j.end(unit(sp.seed, c0 + j.acc as u64 + 1)));
++    }
+     let mut acc = 0;
+     for i in 0..step.len() {
+-        let m = match found {
+-            Some(f) => match &f[i] {
+-                (m, Some(c)) => {
+-                    let lo = *m - span;
+-                    scratch.cands.clear();
+-                    scratch.cands.extend(c.iter().copied().filter(|p| p.1 >= lo));
+-                    *m
+-                }
+-                (_, None) => {
+-                    st.sample_full_rows += 1;
+-                    let logits = s.logits_row(at + i)?;
+-                    host_cands_into(&logits, span, top_k, &mut scratch.cands)
+-                }
+-            },
+-            None => {
+-                let logits = s.logits_row(at + i)?;
+-                host_cands_into(&logits, span, top_k, &mut scratch.cands)
+-            }
+-        };
+-        let mass = sp.dist_into(m, &mut scratch.cands, &mut scratch.weights);
++        let mass = row_dist(s, st, sp, found, at, i, scratch)?;
+         let pos = c0 + i as u64 + 1;
+         match drafts.get(i) {
+             Some(&d) => match dist.get(i).map_or_else(|| judge(&scratch.weights, mass, d, sp.seed, pos), |q| judge_drawn(&scratch.weights, mass, d, q, sp.seed, pos)) {
+@@ -3425,6 +3460,111 @@ fn judge_found(s: &Session, st: &mut Stats, sp: &Sampling, found: Option<&[Cands
+     Ok((acc, 0))
+ }
+ 
++/// The target's distribution at row `at + i` of the last verify into `scratch.weights` (from its candidates `found[i]`, else from its logits);
++/// returns the weights' sum.
++fn row_dist(s: &Session, st: &mut Stats, sp: &Sampling, found: Option<&[Cands]>, at: usize, i: usize, scratch: &mut SampleScratch) -> Result<f64> {
++    let (span, top_k) = (sp.span(), sp.top_k as usize);
++    let m = match found.map(|f| &f[i]) {
++        Some((m, Some(c))) => {
++            let lo = *m - span;
++            scratch.cands.clear();
++            scratch.cands.extend(c.iter().copied().filter(|p| p.1 >= lo));
++            *m
++        }
++        other => {
++            st.sample_full_rows += usize::from(other.is_some());
++            let logits = s.logits_row(at + i)?;
++            host_cands_into(&logits, span, top_k, &mut scratch.cands)
++        }
++    };
++    Ok(sp.dist_into(m, &mut scratch.cands, &mut scratch.weights))
++}
++
++/// `ASTRAL_Q4_BLOCK_JUDGE=1` (default off, with ASTRAL_Q4_DRAFT_TEMP): a round's drawn drafts judged as a block instead of one after another:
++/// block verification (Sun et al., arXiv 2403.10444, algorithm 2). The tokens keep the target's distribution, and no round keeps fewer drafts
++/// on average: a draft the target likes less than the draft model does can stay for the sake of the ones after it, which one-by-one judging
++/// throws away with it.
++///
++/// Row i holds the target's distribution p after the first i drafts, q is the one the next draft was drawn from. `keep` is
++/// min(1, keep * p(d) / q(d)) over the drafts d so far. The first i drafts are kept with the chance s / (s + 1 - keep), s the sum of
++/// max(0, keep * p - q); after the last draft with `keep`. The largest i that is kept counts, and the token after it is drawn from
++/// max(0, keep * p - q), after the last draft from p.
++///
++/// Where the drafts end may depend on the drafts before that point, never on a later one: the drafts not made are then as if drawn from the
++/// target. Every draw of a round takes part in its outcome, so the next round, which starts before the last of these positions, must not use
++/// them again: the draws are keyed by the round ([`round_key`]), not by the position.
++struct BlockJudge {
++    rows: usize,
++    keep: f64,
++    acc: usize,
++    rest: Vec<(u32, f64)>,
++    /// The chance that one-by-one judging gets this far; and the drafts either way is expected to keep, given the drafts.
++    each: f64,
++    one_by_one: f64,
++    as_block: f64,
++}
++
++impl BlockJudge {
++    fn new() -> Self {
++        BlockJudge { rows: 0, keep: 1.0, acc: 0, rest: Vec::new(), each: 1.0, one_by_one: 0.0, as_block: 0.0 }
++    }
++
++    /// The next row: the target's weights `w` (their sum `mass`), the draft after it with its distribution (None: no more drafts) and a
++    /// uniform draw. False when no later row can be kept.
++    fn row(&mut self, w: &[(u32, f64)], mass: f64, next: Option<(u32, &[(u32, f64)])>, u: f64) -> bool {
++        let of = |v: &[(u32, f64)], t: u32| v.iter().find(|p| p.0 == t).map_or(0.0, |p| p.1);
++        let i = self.rows;
++        self.rows += 1;
++        let mut rest = Vec::new();
++        let chance = match next {
++            None => self.keep,
++            Some((_, q)) => {
++                rest.extend(w.iter().map(|&(t, p)| (t, self.keep * p / mass - of(q, t))).filter(|p| p.1 > 0.0));
++                let s: f64 = rest.iter().map(|p| p.1).sum();
++                let all = s + 1.0 - self.keep;
++                if all > 0.0 {
++                    s / all
++                } else {
++                    1.0
++                }
++            }
++        };
++        if i == 0 || u < chance {
++            if rest.is_empty() {
++                rest.extend_from_slice(w);
++            }
++            (self.acc, self.rest) = (i, rest);
++        }
++        if i > 0 {
++            self.as_block = chance * i as f64 + (1.0 - chance) * self.as_block;
++        }
++        let Some((d, q)) = next else { return false };
++        let (p, q) = (of(w, d) / mass, of(q, d));
++        let times = |k: f64| {
++            if p <= 0.0 {
++                0.0
++            } else if k * p >= q {
++                1.0
++            } else {
++                k * p / q
++            }
++        };
++        (self.each, self.keep) = (self.each * times(1.0), times(self.keep));
++        self.one_by_one += self.each;
++        self.keep > 0.0
++    }
++
++    /// How many drafts are kept and the token after them, drawn with the uniform `u`.
++    fn end(&self, u: f64) -> (usize, u32) {
++        (self.acc, pick(&self.rest, u * self.rest.iter().map(|p| p.1).sum::<f64>()))
++    }
++}
++
++/// The key of a round's `i`-th draw of a kind ([`unit`]): no other round of the request starts at `c0`.
++fn round_key(c0: u64, i: usize) -> u64 {
++    c0 << 8 | i as u64
++}
++
+ /// A uniform draw in [0, 1) from the seed and the position (SplitMix64).
+ fn unit(seed: u64, pos: u64) -> f64 {
+     let mut z = (seed ^ pos.wrapping_mul(0x9E37_79B9_7F4A_7C15)).wrapping_add(0x9E37_79B9_7F4A_7C15);
+@@ -3470,6 +3610,8 @@ const SAMPLE_NATS: f32 = 20.0;
+ const ACCEPT_SALT: u64 = 0x5DEE_CE66_D1A4_F00D;
+ /// The draws of the drafts, apart from both others at the same position.
+ const DRAFT_SALT: u64 = 0x2B99_2DDF_A232_49D6;
++/// The draws of [`BlockJudge`], apart from the others.
++const BLOCK_SALT: u64 = 0x7C15_93A8_E1B2_640F;
+ 
+ /// A request's sampling: temperature, top_p, top_k (0: off; audit F4) and seed.
+ struct Sampling {
+@@ -3485,11 +3627,12 @@ impl Sampling {
+         SAMPLE_NATS * self.temp
+     }
+ 
+-    /// How the drafts after position `c0` are drawn at `r` times the request's temperature.
+-    fn draw(&self, r: f32, c0: u64) -> Draw {
++    /// How the drafts after position `c0` are drawn at `r` times the request's temperature: by their positions, or when they are judged as a
++    /// `block` by the round.
++    fn draw(&self, r: f32, c0: u64, block: bool) -> Draw {
+         let mut d = Draw { it: 1.0 / (r * self.temp), ..Draw::default() };
+-        for (u, pos) in d.u.iter_mut().zip(c0 + 1..) {
+-            *u = unit(self.seed ^ DRAFT_SALT, pos) as f32;
++        for (i, u) in d.u.iter_mut().enumerate() {
++            *u = unit(self.seed ^ DRAFT_SALT, if block { round_key(c0, i) } else { c0 + 1 + i as u64 }) as f32;
+         }
+         d
+     }
+@@ -3678,8 +3821,8 @@ fn judge_drawn(w: &[(u32, f64)], mass: f64, d: u32, q: &[(u32, f64)], seed: u64,
+ #[cfg(test)]
+ mod tests {
+     use super::{
+-        block_rows, emit_round, first_out, first_to_go, host_cands, host_cands_into, judge, judge_drawn, log_round, longest_prefix, oldest, pick, place_of, round_log_json, share_rows, unit, Class,
+-        CopyState, Lookup, Prefill, PrefillRun, PrefixCache, SampleScratch, Sampling, Stats, Turn, Turns, ACCEPT_SALT, PARK_STALE, SAMPLE_CAP,
++        block_rows, emit_round, first_out, first_to_go, host_cands, host_cands_into, judge, judge_drawn, log_round, longest_prefix, oldest, pick, place_of, round_key, round_log_json, share_rows,
++        spaced, unit, BlockJudge, Class, CopyState, Lookup, Prefill, PrefillRun, PrefixCache, SampleScratch, Sampling, Stats, Turn, Turns, ACCEPT_SALT, BLOCK_SALT, PARK_STALE, SAMPLE_CAP,
+     };
+     use crate::engine::{self, Event, Job};
+     use std::cell::Cell;
+@@ -3702,6 +3845,19 @@ mod tests {
+         assert_eq!(oldest(std::iter::empty()), None);
+     }
+ 
++    #[test]
++    fn a_prefix_is_stored_at_the_first_of_two_ends_close_together() {
++        let at = |ends: &[usize], min| spaced(ends.iter().copied(), min);
++        // pi: the tools, then a system message with the working directory; Codex: both ends far apart.
++        assert_eq!(at(&[1516, 1659], 1024), [1516]);
++        assert_eq!(at(&[4047, 8028], 1024), [4047, 8028]);
++        // Few tools: the first end alone is too short, the second is not.
++        assert_eq!(at(&[612, 1106], 1024), [1106]);
++        assert_eq!(at(&[1024, 2048], 1024), [1024, 2048]);
++        assert_eq!(at(&[1023, 2046], 1024), [2046]);
++        assert!(at(&[500, 900], 1024).is_empty() && at(&[], 1024).is_empty());
++    }
++
+     #[test]
+     fn a_lane_is_found_again_after_others_were_dropped() {
+         // Lane 7 leaves the device while the host-parked ones before it are dropped for room: its old index is another lane's, or
+@@ -4100,7 +4256,7 @@ mod tests {
+         for q in [[(5u32, 0.2f64), (6, 0.5), (8, 0.1), (99, 0.2)], [(99, 0.7), (98, 0.3), (97, 0.0), (5, 0.0)], [(5, 0.5), (6, 0.3), (7, 0.15), (8, 0.05)]] {
+             let (mut count, mut accepted) = ([0u64; 4], 0u64);
+             for pos in 0..n {
+-                let d = pick(&q, f64::from(sp.draw(0.5, pos - pos % 7).u[(pos % 7) as usize]));
++                let d = pick(&q, f64::from(sp.draw(0.5, pos - pos % 7, false).u[(pos % 7) as usize]));
+                 let t = judge_drawn(&w, 2.0, d, &q, sp.seed, pos - pos % 7 + 1 + pos % 7).unwrap_or_else(|| {
+                     accepted += 1;
+                     d
+@@ -4116,6 +4272,101 @@ mod tests {
+         }
+     }
+ 
++    /// A target and a draft over four tokens, each by the token before; the draft gives one token the target never does and lacks another.
++    fn toy(prev: u32) -> (Vec<(u32, f64)>, Vec<(u32, f64)>) {
++        let p = [[4.0, 3.0, 2.0, 1.0], [0.5, 6.0, 0.0, 1.5], [2.0, 2.0, 5.0, 1.0], [1.0, 0.2, 0.3, 0.5]][prev as usize];
++        let q = [[0.6, 0.1, 0.3, 0.0], [0.1, 0.5, 0.3, 0.1], [0.05, 0.05, 0.1, 0.8], [0.25, 0.25, 0.25, 0.25]][prev as usize];
++        let v = |x: [f64; 4]| x.into_iter().enumerate().filter(|p| p.1 > 0.0).map(|(i, p)| (i as u32, p)).collect();
++        (v(p), v(q))
++    }
++
++    /// `n` tokens after token 0 in rounds of up to three drafts, which end before a row whose best candidate is unlikely (`cut`), and the
++    /// rounds' drafts kept, expected one by one and expected as a block.
++    fn toy_run(seed: u64, n: usize, cut: bool, block: bool) -> (Vec<u32>, [f64; 3]) {
++        let sp = Sampling { temp: 1.0, top_p: 1.0, top_k: 0, seed };
++        let (mut out, mut sum) = (vec![0u32], [0.0; 3]);
++        while out.len() <= n {
++            let c0 = out.len() as u64 - 1;
++            let u = sp.draw(1.0, c0, block).u;
++            let (mut d, mut prev, mut chance) = (Vec::new(), *out.last().unwrap(), 1.0);
++            for &u in &u[..3] {
++                let q = toy(prev).1;
++                chance *= q.iter().map(|q| q.1).fold(0.0, f64::max);
++                if cut && chance < 0.3 {
++                    break;
++                }
++                prev = pick(&q, f64::from(u));
++                d.push((prev, q));
++            }
++            let (mut j, mut prev) = (BlockJudge::new(), *out.last().unwrap());
++            for i in 0..=d.len() {
++                let w = toy(prev).0;
++                let mass = w.iter().map(|p| p.1).sum();
++                if !j.row(&w, mass, d.get(i).map(|(d, q)| (*d, q.as_slice())), unit(seed ^ BLOCK_SALT, round_key(c0, i))) {
++                    break;
++                }
++                prev = d[i].0;
++            }
++            let (acc, next) = j.end(unit(seed, c0 + j.acc as u64 + 1));
++            out.extend(d[..acc].iter().map(|d| d.0).chain([next]));
++            sum = [sum[0] + acc as f64, sum[1] + j.one_by_one, sum[2] + j.as_block];
++        }
++        out.truncate(n + 1);
++        (out, sum)
++    }
++
++    #[test]
++    fn a_block_of_drafts_leaves_the_targets_distribution() {
++        // The joint distribution of five tokens over several rounds: each of the 1,024 texts comes as often as the target says, whether the
++        // drafts end early or not; the kept drafts are as many as expected and more than one by one.
++        const N: usize = 5;
++        let runs = 400_000u64;
++        for cut in [false, true] {
++            let (mut count, mut sum) = (vec![0u32; 1 << (2 * N)], [0.0; 3]);
++            for seed in 0..runs {
++                let (t, s) = toy_run(seed, N, cut, true);
++                count[t[1..].iter().fold(0, |a, &x| a << 2 | x as usize)] += 1;
++                sum.iter_mut().zip(s).for_each(|(a, b)| *a += b);
++            }
++            let (mut chi, mut cells) = (0.0, 0);
++            for (k, &c) in count.iter().enumerate() {
++                let (mut p, mut prev) = (1.0, 0u32);
++                for i in (0..N).rev() {
++                    let x = (k >> (2 * i) & 3) as u32;
++                    let w = toy(prev).0;
++                    p *= w.iter().find(|w| w.0 == x).map_or(0.0, |w| w.1) / w.iter().map(|w| w.1).sum::<f64>();
++                    prev = x;
++                }
++                let e = p * runs as f64;
++                if p == 0.0 {
++                    assert_eq!(c, 0, "text {k} is never the target's");
++                } else if e >= 10.0 {
++                    chi += (f64::from(c) - e).powi(2) / e;
++                    cells += 1;
++                }
++            }
++            // The mean of chi-square is the cells, its standard deviation the root of twice as many.
++            assert!(cells > 300 && (chi - f64::from(cells)).abs() < 5.0 * f64::from(2 * cells).sqrt(), "cut {cut}: chi-square {chi} of {cells} texts");
++            let (kept, one, block) = (sum[0] / runs as f64, sum[1] / runs as f64, sum[2] / runs as f64);
++            assert!((kept - block).abs() < 0.01 && block > one * 1.02, "kept {kept}, expected {block}, one by one {one}");
++        }
++    }
++
++    #[test]
++    fn a_block_keeps_what_the_draft_got_right() {
++        // The draft's distribution is the target's: everything stays. A draft the target never gives ends the block before it.
++        let w = [(1u32, 3.0f64), (2, 1.0)];
++        let q = [(1u32, 0.75f64), (2, 0.25)];
++        let mut j = BlockJudge::new();
++        assert!(j.row(&w, 4.0, Some((1, &q)), 0.999) && j.row(&w, 4.0, Some((2, &q)), 0.999) && !j.row(&w, 4.0, None, 0.999));
++        assert_eq!((j.acc, j.end(0.9).1), (2, 2));
++        assert!((j.as_block - 2.0).abs() < 1e-9 && (j.one_by_one - 2.0).abs() < 1e-9);
++        let bad = [(7u32, 1.0f64)];
++        let mut j = BlockJudge::new();
++        assert!(j.row(&w, 4.0, Some((1, &q)), 0.0) && !j.row(&w, 4.0, Some((7, &bad)), 0.999));
++        assert!(j.acc <= 1 && j.end(0.0).1 == 1);
++    }
++
+     #[test]
+     fn rows_of_a_shared_proposal() {
+         assert_eq!(block_rows(6, &[(true, 0.77), (false, 0.77)]), [4, 2]);
