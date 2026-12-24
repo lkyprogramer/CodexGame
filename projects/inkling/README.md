@@ -4,6 +4,7 @@ Inkling-2-Mini 在单张 4090 上的自有引擎（Astral fork）研究：实验
 
 | 日期 | 文档 | 内容 |
 |---|---|---|
+| 2026-12-24 | [Colab_A100_Loop_Exploration_20261224/](Colab_A100_Loop_Exploration_20261224/) | Colab A100-40GB 五大方向循环探索完整汇报、基础 metrics、复现脚本与 AI 接手方案（方向 1/2/5 完结、方向 3 5/7 臂 + Gate 0、方向 4 停线审计） |
 | 2026-12-21 | [Inkling_4090_Native_Loop_Model_and_Engine_Deep_Research_20261221.md](Inkling_4090_Native_Loop_Model_and_Engine_Deep_Research_20261221.md) | Inkling 原生循环推理模型与 4090 引擎深度调研及演进方案（含 `Inkling-2-Mini-Base` 与语料库交叉核查） |
 | 2026-12-20 | [../qwen4/Qwen4_Inkling_4090_Raschka_Review_20261220/](../qwen4/Qwen4_Inkling_4090_Raschka_Review_20261220/) | Raschka 综述对照：Inkling / Qwen4 / Loop 推理引擎深度复盘与演进反馈 （2 个文件） |
 | 2026-12-12 | [Inkling_2_Mini_Base_Exploration_20261212/](Inkling_2_Mini_Base_Exploration_20261212/) | Inkling 2 Mini Base 后续探索方案 （4 个文件） |

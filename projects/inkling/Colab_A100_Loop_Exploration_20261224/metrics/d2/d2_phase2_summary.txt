@@ -1,0 +1,52 @@
+# Direction 2 Phase 2 Summary (taps=[5, 17, 29, 36], mode=pre, bs=32)
+train_windows={'gen_tail': 2304, 'prefix': 1024, 'total': 3328} | mask_emb_diff=0.00e+00 | elapsed_s=248.3 | peak_GiB=9.72
+Winner (selected strictly on dev): {'beats_zs_dev': True, 'dev_score': [4.864583333333333, 5.026041666666667], 'name': 'd2_full_dpace_sel', 'saved_bytes': 989975648, 'saved_sha256': '207289ce976b8b76cfe1d6c3aecbb0501e41b426403480c818ca3ff56c9ce579', 'zs_dev_score': [4.322916666666667, 4.286458333333333]}
+
+Arm                  | Params     | Ep | Dev s7 | Dev s1 | Test s7 sel (raw)  | Test s1 sel (raw)  | s1 NLL | p1_raw(s1)
+------------------------------------------------------------------------------------------------------------------------
+d2_zs                |          0 |  0 | 4.3229 | 4.2865 | 4.1250 (4.0069)    | 4.2558 (4.0926)    | 3.5273 | 0.7801
+d2_fc_only_dpace     | 21,235,968 |  1 | 4.7812 | 4.8333 | 4.9097 (4.7222)    | 4.8391 (4.7002)    | 1.9474 | 0.8519
+d2_full_uniform      | 391,469,312 |  1 | 4.6771 | 4.9167 | 4.6111 (4.6597)    | 4.8657 (4.8484)    | 1.8074 | 0.8542
+d2_full_dpace        | 391,469,312 |  2 | 4.7396 | 4.9115 | 4.6597 (4.7222)    | 4.8704 (4.9294)    | 1.8805 | 0.8692
+d2_full_dpace_sel    | 392,059,136 |  1 | 4.8646 | 5.0260 | 4.8611 (4.6319)    | 4.9699 (4.8229)    | 1.8238 | 0.8623
+d2_full_dpace_s4091  | 391,469,312 |  2 | 4.7292 | 4.9253 | 4.6875 (4.7847)    | 4.8681 (4.9294)    | 1.9263 | 0.8681
+
+## Per-position prefix hit rates (test stride=1 selector) & pos NLL
+  d2_zs               : hits=[0.7836, 0.6331, 0.5081, 0.4236, 0.3553, 0.3044, 0.2477] | pos_nll=[1.5077, 2.4423, 3.3256, 3.7899, 4.1644, 4.5408, 4.9205]
+  d2_fc_only_dpace    : hits=[0.8484, 0.7025, 0.5972, 0.5162, 0.4491, 0.3912, 0.3345] | pos_nll=[0.6142, 1.3208, 1.7053, 2.0357, 2.368, 2.654, 2.9334]
+  d2_full_uniform     : hits=[0.8495, 0.7118, 0.6088, 0.5197, 0.4479, 0.3912, 0.3368] | pos_nll=[0.5779, 1.2168, 1.5908, 1.9313, 2.2213, 2.4399, 2.6736]
+  d2_full_dpace       : hits=[0.8611, 0.7245, 0.6169, 0.5197, 0.4398, 0.3843, 0.3241] | pos_nll=[0.5838, 1.2241, 1.6373, 2.0216, 2.3214, 2.5816, 2.7935]
+  d2_full_dpace_sel   : hits=[0.8542, 0.7292, 0.6204, 0.5347, 0.4688, 0.4074, 0.3553] | pos_nll=[0.5395, 1.1814, 1.5902, 1.9479, 2.2554, 2.4912, 2.7608]
+  d2_full_dpace_s4091 : hits=[0.8657, 0.7199, 0.6146, 0.5139, 0.4398, 0.3819, 0.3322] | pos_nll=[0.6184, 1.2558, 1.6829, 2.0503, 2.3405, 2.6501, 2.8857]
+
+## Paired Sequence-Clustered Bootstrap (10,000x, 95% CI) on Test
+### Metric: stride7_sel
+  d2_fc_only_dpace     - d2_zs                = +0.7847 [+0.4167, +1.1806] *
+  d2_full_uniform      - d2_zs                = +0.4861 [+0.0903, +0.8750] *
+  d2_full_dpace        - d2_zs                = +0.5347 [+0.1042, +0.9792] *
+  d2_full_dpace_sel    - d2_zs                = +0.7361 [+0.3194, +1.1667] *
+  d2_full_dpace_s4091  - d2_zs                = +0.5625 [+0.1736, +0.9444] *
+  d2_full_dpace        - d2_full_uniform      = +0.0486 [-0.2083, +0.3125]
+  d2_full_dpace_sel    - d2_full_dpace        = +0.2014 [-0.0556, +0.4444]
+  d2_full_dpace        - d2_fc_only_dpace     = -0.2500 [-0.5069, -0.0139] *
+  d2_full_dpace_s4091  - d2_full_dpace        = +0.0278 [-0.2014, +0.2986]
+### Metric: stride1_sel
+  d2_fc_only_dpace     - d2_zs                = +0.5833 [+0.3981, +0.7940] *
+  d2_full_uniform      - d2_zs                = +0.6100 [+0.3553, +0.8796] *
+  d2_full_dpace        - d2_zs                = +0.6146 [+0.3391, +0.9236] *
+  d2_full_dpace_sel    - d2_zs                = +0.7141 [+0.4086, +1.0532] *
+  d2_full_dpace_s4091  - d2_zs                = +0.6123 [+0.3715, +0.8762] *
+  d2_full_dpace        - d2_full_uniform      = +0.0046 [-0.1308, +0.1308]
+  d2_full_dpace_sel    - d2_full_dpace        = +0.0995 [-0.0451, +0.2338]
+  d2_full_dpace        - d2_fc_only_dpace     = +0.0312 [-0.1308, +0.1933]
+  d2_full_dpace_s4091  - d2_full_dpace        = -0.0023 [-0.0856, +0.0856]
+
+2-seed d2_full_dpace: test s7=4.6736 ± 0.0196, s1=4.8692 ± 0.0016
+
+## 4090 Throughput Projection (Analytical, Pending On-Card SM89 Verification)
+Model: tok/s = mean_accepted / (t_verify_R2 + t_draft_df2); assume t_verify_R2 ~= 14.0-16.0 ms/step (draft ~2.0 ms -> t_step ~ 16-18 ms/round, or verify relative to R3)
+  t_round=14.0 ms | R2+ZS(4.256)=304.0 tok/s | R2+d2_full_dpace_sel(4.970)=355.0 tok/s | gain=+51.0 tok/s
+  t_round=15.0 ms | R2+ZS(4.256)=283.7 tok/s | R2+d2_full_dpace_sel(4.970)=331.3 tok/s | gain=+47.6 tok/s
+  t_round=16.0 ms | R2+ZS(4.256)=266.0 tok/s | R2+d2_full_dpace_sel(4.970)=310.6 tok/s | gain=+44.6 tok/s
+  t_round=17.0 ms | R2+ZS(4.256)=250.3 tok/s | R2+d2_full_dpace_sel(4.970)=292.3 tok/s | gain=+42.0 tok/s
+  t_round=18.0 ms | R2+ZS(4.256)=236.4 tok/s | R2+d2_full_dpace_sel(4.970)=276.1 tok/s | gain=+39.7 tok/s

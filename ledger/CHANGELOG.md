@@ -1,5 +1,16 @@
 # 版本变更
 
+## v3.0.505 · 2026-12-24
+
+- 归档 Colab `A100-SXM4-40GB`（Run ID `ib-20261223134719-3fffbd`）五大方向循环探索完整文档包：`projects/inkling/Colab_A100_Loop_Exploration_20261224/`（含 `README.md`、`HANDOFF_AND_NEXT_STEPS.md`、`reports/` 6 份详细汇报、`metrics/` 结构化 JSON + 原始校验回执 + CU 账本、`scripts/` 23 个已过 AST 校验脚本；不含大权重与敏感信息，未修改引擎代码及 4090 运行时）：
+  - **方向 1（Inkling Base/Mini 诊断 + C32 `R3→R2` 控制器蒸馏）**：100% 完成（`20.77 CU`）。`[事实]` 纯控制器 + 跨遍查询（`28.42M` FP32，转 BF16 `54 MiB`）配合 Top-64 软 KL 在 blind confirm 上 3 种子平均闭合 `95.4%` `R3−R2` 差距（主种子 `s4090` `+99.6%`、`bs=1 CHUNK=8` `+94.7%`、`R1_diff=0`、`R3` 反升 `2.2001→2.0309`）；零样本迁移到未训练的 `Inkling-2-Mini (M)` 闭合 `87.1%` 差距（`R2 3.2636→2.2391`，`dAcc +0.1562 [+0.0312, +0.2969]`）。
+  - **方向 2（DFlash2 36-visit `R2-DFlash2` 对齐与 D-PACE）**：100% 完成（`5.59 CU`）。`[事实]` 最佳零样本 tap 为 `[5, 17, 29, 36]`（`4.175`），修复 `embed_norm` 键名（`max_abs_diff=0.0`）；同模板 `test` 上 `fc_only_dpace_sel` 达 `5.0856`（`+0.8299*`），真跨模板 OOD 上 `raw` 接受长度仍显著 `+0.165~+0.215*`、NLL 降 `26.2%`，但 64 条合成模板过拟合 `selector.hidden_projection`（不得直接作通用聊天上线）。
+  - **方向 5（LoopQuant 跨遍激活校准，3 模型）**：100% 完成（`8.79 CU`）。`[事实]` INT8 KL 爆炸主因是 Pass 1（`86.7%–104.1%`）与 `o_proj`（`93.3%–107.5%`）而非 Pass 3；静态 per-pass PTQ/KL 与 10 步 STE clipping 均失败。零参数 SM89 赢家 `had128_dyn_protect_p1` 将 `M_R3` / `B_R3` / `M_c32_R2` 的全词表 KL mean 分别压低 `−73.8%` / `−75.4%` / `−90.6%`（`M_c32_R2 max 9.105→0.584`）。
+  - **方向 3（`Qwen3.5-2B-Base` 短核心 + 有限写工作区）**：Gate 0 全过 + 5/7 臂完成。`[事实]` `bounded_write`（零额外持久状态）通过并行==逐 token 增量（FP32 `rel=1.737e-6`）与零未来泄露（`0.000e+00`）证明；5 臂揭露零初始化 `alpha_merge` 自抑制停在 `0.0173–0.0203`，`short_core_4_indep (ep1)` 因果干预 `normal−zero_p2: dNLL=+0.0057 [+0.0031, +0.0086]*`；`[待验证]` 剩余 `short_core_8_indep`、`short_core_4_bounded_write` 与已就绪 `d3_open_gate_diag.py`（`alpha_init=0.55`）因云端断连及 CLI A100/G4 503 阻塞。
+  - **方向 4（`Qwen4-35B-A3B` QLoRA 可行性与停线审计）**：离线审计完成，维持 HOLD（`0 CU`）。`[事实]` `qwen4_moe` 要求 `transformers>=5.26.0.dev0`（`5.24.1` 缺模块），BF16 扣 PLE 后仍约 `67.7 GiB`（40GB 无法做 F3 Java NLL `+2.34%` 归因参考），`RadixArk NVFP4` 为 `46.88 GB`；`[待验证]` 实机探针须待 `A100-80GB`/`G4-96GB`。
+  - **CU 账本**：方向 1+2+5 实测合计 `35.15 CU`；`colab-web` 断连前读数 `359.80 CU`，断连后 CLI `colab usage` 报告 `200.00 CU / 0.00/hr / Active assignments: 0`（跳变原因 `[待验证]`）。
+  - **索引更新**：`projects/inkling/README.md`、`projects/qwen4/README.md`。
+
 ## v3.0.504 · 2026-12-23
 
 - 4090 磁盘清理：按用户指示永久删除 Qwen3.8-Flash-Next 和 Qwen3.8-27B 的模型、构建和数据。回执：[q4_disk_cleanup_20261223](tools/q4/results/q4_disk_cleanup_20261223/README.md)。
