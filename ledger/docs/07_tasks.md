@@ -3557,6 +3557,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **技术报告**（v3.0.515，2026-12-25）：全部实验的论文式总结，507 条证据可核对，没有新的显卡实验。位于仓库 `projects/research/RTX4090-Inference-Technical-Report-20261225/`。
   - **技术报告工程化补强**（v3.0.516，2026-12-25）：补充双池容量账本、`sm_89` 内核速查表、代理复用决策表、C32 `float64` 奇异谱几何证据与十条防自欺清单，证据扩至 516 条、静态 SVG 扩至 8 张，补齐 `projects/research/README.md`，没有新的显卡实验。
   - **最终配置的收尾测量**（v3.0.517，2026-12-25）：速度、NInfer 对比完成；带思考的题与 R0 持平，不带思考的评测集触发告警（346 对 365 / 416，集中在 F2），归因实验已排队。回执 [q4_final_20261225](../tools/q4/results/q4_final_20261225/README.md)。
+  - **任务级测试体系和查错归因**（v3.0.518，2026-12-25）：7 步全部完成，题集 v1（55 题）冻结，基线 249 / 275，回放自比 0.998；近似名查错归因到 IQ3_S 专家，overlay 保留；引擎 `52f00d6` 门控通过、未部署。回执 [q4_taskbench_20261225](../tools/q4/results/q4_taskbench_20261225/README.md)、[q4_qattr_20261225](../tools/q4/results/q4_qattr_20261225/README.md)、[q4_usage52_20261225](../tools/q4/results/q4_usage52_20261225/README.md)。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。

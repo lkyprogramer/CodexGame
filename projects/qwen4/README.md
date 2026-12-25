@@ -6,6 +6,7 @@ Qwen4-35B-A3B 接入 Astral fork 引擎（[lkyprogramer/inkling-4090-engine](htt
 
 | 日期 | 文档 | 内容 |
 |---|---|---|
+| 2026-12-25 | [Qwen4_4090_任务级测试体系方案_20261225.md](Qwen4_4090_任务级测试体系方案_20261225.md) | 用“解决一个任务的期望耗时”衡量改动：指标、55 道题的题集、固定轨迹回放加真实任务两步测法 |
 | 2026-12-24 | [../inkling/Colab_A100_Loop_Exploration_20261224/](../inkling/Colab_A100_Loop_Exploration_20261224/) | Colab A100-40GB 跨模型循环探索归档（含方向 3 Qwen3.5 混合短核心与方向 4 Qwen4-35B-A3B QLoRA 停线审计） |
 | 2026-12-22 | [Qwen4_4090_多会话并发与统一KV调度方案_20261222.md](Qwen4_4090_多会话并发与统一KV调度方案_20261222.md) | Qwen4 × RTX 4090：多会话同时 decode 与统一 KV 调度，分步方案和通过条件 |
 | 2026-12-20 | [Qwen4_Inkling_4090_Raschka_Review_20261220/](Qwen4_Inkling_4090_Raschka_Review_20261220/) | Raschka 综述对照：Inkling / Qwen4 / Loop 推理引擎深度复盘与演进反馈 （2 个文件） |
