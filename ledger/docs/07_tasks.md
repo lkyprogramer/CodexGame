@@ -3554,6 +3554,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **部署引擎治理版本 `c0ab882`**（v3.0.512，2026-12-25；[回执](../tools/q4/results/q4_gov_deploy_20261225/README.md)）：**已上线**，中断 51 秒，检查全部通过；启动脚本改用预设 `qwen4-rtx4090@1`。
   - **安全扫描遗留收尾**（v3.0.513，2026-12-25）：批次 5、7、8 共 20 项处理完，fork `535540a`，与生产逐位相同，未部署。回执 [q4_sec_20261225](../tools/q4/results/q4_sec_20261225/README.md)。
   - **部署安全扫描收尾版**（v3.0.514，2026-12-25）：生产换成 fork `535540a`，中断 51 秒，检查全部通过。回执 [q4_sec_deploy_20261225](../tools/q4/results/q4_sec_deploy_20261225/README.md)。
+  - **技术报告**（v3.0.515，2026-12-25）：全部实验的论文式总结，507 条证据可核对，没有新的显卡实验。位于仓库 `projects/research/RTX4090-Inference-Technical-Report-20261225/`。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。
