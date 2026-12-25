@@ -1,0 +1,3 @@
+# Evidence snapshot
+The upstream_snapshot directory is a byte-preserving selection fetched at the pinned commit IDs in source_manifest.json. Each was checked against Git blob SHA-1 and size, then SHA-256. The public historical synthetic data and actual model metrics are included; no donor/model weights or production sessions. Some preserved crosslinks reference files not bundled. This private package is for the owner; public Git visibility does not itself grant third-party redistribution rights. Engine license/NOTICE preserved. 
+derived/historical_recomputed.json and .csv are produced by the new CPU script from archived arrays, not new inference. Pair metrics are retrospective; old confirm is spent.

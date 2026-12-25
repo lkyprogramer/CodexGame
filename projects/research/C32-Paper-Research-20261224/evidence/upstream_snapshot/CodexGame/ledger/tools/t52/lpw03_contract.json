@@ -1,0 +1,79 @@
+{
+ "stage": "T52 LPW03 first round (screen): E-S11 and E-W31 training, engine-sidecar evaluation, frozen verdict",
+ "frozen": "2026-12-02, v3.0.94, before the teacher generation finished and before any training or evaluation; only the generation's progress (R1 truncation so far) was seen",
+ "sources": "LPW v1 contract (CodexGame e32bcb10 docs/Inkling_T35_LPW_Exploration_v1.md) §6.1-6.3, 7.2-7.3, 9.2, 10.1-10.3, 12.3; research/20261130/loop.md (c); STRATEGY T52; teacher_contract.json (branch E, decided by T0 v3.0.84)",
+ "base": "A4 varloop-native ($LAB/models/varloop-native, shard sha256 79e60b65...), training reference lpw_model.py (transformers 5.24.1 inkling2_loop, frozen packed experts, bf16, eager attention), venv-train",
+ "arms": {
+  "B0": "no update",
+  "E-S11": "R1 engine teacher -> R1 student (self-distillation control)",
+  "E-W31": "R3 engine teacher -> R1 student (H1)",
+  "E-W33": "not in this round: it runs only after a W31 signal and within budget (loop.md lists it as a candidate; LPW v1 6.1 runs it after W31)"
+ },
+ "data": {
+  "trajectories": "the LPW03 generation run (runs/t52/gen_*, LATEST_GEN): scored_r1.jsonl / scored_r3.jsonl, sequence = prompt_token_ids + output_token_ids (stopped outputs end 200010 200006)",
+  "problems": "pairing.json train_ids: train problems whose R1 and R3 trajectories both stopped within the 1,024-token cap; both arms use these ids",
+  "order": "sorted by sha256('lpw03|' + problem_id), the same order for both arms",
+  "mask": "every output token (assistant header, both channels, message end and stop token); prompt tokens carry no loss but stay in the graph (LPW 7.3)",
+  "not_filtered": "answers are not filtered by correctness (LPW 7.2)"
+ },
+ "protocol": {
+  "name": "token_budget_screen (LPW 6.2)",
+  "budget": "B = min(sum of R1 output tokens, sum of R3 output tokens) over the paired ids",
+  "windows": "8 complete samples per optimizer step in the fixed order; an arm stops after the window in which its consumed output tokens reach B (the overshoot is reported)",
+  "lr_clock": "consumed output tokens / B: 5% linear warmup, then linear decay to 0 (clamped at 0)",
+  "loss": "per window: sum of output-token CE / output tokens of the window (each sample's mean CE weighted by its token share); chunked bf16 CE as LPW02"
+ },
+ "optimizer": {
+  "lr": 0.00005,
+  "betas": [
+   0.9,
+   0.95
+  ],
+  "weight_decay": 0,
+  "clip_norm": 1,
+  "rank": 8,
+  "alpha": 16,
+  "dropout": 0,
+  "init": "A kaiming-uniform from torch seed 20261203 (same for both arms), B = 0",
+  "trainables": "core layers 6-17 self_attn.q_proj.linear and self_attn.o_proj.linear (1,032,192 parameters)"
+ },
+ "training_gates": {
+  "zero_lora": "before the first step the loss of sample 0 with the attached zero LoRA equals the base loss exactly",
+  "finite": "every step's loss and gradient norm are finite",
+  "base_bytes": "full_hash of the frozen weights and expert bytes unchanged after training",
+  "memory": "device headroom >= 2,048 MiB and RSS <= 48 GiB (LPW02 mem_gate)",
+  "export": "lora.safetensors reloads bit-identical to the trained parameters",
+  "budget": "an arm stops at 2.0 GPU h of training wall time and is marked budget_stop"
+ },
+ "reported": "per step: loss, lr, gradient norm, samples, tokens, seconds; dev NLL at R1 on the dev R1 and R3 trajectories before and after training; LoRA norms",
+ "evaluation": {
+  "backend": "the engine with a Q/O LoRA sidecar (fork, to be written): delta = (alpha / r) B A x in f32 added to the q_proj.linear output and to the o_proj.linear output (the input of the latter is the gated attention output), every pass of core layers 6-17. The HF reference cannot evaluate: T0 measured HF generation at R1 5.89 and R3 2.64 tok/s",
+  "sidecar_gates": {
+   "zero": "a zero-B sidecar gives prefill logits byte-identical to no sidecar (R1 and R3) and the sidecar binary passes t45_sha with no sidecar",
+   "fidelity": "16 dev problems, W31 LoRA: HF B1 teacher-forced at R3 on the engine D1 R3 trajectories has top-1 agreement >= 0.985 and mean NLL <= 0.20 (T0 measured B0 on D0: 0.9924 / 0.1282)",
+   "visible": "D1 and D0 R3 outputs differ on at least 1 of those 16 problems"
+  },
+  "runs": "greedy, cap 1,024, serve --no-draft as the teacher generation; screen split (256) at R_E 1 and 3 for B0, E-S11, E-W31; dev split at R_E 3 for E-S11 and E-W31 (reported); B0 R_E 3 repeated on the first 32 screen problems (engine greedy is deterministic: tokens must be identical, else INVESTIGATE)",
+  "scoring": "lpw_data2.score with its controls first, as lpw03_gen.py; failures (truncated, no answer, wrong) stay in the denominator"
+ },
+ "verdict": {
+  "primary": "screen, R_E 3, pass rate E-W31 minus E-S11 (the screen split already follows the 37.5 / 25 / 25 / 12.5 family quota)",
+  "SIGNAL": "E-W31 - E-S11 >= +2.0 pp and E-W31 - B0 >= 0 at R_E 3: the H1 confirmation (matched-problem protocol, 3 seeds, sealed test) gets its own contract",
+  "NO_BENEFIT": "otherwise; the report states the detection limit (256 problems: with 10% discordant pairs a one-sided 95% test needs about +3.3 pp)",
+  "reported": "paired differences with a one-sided sign-flip p (10^5 permutations) and a group-cluster bootstrap 95% CI; R_E 1 results (efficiency exit only as an observation); per-family rates; repair / break counts against B0",
+  "FAIL": "a training or sidecar gate fails",
+  "BLOCKED": "the sidecar cannot be made to pass its gates"
+ },
+ "budget_gpu_h": {
+  "used_before": "about 5.4 (LPW02 about 3.1, T0 about 0.6, teacher generation about 1.7; rough)",
+  "training": 2,
+  "sidecar_checks": 0.3,
+  "evaluation": 1.6,
+  "total_cap": 10
+ },
+ "not_covered": [
+  "the matched-problem protocol, seeds and the sealed test (H1 confirmation)",
+  "pass-replacement diagnostics 000 / 100 / 011 / 111 (after a signal; the sidecar gets a pass mask then)",
+  "drafts and long context with the new weights"
+ ]
+}
