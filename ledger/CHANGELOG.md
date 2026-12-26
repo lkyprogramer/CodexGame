@@ -1,5 +1,11 @@
 # 版本变更
 
+## v3.0.519 · 2026-12-26
+
+- **恢复生产并部署引擎 `52f00d6`**（用户同意）：聊天接口的 usage 返回思考 token 数；启动脚本、预设和草稿不变。回执：[q4_usage_deploy_20261226](tools/q4/results/q4_usage_deploy_20261226/README.md)。
+  - [事实] 生产此前处于停止状态，01:00:40 UTC 就绪；上线检查全部通过，没有回滚。
+  - 回滚：`bin/astral.535540a4` 和 `IDENTITY.json.pre-usage-20261226` 一起换回。
+
 ## v3.0.518 · 2026-12-25
 
 - **任务级测试体系建成**：以后按“解决一个任务要多久”衡量改动。方案在仓库 `projects/qwen4/Qwen4_4090_任务级测试体系方案_20261225.md`；[使用说明](tools/q4/taskbench/README.md)、[回执](tools/q4/results/q4_taskbench_20261225/README.md)。
