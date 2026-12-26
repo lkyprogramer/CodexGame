@@ -1,0 +1,63 @@
+== Original, 512 seeds
+CAPACITY resume_slot alone=false free=9437184 need=12582912 active=3 rows=8276
+CAPACITY location=rust/library/core/src/ops/function.rs:250:5
+CAPACITY seed=38 failed=1
+CAPACITY location=rust/library/core/src/ops/function.rs:250:5
+CAPACITY seed=166 failed=1
+CAPACITY resume_ck
+CAPACITY location=crates/api/src/qwen4engine/residency.rs:1574:114
+CAPACITY seed=214 failed=1
+CAPACITY resume_slot alone=false free=10485760 need=14680064 active=3 rows=10542
+CAPACITY location=rust/library/core/src/ops/function.rs:250:5
+CAPACITY resume_slot alone=false free=9437184 need=11534336 active=3 rows=7375
+CAPACITY location=rust/library/core/src/ops/function.rs:250:5
+CAPACITY seed=218 failed=2
+CAPACITY location=crates/api/src/qwen4engine/residency.rs:1380:20
+CAPACITY seed=289 failed=1
+CAPACITY resume_ck
+CAPACITY location=crates/api/src/qwen4engine/residency.rs:1574:114
+CAPACITY resume_ck
+CAPACITY location=crates/api/src/qwen4engine/residency.rs:1574:114
+CAPACITY location=crates/api/src/qwen4engine/residency.rs:1380:20
+CAPACITY location=rust/library/core/src/ops/function.rs:250:5
+CAPACITY seed=295 failed=4
+CAPACITY location=crates/api/src/qwen4engine/residency.rs:1380:20
+CAPACITY seed=434 failed=1
+Seen { requests: 76251, merged: 221146, without: 513, reused: 22057, how: {"": 49427, "parked": 2342, "parked-host": 982, "pool": 155, "switched": 4875, "switched-host": 7308, "switched-pool": 9669, "unpark-failed": 7, "unparked": 72, "unparked-host": 136}, suspended: 513, failed: 11, why: {"invalid: the KV pool has no room for the request": 11}, faults: 0 }
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 135 filtered out; finished in 16.12s
+== Intermediate admission fix
+CAPACITY resume_ck
+CAPACITY location=crates/api/src/qwen4engine/residency.rs:1802:114
+CAPACITY seed=214 failed=1
+CAPACITY resume_ck
+CAPACITY location=crates/api/src/qwen4engine/residency.rs:1802:114
+CAPACITY seed=417 failed=1
+CAPACITY resume_slot alone=false free=9437184 need=13631488 active=4 rows=9947
+CAPACITY location=rust/library/core/src/ops/function.rs:250:5
+CAPACITY seed=434 failed=1
+Seen { requests: 76307, merged: 219841, without: 495, reused: 21977, how: {"": 49354, "parked": 2404, "parked-host": 1043, "pool": 171, "switched": 4821, "switched-host": 7363, "switched-pool": 9591, "unpark-failed": 9, "unparked": 68, "unparked-host": 127}, suspended: 533, failed: 3, why: {"invalid: the KV pool has no room for the request": 3}, faults: 0 }
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 147 filtered out; finished in 15.37s
+== Original two ownership assertions (expected failures)
+test qwen4engine::sim::review_aside ... P1 failure injected at 1123
+thread 'qwen4engine::sim::review_aside' (1001561) panicked at crates/api/src/qwen4engine/sim.rs:1038:9:
+assertion `left == right` failed: host memory held, and taken
+  left: 25165824
+ right: 27262976
+test qwen4engine::sim::review_out ... P1 failure injected at 1399
+thread 'qwen4engine::sim::review_out' (1001562) panicked at crates/api/src/qwen4engine/sim.rs:994:9:
+two requests on the session's state
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.05s
+== Ownership fix, without admission changes
+test qwen4engine::sim::review_aside ... P1 failure injected at 1123
+seed=6 requests=149 failed=1
+test qwen4engine::sim::review_out ... P1 failure injected at 1399
+seed=29 requests=166 failed=0
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 138 filtered out; finished in 0.08s
+== Combined, original seeds (29 did not reach the wait)
+test qwen4engine::sim::review_aside ... P1 failure injected at 1123
+seed=6 requests=183 failed=1
+test qwen4engine::sim::review_out ... seed=29 requests=158 failed=0
+== Combined, extended search for asynchronous wait
+P1 failure injected at 1399
+seed=152 requests=152 failed=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 150 filtered out; finished in 1.66s
