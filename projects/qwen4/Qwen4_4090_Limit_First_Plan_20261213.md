@@ -286,6 +286,8 @@
 
 **v3.0.520：题集 v2 的候选题。** 17 道较难的日常任务编好并验证，还没有让模型跑。回执：[q4_taskbench_v2cand_20261226](../../ledger/tools/q4/results/q4_taskbench_v2cand_20261226/README.md)。
 
+**v3.0.521：候选题审题。** 按公开基准的标准重查，判分漏掉 21 / 237 个错误解法，已修好，现为 246 / 246；参考解未发现答错。回执：[q4_taskbench_audit_20261226](../../ledger/tools/q4/results/q4_taskbench_audit_20261226/README.md)。
+
 **v3.0.470：极限差距复核与诊断方案（[方案](Qwen4_4090_极限差距复核与诊断方案_20261218.md)、[回执](../../ledger/tools/q4/results/q4_limit_gap_20261218/README.md)）：**
 - **锚点更正**：本方案 §2 的每步 3.23 GB 早于 hybrid head 和六位稠密。按当前格式重跑后，每步权重为 2.666 GB，下限 8K 2.985 ms、204,800 3.251 ms。服务路径 plain 为 4.29–4.39 / 4.85 ms，带宽效率 67–70%。窗口 63 的 4.95 / 5.42 ms 含工具开销。
 - **外部对照**：NInfer 系在相近字节上自报约 80%，Seppia 的 prefill 自报是我们的 1.4 倍。没有到硬件极限，差距在 kernel 效率。

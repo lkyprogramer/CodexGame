@@ -3560,6 +3560,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **任务级测试体系和查错归因**（v3.0.518，2026-12-25）：7 步全部完成，题集 v1（55 题）冻结，基线 249 / 275，回放自比 0.998；近似名查错归因到 IQ3_S 专家，overlay 保留；引擎 `52f00d6` 门控通过、未部署。回执 [q4_taskbench_20261225](../tools/q4/results/q4_taskbench_20261225/README.md)、[q4_qattr_20261225](../tools/q4/results/q4_qattr_20261225/README.md)、[q4_usage52_20261225](../tools/q4/results/q4_usage52_20261225/README.md)。
   - **恢复生产并部署 `52f00d6`**（v3.0.519，2026-12-26）：只换二进制，上线检查全部通过，没有回滚。回执 [q4_usage_deploy_20261226](../tools/q4/results/q4_usage_deploy_20261226/README.md)。
   - **题集 v2 的候选题**（v3.0.520，2026-12-26）：17 道编好，判分和题面都验证过；选题、冻结和全部重测待显卡空闲后进行。回执 [q4_taskbench_v2cand_20261226](../tools/q4/results/q4_taskbench_v2cand_20261226/README.md)。
+  - **候选题审题**（v3.0.521，2026-12-26）：更正 v3.0.520 的验证结论。错误解法原先漏 21 / 237，修后 246 / 246 拦住；参考解未发现答错。冻结 v2 前还要补查保留的 v1 旧题。回执 [q4_taskbench_audit_20261226](../tools/q4/results/q4_taskbench_audit_20261226/README.md)。
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
       - 只换专家的 H 路线来源前提基本成立，不需要走完整 GGUF 导入；收益主要是显存余量。
