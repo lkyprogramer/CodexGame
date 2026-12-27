@@ -6,6 +6,8 @@
 
 | 日期 | 文档或目录 | 内容 |
 |---|---|---|
+| 2026-12-27 | [单卡 RTX 4090 推理引擎后续探索路线](1226/README.md) | 对照引擎源码和台账，按架构、Qwen4、循环模型与条件研究排列 18 项探索方向。第 7 节索引本批和上一批各 12 份方案 |
+| 2026-12-26 | [Inkling 4090 引擎代码评审与修复方案](Inkling-4090-Engine-Code-Review-20261226.md) | 记录引擎 `074ab8a` 的 19 项发现。后续修复见 [P1 回执](../../ledger/tools/q4/results/q4_p1_20261226/README.md)和 [P2/P3 回执](../../ledger/tools/q4/results/q4_p23_20261226/README.md) |
 | 2026-12-25 | [RTX4090-Inference-Technical-Report-20261225/](RTX4090-Inference-Technical-Report-20261225/README.md) | 单张 RTX 4090 上的 200K 上下文 MoE 推理实验总结与工程沉淀（覆盖 2026-02 至 12-25，附 516 条逐字校验的证据索引与 8 张静态矢量图） |
 | 2026-12-25 | [C32-Paper-Direction-Independent-Audit-and-Strategy-20261225.md](C32-Paper-Direction-Independent-Audit-and-Strategy-20261225.md) | C32 论文方向独立深度审计、原始数据重剖析与全项目发表路线建议（注：其中引用 T58 A4 余弦数字的笔误已由技术报告 v3.0.515 更正） |
 | 2026-12-25 | [c32_prep_20261225/](c32_prep_20261225/README.md) | C32 零 GPU 占用 CPU 预制套件：144 门矩阵 `float64` 奇异谱审计与 12 组负控增量生成、144 对多 token 反事实探针（`mt_probe_v1`）、DraftPort 岭回归导出器及等步长 `c22_kl` 补丁 |
