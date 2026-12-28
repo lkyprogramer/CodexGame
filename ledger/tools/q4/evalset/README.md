@@ -21,3 +21,9 @@
 - 新题族 F2c（因果对照，共用 F2 同一种子的表）：`chain` 即 F2 原题；`last` 只做最后一跳，起点是真实的倒数第二个实体；`indep` 给出每一跳的主语，逐个查表，不依赖上一跳。由 `GOLDEN_F2C_SHA256` 固定。
 - [evalset_run.py](evalset_run.py) 新增：`--effort`（think 的 xhigh/high/low），`--rep`（采样种子），`nothink`（关思考，按模型卡的非思考采样），`direct`（关思考、greedy，提示末尾要求只写 ANSWER 行），每条记录增加 `reasoning_chars` 和 `dup_lines`（重复行占比，用来区分重复输出和长推理）。
 - Q1 的选格与统计：[q1_cells.py](q1_cells.py)、[q1_stats.py](q1_stats.py)。
+
+**v3.0.525：近似名题组。** [nearnames.py](nearnames.py) 从 F2 的表派生，判断错在“认错名字”还是“推理断链”。
+- 48 个独立世界（深度 2、3、4、5、6、8 各 8 个，深度 8 单独报告），每个世界 4 道：原题 `orig`、对换近似名 `swap`、改动无关行 `noise`、拆成逐跳直接查表 `split`，共 192 道。
+- 按世界统计，主指标是同一世界的 `orig` 和 `swap` 都答对的比例。
+- 开发种子从 2000 起，留出种子从 102000 起，留出集要加 `--heldout`。结果文件缺题、重复、混入别的题时拒绝出分。
+- 自检 `python3 -IB nearnames.py selftest`；作答沿用 `evalset_run.py`。
