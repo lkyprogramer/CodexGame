@@ -8,10 +8,13 @@ H = os.path.expanduser("~")
 LONG = {"s01-payment-module", "s11-write-tests", "t03-create-entry-leak", "t08-query-pool"}
 
 
+DIRS = os.environ.get("TASK_DIRS", "tasks").split(",")  # v2: TASK_DIRS=v2,v2g3
+
+
 def sha(t):
-    d = "%s/taskbench/tasks/%s" % (H, t)
-    if os.path.isdir(d):
-        fs = [os.path.join(p, f) for p, _, n in os.walk(d) for f in n if "__pycache__" not in p]
+    d = next((d for d in ("%s/taskbench/%s/%s" % (H, x, t) for x in DIRS) if os.path.isdir(d)), "")
+    if d:
+        fs = [os.path.join(p, f) for p, _, n in os.walk(d, followlinks=True) for f in n if "__pycache__" not in p and "/node_modules" not in p]
         lines = sorted("%s  %s" % (hashlib.sha256(open(f, "rb").read()).hexdigest(), os.path.relpath(f, d)) for f in fs)
     else:
         lines = sorted(l.strip() for l in open(H + "/glimmer/g3/tasks.sha256") if t in l)

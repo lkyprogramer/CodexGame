@@ -98,7 +98,7 @@ def replay(source, root):
 def real(source, root, reps):
     suite = json.loads(source.read_text(encoding="utf-8"))
     tasks = [r["task"] for r in suite["tasks"]]
-    require(suite["suite"] == "tb1" and tasks and all(isinstance(t, str) and t for t in tasks)
+    require(suite["suite"] in ("tb1", "tb2") and tasks and all(isinstance(t, str) and t for t in tasks)
             and len(set(tasks)) == len(tasks), "invalid suite")
     require(min(reps) > 0 and len(set(reps)) == len(reps), "invalid repetitions")
     expected = {("qwen", task, "high", rep) for task in tasks for rep in reps}
