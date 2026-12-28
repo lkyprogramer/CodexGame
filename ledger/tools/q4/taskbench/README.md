@@ -16,18 +16,39 @@
 
 ## 用法（在 `~/inkling-lab-v3` 下）
 
+已有回执可直接用下方的 [CPU 校验](#比较前的-cpu-校验)，不启动服务。下列完整运行示例涉及 GPU 专用窗口，旧版 `calib.sh` 含停服逻辑，执行前需按当次授权和运维流程核实。命令假设实验目录中已放入同版脚本。
+
 ~~~bash
 CAND=runs/q4/bin/候选二进制  OUT=~/taskbench/runs/本次目录  TOK=models/qwen4/radixark-qwen4-35b-a3b-nvfp4@7d83fac/tokenizer-compat/tokenizer.json
 
 # 回放：每臂重新起服务。四段依次是名称、二进制、草稿目录（- 为生产草稿）、环境变量
 bash scratch/taskbench/tb_replay.sh $OUT ~/taskbench/runs/replay/set_v1.jsonl \
   "A|$HOME/qwen4-prod/bin/astral|-|" "B|$CAND|-|" "B|$CAND|-|" "A|$HOME/qwen4-prod/bin/astral|-|"
+python3 -IB scratch/taskbench/tb_preflight.py replay ~/taskbench/runs/replay/set_v1.jsonl "$OUT" || exit 1
 python3 -B scratch/taskbench/tb_replay.py cmp $OUT/1.A.jsonl,$OUT/4.A.jsonl $OUT/2.B.jsonl,$OUT/3.B.jsonl ~/taskbench/runs/replay/set_v1.jsonl
 
 # 真实任务：不写题名就跑全部；BIN= 换引擎
 BIN=$CAND bash scratch/taskbench/calib.sh $OUT "1 2 3"
+python3 -IB scratch/taskbench/tb_preflight.py real scratch/taskbench/v1.json "$OUT" 1 2 3 || exit 1
 venv-q4/bin/python scratch/taskbench/tb_merge.py $OUT scratch/v2 $TOK $OUT/merged.jsonl
 ~~~
+
+### 比较前的 CPU 校验
+
+在 4090 上使用已冻结的原始回放集和各自独立的输出目录。以下命令在存放脚本的目录里执行，`SET`、`REPLAY` 和 `REAL` 分别指向冻结集文件、四臂回放目录和单个版本的全量实测目录。
+
+~~~bash
+python3 -IB test_tb_preflight.py
+python3 -IB tb_preflight.py replay "$SET" "$REPLAY"
+python3 -IB tb_preflight.py real v1.json "$REAL" 1 2 3
+~~~
+
+校验器只读文件，输出一行 JSON。PASS 退出 0，输入无效时 FAIL，有需复核的样本时 BLOCKED，后两者均退出 1。
+
+- `replay` 先检查冻结集全局编号、题内编号、同题工具耗时，再按 1.A、2.B、3.B、4.A 检查四个独立文件。逐条对齐序号、任务和输出长度，要求 HTTP 200 和有效耗时。各臂按题累加模型秒数，后一次总秒数除以前一次得到 A/A、B/B。两者均在 [0.99, 1.01] 时才返回 B/A，沿用原比较脚本的分题均值求和比。
+- `cache_missing` 按四臂顺序统计缓存缺测数，`cache_changed_vs_first` 统计与首臂双方有值且 token 数不同的请求数。缓存仅供排查。校验依赖指定冻结集和文件顺序，无法从回执反推请求正文或二进制身份。
+- `real` 按 v1 全部题目和指定遍次检查 qwen/high 的 runs 与 grades 各有一条对应记录。按目录中实际的遍次传参，单遍目录只传该遍编号。合并器靠包含端点的时间窗归属网关请求，串行任务的时间窗必须有效且不相交。超时但判题通过会返回 BLOCKED 并单列数量，保留原始判题结果待复核。
+- 预检通过只说明所给文件满足这些条件。模型、二进制、题面和判分器身份仍需核对实验清单，逐位一致另验输出 token 和续接状态。
 
 ## 判定
 
@@ -55,6 +76,7 @@ venv-q4/bin/python scratch/taskbench/tb_merge.py $OUT scratch/v2 $TOK $OUT/merge
 | `tb_replay.sh`、`tb_replay.py` | 固定轨迹回放：建集、运行、比较 |
 | `calib.sh`、`tb_block.sh`、`tb_run.py` | 真实任务：起服务、跑一轮、单题运行、验证、重判 |
 | `tb_merge.py` | 把运行器、pi 会话和网关记录合并成每次尝试一行 |
+| `tb_preflight.py`、`test_tb_preflight.py` | 离线核对回放和实测回执，附合成负控 |
 | `tb_freeze.py`、`v1.json` | 冻结题集：分层、哈希、通过数、中位耗时 |
 | `fetch.sh`、`tb_light.py`、`tb_long.py`、`extra.sh`、`npm_cache.py` | 建题：取公开题、转换、长读题、离线依赖 |
 | `step2_gate.sh`、`steps56.sh` | 本次验证的一次性脚本，留作记录 |
