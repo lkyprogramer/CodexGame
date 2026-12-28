@@ -1,5 +1,7 @@
 # RTX 4090 推理实验台账
 
+> **2026-12-28 交接入口**　[维护现场与 18 项探索总览](projects/research/4090-Handoff-20261228.md) · [第五批无 GPU 任务](projects/research/1228/CPU_Fifth.md) · [GitHub 分支与固定提交](projects/research/1228/GitHub-Branches.md)。交接快照中生产服务仍停，先核对现场和租约。下方 12 月 20 日的服务描述仅供历史参考。
+
 单张 RTX 4090 上的大模型推理实验、部署和压测记录，从 2026 年 2 月到现在：模型横评、各推理引擎的改造实验、生产服务的上线和运维，以及每一步的门控回执。
 
 > 本仓库是 `lkyprogramer/CodexGame` 的 `4090-report` 分支。v3.0.467（2026-12-18）起，这个分支只存 4090 的台账和记录；原来的 CodexGame 游戏代码和文档已从本分支删除，仍在 `main` 分支。
