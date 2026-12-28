@@ -1,0 +1,13 @@
+C32 whole-question check on the 4090. Written 2026-12-28T08:12:30.765Z before any run.
+Model: Inkling 2 Mini UD-Q4_K_XL (A1), engine exp/c32-delta 8aa8a38, thinking effort none, temperature 0, no draft, max tokens from the set (256 / 384).
+Arms: R2 (ASTRAL_PASSES=2), C32 (R2 + delta s4090 cae89f52...), R3 (unset, native 3). Set: mt_dev 24 worlds + mt_pilot 48 worlds, 2 variants each.
+0. Alignment on mt_dev: R1 and R1 + delta must give the same text on every prompt (pass 1 reads no message). A difference: stop, fix the loader first.
+1. Go on only if, on all 72 worlds, C32 - R2 in macro task success is >= +3 points with a world-clustered 95% lower bound > 0, and at least two of the three domains improve.
+2. Otherwise close the C32 line on the 4090: no draft adaption, no new training. R3 is reported beside it; R2 (native two passes) is the baseline to beat.
+3. No claim about the mechanism (no equal-cost control here: only this delta is on the machine).
+
+Amendment, 2026-12-28T09:32:09.098Z, after the first run and before the second. The first run is void as a comparison: effort none still thinks, 256 / 384 tokens end inside the thinking
+(R2 140 of 144 cut, R3 113 of 144). Alignment (R1) passed 48/48 and stays. Two valid forms, same sets, same gates (rule 1):
+ D direct: the same chat prompt with the answer channel opened (<|message_model|><|content_text|>), so no thinking; token limits of the set; all 72 worlds.
+ T thinking: effort none as served, limit 4096; mt_dev first; mt_pilot only if C32 - R2 > 0 on mt_dev.
+The line goes on only if T passes rule 1 on all 72 worlds. D alone is reported as evidence about the mechanism, not as a reason to go on.
