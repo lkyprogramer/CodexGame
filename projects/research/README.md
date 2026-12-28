@@ -6,6 +6,7 @@
 
 | 日期 | 文档或目录 | 内容 |
 |---|---|---|
+| 2026-12-28 | [四份新增探索与现有路线的合并顺序](1228/README.md) | 按引擎 `37de801` 与四批候选复核 Kaze、LeanSonic、Tundra、Neutrino-2。列出可以直接复用的工作、下一步对照和停止条件 |
 | 2026-12-27 | [单卡 RTX 4090 推理引擎后续探索路线](1226/README.md) | 对照引擎源码和台账，按架构、Qwen4、循环模型与条件研究排列 18 项探索方向。第 7 节索引本批和上一批各 12 份方案 |
 | 2026-12-26 | [Inkling 4090 引擎代码评审与修复方案](Inkling-4090-Engine-Code-Review-20261226.md) | 记录引擎 `074ab8a` 的 19 项发现。后续修复见 [P1 回执](../../ledger/tools/q4/results/q4_p1_20261226/README.md)和 [P2/P3 回执](../../ledger/tools/q4/results/q4_p23_20261226/README.md) |
 | 2026-12-25 | [RTX4090-Inference-Technical-Report-20261225/](RTX4090-Inference-Technical-Report-20261225/README.md) | 单张 RTX 4090 上的 200K 上下文 MoE 推理实验总结与工程沉淀（覆盖 2026-02 至 12-25，附 516 条逐字校验的证据索引与 8 张静态矢量图） |
