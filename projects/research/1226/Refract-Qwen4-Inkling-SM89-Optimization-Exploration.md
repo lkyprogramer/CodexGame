@@ -145,6 +145,10 @@ Qwen4 native QSA 10层、16Q/2KV heads D256、GQA8:1；单独4Q/1K×128 indexer�
 
 ### 3.3 实验顺序
 
+[事实] [第三批 CPU 回放](CPU_Third.md)首轮已覆盖同一 6,144 token 样本的两层。相邻 2/4 行的完整块去重上限约 43.4%/67.7%，8 行约 81.5%。没有实际分槽、部分块、缓存层次和计时，不能作为 200K 或投机有效带宽结果。
+
+[待验证] 下一步先按[当前小行验证路径](README.md#r11)核实 `sparse8_b` 的命中和 L2/DRAM 流量。对同槽 2/4 行有序列表归并与 [HKV 位图加局部查表](HorizonKV-Qwen4-Inkling-SM89-Research-20261227.md#path)分别计建表、临时区及消费开销，建表量按历史块数和引用数两种分母记录。预填与验证分表。按行保留原生顺序和尾部，既不把并集暴露给所有行，也不使用上一行结果替代当前选择。
+
 预先采集公开/合成或已授权的非敏感 kept-id trace，仅记录逻辑块、slot identity、shape、计数和时间，不保留原 prompt 或 private logs。从同一个 slot 相邻 query 中统计 S overlap：width2/4/8（8仅分组2×4）、8K/32K/128K/200K、cold prefill 与 verify 分开，按真实轮次分布及 context weighting。检查 L2 actual miss/DRAM 与相同读取请求的差异；NCU权限不可用时，用 CUDA event、固定工作量 microbench、缓存冷热对照和可用 CUPTI，不改驱动配置。
 
 CPU oracle 先消融：S_i随机完全 disjoint/partial/full overlap；相同 block id不同 slot；重复/非法 id；因果尾1/2/3/4；排序 tie；FP8 scale、NaN/Inf 按现有行为；每行输出与独立 sparse attention reference 比较。GPU prototype只支持同 session group4，flag默认关闭，fallback为现有内核；单元测试验证 graph row/position metadata stale、reentry/commit；不得让组内一个 row错误污染其他 row。A/B 同选块、相同输入、同精度和原顺序，对比 byte requests、DRAM估计、cache hit、SM occupancy 和 ns/layer。

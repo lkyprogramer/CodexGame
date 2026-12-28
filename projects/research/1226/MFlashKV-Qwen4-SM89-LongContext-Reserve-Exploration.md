@@ -176,6 +176,8 @@ L−3 的有效覆盖窗口由真实同一 row group 从提前取样点（该层
 
 ### MF00：CPU 事务、布局与 cache simulator
 
+[待验证] 补入 [HKV 容量反例](HorizonKV-Qwen4-Inkling-SM89-Research-20261227.md#budget)。把 4,160 B 完整逻辑块、K/V 各自的 VMM 页、固定尺度及索引区域分开计。按每层每次消费同时输出逻辑去重字节、整页回填字节、紧凑暂存峰值和页归还后可新增的会话。2 MiB 粒度下一片 K 或 V 页跨 1,024 个逻辑块，稀疏需求也可能打到所有页。若整页均需保留，不把逻辑选块率当成池容量收益。
+
 建议新实验目录 ledger/tools/q4/mflashkv_reserve/（不代表当前存在），文档 contract.json、oracle.py、fixtures.json、test_mflashkv_reserve.py、report.md。复用原 T63-A manifest/receipt 规范；不覆盖现有 C1/C2/C3a、DS1/QH 或已登记质量结果。
 
 **输入合同**：每 layer、session stable ID + generation、已提交 absolute position、block id、K/V payload 与 scale version、index_key identity、state/target identity、tail length、row ancestor/transaction ID。每条 trace 记录 before-cache set、早选 set、真实 native top512、late set、缺页/evict 状态；host tier 只取已提交页，tentative verify rows 管理在独立 shadow slots，最后 accepted prefix 提交。
@@ -200,6 +202,10 @@ L−3 的有效覆盖窗口由真实同一 row group 从提前取样点（该层
 **通过门：** 原生精确 selector 在全 resident 模式与 qsa_ref 相同；业务状态全通过，错误故意注入均被检出。仅 CPU PASS 表明合同自洽，不是 CUDA、实际 I/O 或绕开数据保护的证明。先保存小型结果，不执行实际存储或 GPU。
 
 ### MF01：预取能力模拟（不增加新权重）
+
+[事实] [第三批 CPU 回放](CPU_Third.md)已用同一历史短前缀的两层验证旧选集代理。即使每行更新，第 3、39 层也仅覆盖 86.862%、86.847% 的当前完整块引用。每 32 行更新且另保最近 256 个完整块时，冷需求覆盖降至 70.848%、69.701%。本组没有时序或带宽，不能替代 E0、E2 和 E3。
+
+[待验证] E1 增加按 1/8/16/32 个已提交行更新的对照。先固定快照、预测列表、实际需求、传输预算和缓冲上限，只改同相发起、按层错峰、错峰加异步。层内必须按当前行的完整精确索引补缺。单列截止前到达的有效字节、过期结果、等待后才拿到的字节、误读间隙和补读暴露，不能用 future 返回次数作命中数。再独立试用高分块的后继和近期块**仅作预取**，在同字节预算下和 E1 比较。若它们直接参与注意力，转入 A 类对照。[HKV 的三种近似及验证边界](HorizonKV-Qwen4-Inkling-SM89-Research-20261227.md#path)说明了为何即使每步刷新也要检查选集。
 
 **第一要回答的问题不是“hit rate 能达到96.8%吗”，而是实际当前 query 需要的页是否来得及进入现有池，且当前任务没有掉质**。
 

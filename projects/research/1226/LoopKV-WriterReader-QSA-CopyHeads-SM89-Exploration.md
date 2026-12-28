@@ -178,6 +178,8 @@ R17 补充：[实际 A4 与 A1 回执](https://github.com/lkyprogramer/CodexGame
 
 ### 4.2 LW00：CPU 因果图、状态 ABI 与负控（零 GPU）
 
+[待验证] 增加[只读前缀与私有增量的交叉续接](HorizonKV-Qwen4-Inkling-SM89-Research-20261227.md#state)。先固定 R3，访问 6、18、30 物理权重相同但各自槽为 6、24、36，故意以层号代替访问槽必须被拒。分别在滑窗回绕、部分接受、分叉后关闭父分支时核对四组卷积及每槽绝对末端。丢弃只用于提前搬运的预测不得改变输出。若刷新年龄或旧选集能改变输出，须纳入独立 writer/reader 身份。
+
 **交付物**（提议新路径，当前不存在）：ledger/tools/loop_kv_writer_reader/{contract.json,oracle.py,fixtures.json,README.md}、ledger/tests/test_loop_kv_writer_reader.py。在隔离工作区写入，不触碰已登记 R4/C32 原始结果。
 
 协议描述：
@@ -261,6 +263,8 @@ R17 补充：[实际 A4 与 A1 回执](https://github.com/lkyprogramer/CodexGame
 - 保留率：8K 的 512/2048 blocks≈25%；64K 3.125%；128K 1.5625%；204,800 1%。原论文 8K k256 的 3.125% 实际更接近本机 64K，而非 8K；所以压力梯度要按相同绝对干扰量和同密度分别评估，不能只做一个易通过的 8K 场景。
 
 ### 5.2 QH00：廉价 first-pass gold/sham swap（最值得先执行）
+
+[待验证] 同一查询先记录源块在原生本行选择、旧查询预测、截止时实际驻留和最终可见集合中的四种状态。[HKV 对比](HorizonKV-Qwen4-Inkling-SM89-Research-20261227.md#experiments)表明这四项不能合为一次命中。原生选中而预测遗漏时，先补原块并复现原 logits，归因交 MF01。原生未选中才做等预算 gold/sham 取代。原生已有且读对仍答错，保留作内容、复制头或写历史的反例。额外邻块直接入 attention 会改变分母，必须单列。
 
 **交付目标**：确认真实复制失败是否与缺失来源块有因果关系，不先做全 K scan。新独立目录 ledger/tools/q4/qsa_copy_heads/{contract.json,generate.py,oracle.py,fixtures.json,report.md}，CPU tests tests/test_qsa_copy_heads.py（建议路径，非现有文件）。复用现有 needle 与 kept 工具，不另起全量框架。
 

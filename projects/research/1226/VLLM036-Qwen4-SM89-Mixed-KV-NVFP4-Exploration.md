@@ -201,6 +201,8 @@ v517历史 8/32/128/200K prefill .641/2.470/10.098/16.106s，plain4.32/4.36/4.66
 
 ## 9. VK01：CPU物理页与容量准入 oracle（P0）
 
+[推断] 补一个[同长度、同内容范围的 HKV 对照](HorizonKV-Qwen4-Inkling-SM89-Research-20261227.md#budget)。200K 十层从原生 2,281.25 MiB 变为无加密归档 2,142.61 MiB，K/V 与尺度只省 15.625 MiB，主要差额来自索引降精度。维持原生 FP32 索引作为主对照，分别报告改编码、按实际行映射、历史移出设备三项收益。不要将存盘后只计热区的显存数字用于混合编码决策。以 [04](README.md#r04) 的启动前瞻、实际检查点和峰值重算缺口。
+
 只读目标是确定是否值得做新格式。建议接口 region_blocks(rows,row_bytes,G)->int；predict_state(plan,cap,mapped_rows,checkpoint_count,granule)->Breakdown；admit(trace,total_pool,restore_reserve)->events。Breakdown分dynamic/fixed/checkpoint/transient/reserve，基于现有pool_need做独立复算。
 
 - [ ] 测试 row512/288、G=2MiB下8192、32768、204800、92160准确页数（第5节），包括0/1行、整除、末行、超cap、overflow/非法shape；固定FP8 scales按cap，所有fixed按256B carve和G整体取整，packed scale不另重复计费。G与实际slotcap不能硬编码。
@@ -302,6 +304,8 @@ G1：所有已知向量/边界通过，GPU数值容差预注册（使用同bytes
 产物：run_receipt.jsonl、page/queue timelines、paired success CIs、P95对比、recommended-mask.md。回退原FP8，必须使用原cache namespace或合法新建状态，绝不可把NVFP4 buffer交旧reader。保持原binary原模型和配置只读。
 
 ## 15. VK07：Inkling循环模型的后续技术储备（P2）
+
+[推断] [全局槽与滑窗账](HorizonKV-Qwen4-Inkling-SM89-Research-20261227.md#local)按访问逐一计费。R3 八个全局 KV8 槽在 204,800 行合计 3,300 MiB，原生全局注意力没有 QSA 的候选集合。冷块按需选读会改变注意力，不能计入同精度分层。先验同一槽跨行精确共享和完整槽恢复，跨遍、量化和新稀疏选择器各自单列。
 
 Inkling原生 loop 中共享权重不等于共享state；已有T44 global visits FP8、SWA其它精度。新vLLM混合recipe不是Inkling的新发现，也不证明可以按visit新压4bit。只有用户明确批准新的容量目标和上下文问题才重开。
 
