@@ -1,0 +1,10 @@
+B2n: HC weights in 12 bits inside the engine (ASTRAL_Q4_HC_PACK). Written 2026-12-29, before any of its code ran.
+Format: sign, 4 exponent bits, 7 mantissa bits of w * 2^s, s per matrix; values under the range go to the nearest f16 subnormal. Final mixer and draft stay BF16.
+Arms: P = pack 1 (packed); R = pack 2 (the same rounded values, stored as BF16); N = pack 0. All on one build, preset otherwise the candidate's.
+1. Kernels: every packed kernel gives the bits of the engine's BF16 kernel on the rounded values (self-test, 1 to 16 rows; unpacking gives the rounded values back). One differing value: stop.
+2. Pi set, P against R with the row thresholds of the BF16 kernels at 1 (HC_MIX_TC=1, BF16_TC_MIN=1): all 102 outputs identical except where a launch of one row decides; any difference has to be traced to such a launch, or stop.
+3. Speed, fixed replay N P P N: same-arm ratio 0.99 to 1.01, upper end of the 95 % interval of P/N in ms a token < 0.99. If a same-arm ratio is out, once more, all eight judged together.
+4. Prefill: cold prompts of the Pi set, P/N at most 1.01. Loads N_x3 of the concurrency gate: its rules of rules_cand.txt still hold.
+5. Quality, real tasks 2 passes (tier "values change"): 95 % interval of the difference in passes against the candidate's own 2 passes and against v2 (238/275) includes 0 or is above; model time a solved task at most 1.00 of the candidate's upper bound 1.05.
+6. Least free memory at least that of N.
+All met: becomes the next candidate, the user decides on deployment. Speed rule missed: B2n is closed and the kernels are not merged.
