@@ -1,0 +1,8 @@
+Turns: a prefill that waits behind another saves up no turns (q4-turns 60d7d330). Written 2026-12-29 before any run of it on the GPU.
+Found by counting every request a load started (m0_all.py): the cold prompts' answers waited 9.4 s (2 x 129K) and 9.4 to 18.6 s (3 x 129K) after their first token, for the whole prefill of the next session.
+m0.py's summary leaves those answers out, so v3.0.536 called the stalls met; for the steps after them it stands.
+Candidate C = q4-turns with q4-idx-k16 and preset @3. Loads 2 x 129K, 3 x 129K, 3 x 170K, 170K + 2 x 64K, against m0 and m1b of the same day (same prompts).
+Wanted, over every request that started, cold ones too (rows "all"): longest stall <= 1.5 s, P99 of the times between rounds <= 400 ms, none failed, and what m1b asked of the steps
+(3 x 129K: first token P90 <= 1.5 s, none moved out; least free >= 1,024 MiB). Written down, no condition: the later first token of the cold prompts that wait.
+A miss on the stall: read the log of that request before any other change.
+Then the real tasks of rules_m1b.txt (4), once, with C instead of K: C is what would be deployed. rules_m1b (1) to (3) keep their K runs.

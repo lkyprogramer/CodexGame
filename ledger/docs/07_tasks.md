@@ -3576,6 +3576,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **近名 `low` 档与重训实测**（v3.0.534，2026-12-29）：`low` 档差 +1.7 个点 [−3.3, +7.5]，近名题组维持关闭；草稿重训 48 条请求端到端 PASS。回执 [q4_near_low_retrain_20261229](../tools/q4/results/q4_near_low_retrain_20261229/README.md)。新增会话打码工具 `tools/q4/codex/cx_mask.py`。
   - **长上下文并发 M0/M1**（v3.0.536，2026-12-29）：现行设置和两组启动值，3 × 129K 首字 P90 2,990 / 2,375 / 2,252 ms，目标 1,500，未达标；转入代码改动（索引键 f16）。回执 [q4_conc_base_20261229](../tools/q4/results/q4_conc_base_20261229/README.md)
   - **草稿 A1 与 HC 压缩 B1**（v3.0.536，2026-12-29）：A1 合计 1.4% < 3%，A2、A3 关闭；B1 净省约 27% ≥ 20%，B2 上界 `up` 0.085 ms/轮，解码内核 NOT_RUN。回执 [q4_draft_hc_20261229](../tools/q4/results/q4_draft_hc_20261229/README.md)
+  - **并发停顿全程补算**（v3.0.537，2026-12-29）：冷启动之后的停顿结论不变；几个长会话同时冷启动时，先出首字的停 4–19 秒，目标 1.5 秒，未达标。调度修复 `q4-turns` CI 通过，GPU NOT_RUN。回执 [q4_conc_allreq_20261229](../tools/q4/results/q4_conc_allreq_20261229/README.md)。
   - **Inkling 三遍基线与 Thinkingless**（v3.0.535，2026-12-29）：确认集 208 题 token 比 0.892 [0.804, 0.985]、每解一题时间比 0.878，通过数不降，按规则进入工具任务，状态 NOT_RUN。回执 [inkling_thinkingless_20261229](../tools/q4/results/inkling_thinkingless_20261229/README.md)
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
