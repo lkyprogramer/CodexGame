@@ -22,9 +22,10 @@ python3 -IB scratch/retrain/due.py        # 在 $LAB 下运行，只用 CPU，�
 | 步骤 | 命令（`$LAB` 下） | 停生产 | 大约耗时 |
 |---|---|---|---|
 | 1 选数据 | `bash scratch/retrain/retrain.sh r2 select <上轮最后一天> <留出起始日>` | 否 | 1 分钟内 |
+| 1b 预检 | `bash scratch/retrain/retrain.sh r2 check`，输出 `CHECK_OK` 才停生产 | 否 | 几秒 |
 | 2 录数据 | `bash scratch/retrain/retrain.sh r2 record` | **是** | 每 1,000 个请求 12–21 分钟 |
 | 3 训练和离线评估 | `bash scratch/retrain/retrain.sh r2 train` | **是** | 约 20 分钟 |
-| 4 实测门 | `scratch/n24/gate.sh`：候选跑 `check,pi,dset:<新会话>,ev1,ev2,par4`，生产跑 `pi,dset` | **是** | 约 35 分钟 |
+| 4 实测门 | `scratch/gov/gate.sh`：候选跑 `check,pi,dset:<新会话>,ev1,ev2,par4`，生产跑 `pi,dset` | **是** | 约 35 分钟 |
 | 5 真实客户端门 | `scratch/n24/http.sh <名称> <二进制> <草稿目录>` | **是** | 约 4 分钟 |
 | 6 部署 | 仿 [n24_deploy.sh](../n24/n24_deploy.sh)，只换草稿目录 | 换版本约 1 分钟 | — |
 | 7 收尾 | 更新 `state.json`，写台账和下面的记录表 | 否 | — |
@@ -42,6 +43,7 @@ python3 -IB scratch/retrain/due.py        # 在 $LAB 下运行，只用 CPU，�
 ## 不能弄错的地方
 
 - **录数据必须用 `base-swift`**。记录里存的是这个草稿 `fc` 层之后的上下文行，换草稿录的数据不能和旧数据混用。
+- **录制用 `scratch/retrain/run.record.sh` 启动**，它是 12-24 的生产 `run.sh`，逐项写出全部开关。现行 `run.sh` 用 `--preset`，录制器不认识；预设里的值也不能靠取消环境变量去掉。主模型权重路径必须与生产一致，预检会比对。
 - 按天或按会话切分留出集，不能按请求随机切，否则会泄漏。
 - 录制用的二进制是 `astral-q4-cbbdaa39`（本地分支 `lab-distill2`，不进 `main`）。主模型的权重或量化方式变了，旧记录就作废，要重录。
 - 只用 Pi 的请求，不含 Codex。
