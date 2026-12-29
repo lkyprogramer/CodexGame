@@ -1,0 +1,7 @@
+PR branch prs-1229 (15 of the 18 PRs of 2026-12-29 and the tool-argument fix) against main 3f492902. Written 2026-12-29 before any run of it on the GPU.
+P = release build of prs-1229, A = astral-q4-3f492902; both with run.preset2.sh (preset @2).
+(1) CPU: fmt, clippy, host tests, Python tests pass. Self-test: every case passes.
+(2) Machine code of gemv, qwen4, inkling, mxfp4 before and after: kernels with other code are listed and read. A production kernel that got longer, or loads shared memory through generic addresses, is judged by (3).
+(3) Pi set A P P A: outputs of P identical to A's on 102 of 102, same-arm ratios within 0.99-1.01, upper end of P/A ms a round and ms a token <= 1.01. HTTP check passes with P. No panic, no error in the log, no guard alarm.
+Outputs differ, or P slower: the kernel commits (#65 4a1e793, #69 ce9eab9, #63 e956069, #60 2d36e1d) are reverted one at a time, production's first, and (3) is run again.
+All met: push to main, close the PRs.
