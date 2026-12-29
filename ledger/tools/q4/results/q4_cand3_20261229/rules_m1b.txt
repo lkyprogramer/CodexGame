@@ -1,0 +1,13 @@
+M1b: block keys of the index kept as f16 (ASTRAL_Q4_IDX_K16=1). Written before any run of the switch on the model; so far only the kernel cases ran (146 of 146).
+By the layout: fixed part 408 -> about 282 MiB a session, so a pool of 5,840 MiB holds three of about 155K; least free by calculation about 1,037 MiB.
+Arm K: preset @2, IDX_K16=1, KVPOOL 5840, SESSIONS_MOVE 32. The arms alone, A and C are those of m1 and m2 (same prompts, same day).
+(1) Loads 3 x 129K twice, 3 x 170K, 2 x 129K, 3 x 100K. Wanted:
+    a. 3 x 129K: all 36 steps, no running session moved out (no "switched-host" after the cold prompts), first token with the prefix reused P90 <= 1.5 s, P99 gap <= 400 ms, longest <= 1.5 s;
+    b. 3 x 170K: every step completes, no panic, no "no room"; first token not above A's (P90 3,215 ms);
+    c. least free >= 1,024 MiB in every arm;
+    d. shares are written down against 0.60 / 0.45, not a condition here: M2 showed they are bounded by the 8 rows of a round and by others' prefills.
+    a or c missed: the pool size may be changed once within what c allows; if a is still missed, the device checkpoint and on-demand mapping come next, and this switch is kept only if (2) shows it is not slower.
+(2) One session: fixed replay A K K A, K = the switch alone plus the pool of (1): same-arm ratios within 0.99-1.01, upper end of K/A <= 1.01. The outputs may differ (decode scores rounded keys).
+(3) HTTP check, Pi set, self-test pass, no guard alarm.
+(4) Real tasks, 2 passes of the 55 of v2 with K: passed not under the v2 rate by more than its spread allows (95 % interval of the difference against 238/275 includes 0 or is above it) and model time a solved task not over 1.05 of v2.
+All met: K goes into preset @3 as the candidate for deployment, which needs the user's yes.

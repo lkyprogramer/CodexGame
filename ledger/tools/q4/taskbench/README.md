@@ -77,6 +77,7 @@ python3 -IB tb_preflight.py real v1.json "$REAL" 1 2 3
 | `calib.sh`、`tb_block.sh`、`tb_run.py` | 真实任务：起服务、跑一轮、单题运行、验证、重判 |
 | `tb_merge.py` | 把运行器、pi 会话和网关记录合并成每次尝试一行 |
 | `tb_preflight.py`、`test_tb_preflight.py` | 离线核对回放和实测回执，附合成负控 |
+| `real_cmp.py` | 候选的真实任务对冻结的逐次记录：通过率差、每题模型时间，区间按题重抽 |
 | `v2_live.sh`、`v2_block.sh` | v2 真实任务：起实验服务、跑一轮。题目在 `~/taskbench/v2` 和 `~/taskbench/v2g3`（编码题，自带评分器 `g3v2.py`） |
 | `tb_freeze.py`、`v1.json`、`v2.json` | 冻结题集：分层、哈希、通过数、中位耗时。v2 用 `TASK_DIRS=v2,v2g3` |
 | `fetch.sh`、`tb_light.py`、`tb_long.py`、`extra.sh`、`npm_cache.py` | 建题：取公开题、转换、长读题、离线依赖 |

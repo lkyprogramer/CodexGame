@@ -322,6 +322,8 @@
 
 **v3.0.538：引擎 18 个 PR 处理完，`main` = `10af49c0`；HC 12 位打包每轮省约 2.6%，但不逐位相同，另立一项。** 回执：[q4_prs_20261229](../../ledger/tools/q4/results/q4_prs_20261229/README.md)、[q4_hc_pack_20261229](../../ledger/tools/q4/results/q4_hc_pack_20261229/README.md)。
 
+**v3.0.539：部署候选 `7d78640`（预设 `@3`）规则全部满足，三路约 13 万 token 达标，等用户决定部署。** 回执：[q4_cand3_20261229](../../ledger/tools/q4/results/q4_cand3_20261229/README.md)。
+
 **v3.0.470：极限差距复核与诊断方案（[方案](Qwen4_4090_极限差距复核与诊断方案_20261218.md)、[回执](../../ledger/tools/q4/results/q4_limit_gap_20261218/README.md)）：**
 - **锚点更正**：本方案 §2 的每步 3.23 GB 早于 hybrid head 和六位稠密。按当前格式重跑后，每步权重为 2.666 GB，下限 8K 2.985 ms、204,800 3.251 ms。服务路径 plain 为 4.29–4.39 / 4.85 ms，带宽效率 67–70%。窗口 63 的 4.95 / 5.42 ms 含工具开销。
 - **外部对照**：NInfer 系在相近字节上自报约 80%，Seppia 的 prefill 自报是我们的 1.4 倍。没有到硬件极限，差距在 kernel 效率。
