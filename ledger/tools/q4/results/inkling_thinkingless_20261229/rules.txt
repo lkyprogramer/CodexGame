@@ -1,0 +1,14 @@
+Inkling 2 Mini on the 4090: native three passes as the baseline, then the Thinkingless edit. Written 2026-12-29T03:50Z before any run on the GPU.
+Model: Inkling-2-Mini-UD-Q4_K_XL.gguf (stock); edit / control = the same file with the five attention output projections (layers 0, 11, 12, 16, 17) changed by the published rank-1
+adapter / its norm-matched orthogonal control and stored in Q8_0 again (patch.py, models/manifest.json; along the adapter's input direction the change is within 0.4 % of the adapter's).
+Engine: 743e4b2 (Inkling code unchanged since 37de801). One request at a time, one server a variant, context 40,960 for the questions.
+
+A. Baseline. (1) stock with no draft, DSpark (mtp.safetensors) and DFlash2 (BF16 checkpoint): cold prompts of about 1K, 8K, 32K, 128K and 200K tokens, two each, then 256 tokens; greedy and
+   T = 1. A draft must give the plain run's tokens on every request (same seed, coupled noise); a difference is reported and that draft is not used below. (2) The faster draft on the T = 1
+   requests up to 32K is used for all question arms.
+B. Questions. Dev: 48 prompts of mt_dev and 20 of evalset (F1.perm d32, F1.reg d32, F2 d8, F3 d6; seeds 890-894). Test: 96 prompts of mt_pilot and 40 of evalset (seeds 900-909).
+   T = 1.0, top_p 1.0 (the model's generation_config), seed from the item's id, limit 16,384 tokens; cut, empty or unparsable answers count as failures.
+   The strongest stock setting S* = high or xhigh, by passes on dev, ties by fewer tokens. Test arms: stock, edit, control, each at high and xhigh.
+C. Go on (to a confirming set and tool tasks) only if, on the 136 test prompts against S*, the edit at high or at xhigh has: tokens in all and seconds per pass both at least 10 % lower, passes
+   not more than 3 points lower, no more cut answers, and the control at the same effort does not meet the same three. Otherwise the item is closed. A 95 % interval (bootstrap over worlds /
+   items, 10,000 draws) is given beside each figure; this pilot cannot prove non-inferiority and is not reported as such.
