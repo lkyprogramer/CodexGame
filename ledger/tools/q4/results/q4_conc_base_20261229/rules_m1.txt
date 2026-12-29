@@ -1,0 +1,10 @@
+M1, start values only. Written 2026-12-29T11:39Z, before any run.
+What M0 showed: (a) 3 x 129K and 3 x 170K: only two states fit in the 5,120 MiB pool, the third session waits for an answer to end, then for its own state to come back at 4 MiB a round (about 1.1 s); first token
+with the prefix reused P90 3.2 and 3.1 s (target 1.5). (b) shares of alone: 2 x 129K 0.489 / 0.536, 170K + 2 x 64K 0.413 / 0.442 for the small ones, 3 x 170K 0.444 at the lowest, below 0.60 / 0.45. But the answers
+of a session alone and in company differed from step 2 on, one of them alone repeated itself (496 tok/s, lookup drafts), so (b) is not yet a fair figure.
+Load: m1.py, as M0, but every arm sends back the answers of the first run alone, so the prompts are the same everywhere. Binary 3f492902, preset @2.
+Arms: alone (writes the answers) 129K 0-2, 170K 0-2, 64K 1-2; then for each of
+  A  as now (KVPOOL 5120, SESSIONS_MOVE 4)     B  MOVE 32     C  KVPOOL 5632, MOVE 32
+the loads 2 x 129K, 3 x 129K, 3 x 170K, 170K + 2 x 64K.
+Judged by the targets of section M. The setting with the fewest missed targets is taken, on a tie the smaller change; it must not have a longest gap over A's by more than 100 ms or less than 1,024 MiB free.
+If the first token target is met by B or C, no code is written for it. If shares are below the targets with the same prompts too, that is a limit of merged rounds (8 rows a verify) and is looked at next.

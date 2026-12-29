@@ -1,0 +1,7 @@
+M0, the baseline of two to three long sessions. Written 2026-12-29T10:25Z, before any run.
+Binary 3f492902, production's run.sh with preset qwen4-rtx4090@2, one new server for each arm, no other request on it. Load: m0.py (public text).
+Arms: alone 64K (sessions 1, 2), 129K (0, 1, 2), 170K (0, 1, 2), one session a server; together 2 x 129K, 2 x 170K, 3 x 129K, 3 x 170K, 170K + 2 x 64K. "129K" goes from about 115K to 142K tokens over
+the 12 steps, "170K" from 142K to 170K, "64K" from 50K to 77K. Only steps while every session was at work are counted, and each is compared with the same steps of the same session alone.
+Targets (projects/qwen4, section M, fixed on 2026-12-29 in v3.0.533): two together at least 60 % of alone each, three at least 45 %; first token with the prefix reused P90 <= 1.5 s; the time
+between two pieces of an answer P99 <= 400 ms, longest <= 1.5 s; 3 x 129K: no running session moved out; 3 x 170K: every request finishes; least free memory >= 1,024 MiB.
+Every target met: M1 to M3 are not done. Otherwise only the step that the missed target names: moved out or no room -> M1, long stalls -> M2, waiting in the queue -> M3.

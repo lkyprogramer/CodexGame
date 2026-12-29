@@ -1,0 +1,9 @@
+M1, second part: the setting C (KVPOOL 5632, SESSIONS_MOVE 32). Written 2026-12-29T12:30Z, before any run.
+From m1_sum.txt: C has the lowest first token at 3 x 129K (P90 2.25 s against 2.99) and the shortest total (71 s against 81), least free 1,243 MiB, longest gap not longer than A's; it still misses 1.5 s, because these
+sessions grow to 149K-160K and three of them take more than the pool. By the layout (408 + 104 MiB fixed, 40 MiB for each 4,096 tokens, 40 of growth) C holds three of about 135K. Mapping the indexer keys as needed
+and keeping prompt-end checkpoints on the host would move that to about 143K and 153K: not built.
+(1) 3 x 100K (from about 92K-106K to 120K-134K), same prompts in every arm, against each alone: with C no session waits for room (park never "switched-host" after the cold prompts), first token P90 <= 1.5 s,
+    P99 gap <= 400 ms, longest <= 1.5 s, shares >= 0.45. A beside it for comparison.
+(2) One session is not slower: the fixed pi replay, A C C A, same-arm ratios within 0.99-1.01, upper end of C/A <= 1.01, same outputs; HTTP check passes with C; least free >= 1,024 MiB.
+Both met: C goes into the next preset. (1) missed: only MOVE 32 and the pool as they are, no claim about three resident sessions.
+The shares of two sessions (0.54-0.63 over the three settings, target 0.60 each) stay: a verify takes 8 rows; more rows cost about 0.47 ms each and bring about as much, so a wider verify gives nothing.
