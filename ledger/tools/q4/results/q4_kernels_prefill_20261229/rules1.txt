@@ -1,0 +1,8 @@
+r29 steps 1 and 3, written 2026-12-29 before any GPU run.
+Control P = 37de801 (production). N = q4-next 743e4b2, every new switch off.
+Step 1 (N may go to the fork's main): selftest all cases pass; Pi set (102 requests, 1 stream) token-identical to P; par4 / ref / check of gate.sh without error; HTTP gate passes; http_check2 14/14; replay A B B A: same lengths, each side against itself 0.99-1.01, B/A upper bound <= 1.01.
+Step 3, on N, arms N T L K Q X | X Q K L T N (T = SKIP_UNUSED_TAPS, L = PF_LAST_STATE, K = QSA_KEEP_ALL, Q = IQ_NO_F16=both, X = all four), 3 trials x 5 sizes, each a cold prompt and a turn after it:
+ - any text, count or cached length that differs from N: that switch is out (first repeat N to see that N repeats itself).
+ - a switch is taken when its cold time to first token at 128K or 200K is <= 0.995 of N in both halves and no size and no turn is > 1.01 in both halves.
+ - Q alone is also judged by the plan's 0.98 at 200K; between 0.98 and 0.995 it is taken only as a bitwise-equal small gain and reported as such.
+ - self ratio of N outside 0.99-1.01 at a size: that size is not judged.

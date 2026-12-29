@@ -1,0 +1,8 @@
+r29, written 2026-12-29 02:56 UTC before the runs below.
+A. Cold prefill again. In the first pass (rules1.txt) the second arm of L was disturbed: the turns after it decoded 1.35 to 1.42 times slower, which the switch does not touch. Its first arm and both arms
+   of X, which holds L, were 0.976 to 0.981 at 200K. T and K showed no gain (0.998 to 1.006) and stay out. Arms N L Y Y L N with Y = L + Q (IQ_NO_F16=both). Same probe, same rule: a difference
+   in text, count or cached tokens rejects; taken when cold TTFT at 128K or 200K <= 0.995 of N in both halves and nothing above 1.01 in both halves. Y is the candidate for the preset; L alone
+   if Q fails.
+B. Step 2 kernels: S = ASTRAL_Q4_ATTN_SHARE=1 ASTRAL_Q4_COMB_RMS=1. Pi 102 requests token-identical to P (r29a a1) in every arm; arms N S S N on one binary; ms a round of S/N must have its upper bound
+   below 1 and the net gain be at least 0.10 ms a round; no arm may leave less than 1,000 MiB free. Then self-test (all), the HTTP gate, http_check2 and the replay A B B A against P with the
+   switches that were adopted (rules1.txt, step 1).
