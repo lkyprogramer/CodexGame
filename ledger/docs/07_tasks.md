@@ -3583,6 +3583,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **代码清理与解码内核收尾**（v3.0.540，2026-12-29）：清理第一批上主线 `f2c4427d`，逐位相同；HC 打包 B2n 回放 0.995 [0.969, 1.021]，关闭；B3 上界约 0.05 ms/轮 < 0.07，关闭；B4 不做。回执 [q4_clean_hcpack_20261229](../tools/q4/results/q4_clean_hcpack_20261229/README.md)。
   - **生产文件换成 `7d78640`、预设 `@3`**（v3.0.541，2026-12-30）：用户同意；服务保持停止，没有启动过；M4 NOT_RUN，规则已写定。HC 打包按新规则重测（B2r），NOT_RUN。回执 [q4_cand3_deploy_20261230](../tools/q4/results/q4_cand3_deploy_20261230/README.md)。
   - **1230 三份外部调研核查**（v3.0.542，2026-12-30）：方案不变，没有上 GPU 测；KVarN 低位 KV 改为有条件（三路合计经常超过约 47 万 token 且无损办法不够）；草稿录制数据的候选数检查待做。结论在仓库 `projects/research/1230/README.md`。
+  - **真实 Codex 客户端 M4**（v3.0.544，2026-12-30）：FAIL（工具参数错 1 / 298，HTTP 检查 13 / 14），任务 6 / 6 全对；两处原因已修，M4b 重跑 NOT_RUN。回执 [q4_codex_client_20261230](../tools/q4/results/q4_codex_client_20261230/README.md)。
   - **专家量化质量 QX1 / QX2**（v3.0.543，2026-12-30）：NOT_RUN，规则已写定。QX1 用 NVFP4 专家跑 55 道真实任务，有余量才做 QX2（v3.5 对 GSQ-RCO）。回执 [q4_quant35_20261230](../tools/q4/results/q4_quant35_20261230/README.md)。
   - **Inkling 三遍基线与 Thinkingless**（v3.0.535，2026-12-29）：确认集 208 题 token 比 0.892 [0.804, 0.985]、每解一题时间比 0.878，通过数不降，按规则进入工具任务，状态 NOT_RUN。回执 [inkling_thinkingless_20261229](../tools/q4/results/inkling_thinkingless_20261229/README.md)
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。

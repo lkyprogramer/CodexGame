@@ -311,9 +311,20 @@ class Gateway:
             uw.write(b"\r\n".join(lines) + b"\r\nConnection: close\r\n\r\n")
             keep = method == "POST" and bool(GENERATE.match(path))
             body, left = [], size
+            first = asyncio.create_task(ur.read(1 << 16))
             while left:
-                b = await cr.read(min(left, 1 << 18))
+                more = asyncio.create_task(cr.read(min(left, 1 << 18)))
+                await asyncio.wait((first, more), return_when=asyncio.FIRST_COMPLETED)
+                if first.done() and first.result().startswith(b"HTTP/1.1 100"):  # Expect: 100-continue
+                    cw.write(first.result())
+                    first = asyncio.create_task(ur.read(1 << 16))
+                elif first.done():  # the engine answered before the body ended (413, 400): pass that on, there is nothing to record
+                    more.cancel()
+                    keep = False
+                    break
+                b = await more
                 if not b:
+                    first.cancel()
                     return
                 left -= len(b)
                 uw.write(b)
@@ -325,7 +336,8 @@ class Gateway:
             watch = asyncio.create_task(self.watch(cr, uw))
             try:
                 while True:
-                    b = await ur.read(1 << 16)
+                    b = await (first or ur.read(1 << 16))
+                    first = None
                     if not b:
                         break
                     if keep:

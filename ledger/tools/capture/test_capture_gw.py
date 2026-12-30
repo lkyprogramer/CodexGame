@@ -40,6 +40,11 @@ class Engine(socketserver.BaseRequestHandler):
                 return
             head += b
         path, hd = head.split()[1].decode(), g.header_map(head)
+        if int(hd.get("content-length") or 0) > 1 << 30:
+            self.request.sendall(b"HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            return
+        if "expect" in hd:
+            self.request.sendall(b"HTTP/1.1 100 Continue\r\n\r\n")
         body = f.read(int(hd.get("content-length") or 0))
         SEEN["body"], SEEN["head"] = body, head
         mode = json.loads(body).get("mode") if body[:1] == b"{" else None
@@ -153,6 +158,20 @@ class Test(unittest.TestCase):
         s.recv(10)
         s.close()
         self.assertTrue(SEEN["closed"].wait(2))
+
+    def test_answer_before_the_body(self):
+        port, root = self.gateway()
+        s = socket.create_connection(("127.0.0.1", port), timeout=5)
+        s.sendall(b"POST /v1/chat/completions HTTP/1.1\r\nContent-Length: 1000000000000\r\n\r\n")
+        self.assertTrue(s.recv(100).startswith(b"HTTP/1.1 413"))
+        b = b'{"mode":"plain","messages":[]}'
+        s = socket.create_connection(("127.0.0.1", port), timeout=5)
+        s.sendall(b"POST /v1/chat/completions HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: %d\r\n\r\n" % len(b))
+        self.assertTrue(s.recv(100).startswith(b"HTTP/1.1 100"))
+        s.sendall(b)
+        self.assertTrue(s.recv(100).startswith(b"HTTP/1.1 200"))
+        self.wait(root, 1)
+        self.assertEqual([r["body_sha256"] for r in g.records(root)], [g.sha(b)])
 
     def test_capture_failures_do_not_reach_requests(self):
         b = b'{"mode":"stream","messages":[{"role":"user","content":"x"}]}'
