@@ -1,5 +1,15 @@
 # 版本变更
 
+## v3.0.548 · 2026-12-30
+
+- **Codex 客户端重测 M4b 不通过：359 个请求里有 3 个因模型写错工具名被拒绝**。回执：[q4_codex_client2_20261230](tools/q4/results/q4_codex_client2_20261230/README.md)。
+  - [事实] 三路并发 12 / 12 轮成立，495 次工具调用的参数全部正确，HTTP 检查 14 / 14。
+  - 引擎修复已写好：模型写完的名字恰好只是一个工具名的开头时，由引擎补全。CI、GPU 验证和 M4c 重跑 NOT_RUN，规则已写定。
+  - 上一处修复（未加引号的列表，`dc564b4b`）通过自检和逐位回放。
+- **Inkling 第 3 步关闭：多行专家内核和权重布局都没有可用收益**。回执：[inkling_expert_launch_20261230](tools/q4/results/inkling_expert_launch_20261230/README.md)。
+  - [事实] 多行内核的上限不到每轮 3%，并排布局的时间比为 1.000。
+  - 更正：之前估计的 6–12% 不成立。
+
 ## v3.0.547 · 2026-12-30
 
 - **Inkling 前缀复用通过 GPU 验证，已进 fork main（`c5b464c`）**。回执：[inkling_prefix_20261230](tools/q4/results/inkling_prefix_20261230/README.md)。

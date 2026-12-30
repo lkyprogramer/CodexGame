@@ -1,0 +1,429 @@
+diff --git a/crates/cli/src/kbench.rs b/crates/cli/src/kbench.rs
+index b0401ce..69dcbc8 100644
+--- a/crates/cli/src/kbench.rs
++++ b/crates/cli/src/kbench.rs
+@@ -42,6 +42,19 @@ pub(super) fn cmd_kbench_nvfp4_items(a: &[String]) -> Result<bool> {
+     Ok(ok)
+ }
+ 
++/// Lab: `kbench nvfp4-verify <recorded items> <n> <k> [rounds]`.
++pub(super) fn cmd_kbench_nvfp4_verify(a: &[String]) -> Result<bool> {
++    let p = |i: usize, d: usize| a.get(i).and_then(|v| v.parse().ok()).unwrap_or(d);
++    let b = std::fs::read(&a[0]).map_err(|e| astral_core::AstralError::Invalid(format!("{}: {e}", a[0])))?;
++    let ctx = astral_gpu::Context::new(astral_gpu::Device::get(0)?)?;
++    if a.get(1).is_some_and(|s| s == "layout") {
++        astral_testing::kbench::nvfp4_layout(&ctx, &b, p(2, 7) as u32)?;
++        return Ok(true);
++    }
++    astral_testing::kbench::nvfp4_verify(&ctx, &b, p(1, 2304), p(2, 2304), p(3, 5) as u32)?;
++    Ok(true)
++}
++
+ pub(super) fn cmd_kbench_bf16_shared(a: &[String]) -> Result<bool> {
+     let p = |i: usize, d: usize| a.get(i).and_then(|v| v.parse().ok()).unwrap_or(d);
+     let (n, k, slots, rows, iters, rounds) = (p(0, 248320), p(1, 2048), p(2, 8), p(3, 8), p(4, 20), p(5, 5));
+diff --git a/crates/cli/src/main.rs b/crates/cli/src/main.rs
+index 8a109fb..deefaec 100644
+--- a/crates/cli/src/main.rs
++++ b/crates/cli/src/main.rs
+@@ -242,6 +242,7 @@ fn dispatch(spec: &'static help::CommandSpec, rest: &[String]) -> std::result::R
+             Some("mxfp4-mma") if rest.len() >= 4 => Ok(cmd_kbench_mxfp4(&rest[1..], true)?),
+             Some("mxfp4-mma-f16") if rest.len() >= 4 => Ok(cmd_kbench_mxfp4_f16(&rest[1..])?),
+             Some("nvfp4-items") if rest.len() >= 4 => Ok(cmd_kbench_nvfp4_items(&rest[1..])?),
++            Some("nvfp4-verify") if rest.len() >= 4 => Ok(cmd_kbench_nvfp4_verify(&rest[1..])?),
+             Some("bf16-shared") => Ok(cmd_kbench_bf16_shared(&rest[1..])?),
+             Some(m @ ("mxfp4-gemv" | "mxfp4-mma" | "mxfp4-mma-f16" | "nvfp4-items")) => Err(usage_err("kbench", format!("kbench {m}: missing required dimension arguments"))),
+             Some(other) => Err(usage_err("kbench", format!("kbench: unknown mode '{other}'"))),
+diff --git a/crates/kernels/src/ops/items.rs b/crates/kernels/src/ops/items.rs
+index 2cb8bd4..01914d6 100644
+--- a/crates/kernels/src/ops/items.rs
++++ b/crates/kernels/src/ops/items.rs
+@@ -230,6 +230,44 @@ impl Gemv {
+         unsafe { f.launch(cfg, stream, &mut params) }
+     }
+ 
++    /// Lab: `launch_items` of NVFP4 matrices at raw addresses (128 of them, `mq` / `ma` bytes apart).
++    #[allow(clippy::too_many_arguments)]
++    pub fn launch_items_raw(
++        &self,
++        stream: &Stream,
++        (n, k): (u32, u32),
++        planes: [u64; 4],
++        x: &QAct,
++        x_rows: u32,
++        y: &mut dyn DevMut<f32>,
++        y_rows: u32,
++        items: &DeviceBuffer<u32>,
++        n_items: u32,
++    ) -> Result<()> {
++        let [mut pq, mut pa, mut mq, mut ma] = planes;
++        let (mut px, mut pd, mut py) = (x.q.device_ptr(), x.d.device_ptr(), y.dptr());
++        let (mut n, mut k, mut pi, mut xr, mut yr, mut psc, mut nm) = (n, k, items.device_ptr(), x_rows, y_rows, 0u64, 128u32);
++        let mut params = [
++            param(&mut pq),
++            param(&mut pa),
++            param(&mut px),
++            param(&mut pd),
++            param(&mut py),
++            param(&mut n),
++            param(&mut k),
++            param(&mut mq),
++            param(&mut ma),
++            param(&mut pi),
++            param(&mut xr),
++            param(&mut yr),
++            param(&mut psc),
++            param(&mut nm),
++        ];
++        let cfg = LaunchConfig { grid: (n.div_ceil(8), n_items, 1), block: (256, 1, 1), shared_mem_bytes: 0 };
++        // SAFETY: lab only; the caller's planes cover 128 matrices of n rows, the kernel clamps every index.
++        unsafe { self.items[1].launch(cfg, stream, &mut params) }
++    }
++
+     /// Validates shared grouped MMA counts, work-list lengths (and optional `y` length),
+     /// and extracts common device pointers, matrix byte strides, and scalar launch arguments.
+     #[allow(clippy::too_many_arguments)]
+diff --git a/crates/model/src/inkling.rs b/crates/model/src/inkling.rs
+index 7ddf08b..accaa52 100644
+--- a/crates/model/src/inkling.rs
++++ b/crates/model/src/inkling.rs
+@@ -462,6 +462,7 @@ struct Scratch {
+     items_dense: DeviceBuffer<u32>,
+     items_gu: DeviceBuffer<u32>,
+     items_dn: DeviceBuffer<u32>,
++    lab: Option<Box<LabItems>>,
+     /// Tensor-core prefill work lists: dense rows, MoE gate_up and MoE down.
+     work: [DevWork; 3],
+     /// K22-E: the dense rows of work[0] in items of up to 128 tokens (kept in step with work[0]).
+@@ -873,6 +874,7 @@ impl Session {
+             items_dense: DeviceBuffer::<u32>::zeroed(ctx, max_items * QItem::WORDS)?,
+             items_gu: DeviceBuffer::<u32>::zeroed(ctx, max_items * QItem::WORDS)?,
+             items_dn: DeviceBuffer::<u32>::zeroed(ctx, max_items * QItem::WORDS)?,
++            lab: LabItems::new(ctx)?,
+             work: {
+                 let (mi, mx) = (t + c.n_expert + 1, t * ke);
+                 [DevWork::new(ctx, mi, mx)?, DevWork::new(ctx, mi, mx)?, DevWork::new(ctx, mi, mx)?]
+@@ -1453,6 +1455,9 @@ impl Session {
+         sp.last_verified = kv + 1;
+         let o = sp.out.to_vec()?;
+         let elapsed = t0.elapsed();
++        if let Some(l) = s.lab.as_ref() {
++            l.dump(kv + 1)?;
++        }
+         let ms = elapsed.as_secs_f64() * 1e3;
+         let c = (o[0].max(1) as usize).min(kv + 1);
+         if let Some(log) = sp.log.as_mut() {
+@@ -1730,6 +1735,9 @@ fn forward(
+     let td = ntok * d;
+     let rs = s.tmax * d;
+     // Embedding and its norm.
++    if let Some(l) = s.lab.as_mut() {
++        l.fp4.clear();
++    }
+     ex.ops.embed(ex.st, &w.tok_embd, &s.token, &mut s.inp_sa, ntok as u32)?;
+     ex.norm(&s.inp_sa, &w.tok_norm, &mut s.cur, ntok, d, cfg.rms_eps)?;
+ 
+@@ -1996,6 +2004,37 @@ fn gemm_f32() -> bool {
+     astral_core::settings::var_os("ASTRAL_GEMM_F32").is_none_or(|v| v != "0")
+ }
+ 
++/// Lab only (`LAB_INK_ITEMS=<file>`): the gate_up work items of every layer pass of each verify round, appended to the file as
++/// u32 words: [magic, rows, items, passes], one NVFP4 flag a pass, then the items of each pass.
++struct LabItems {
++    buf: DeviceBuffer<u32>,
++    fp4: Vec<u32>,
++    mi: [u32; QITEM_ROWS + 1],
++    path: String,
++}
++
++const LAB_SLOT: usize = 64 * QItem::WORDS;
++
++impl LabItems {
++    fn new(ctx: &Arc<astral_gpu::Context>) -> Result<Option<Box<Self>>> {
++        let Ok(path) = std::env::var("LAB_INK_ITEMS") else { return Ok(None) };
++        Ok(Some(Box::new(Self { buf: DeviceBuffer::<u32>::zeroed(ctx, 128 * LAB_SLOT)?, fp4: Vec::new(), mi: [0; QITEM_ROWS + 1], path })))
++    }
++
++    fn dump(&self, rows: usize) -> Result<()> {
++        use std::io::Write;
++        let all = self.buf.to_vec()?;
++        let mut w = vec![0x4c41_4249, rows as u32, self.mi[rows], self.fp4.len() as u32];
++        w.extend(&self.fp4);
++        for p in 0..self.fp4.len() {
++            w.extend(&all[p * LAB_SLOT..p * LAB_SLOT + self.mi[rows] as usize * QItem::WORDS]);
++        }
++        let b: Vec<u8> = w.iter().flat_map(|v| v.to_le_bytes()).collect();
++        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&self.path).map_err(|e| bad(format!("lab items: {e}")))?;
++        f.write_all(&b).map_err(|e| bad(format!("lab items: {e}")))
++    }
++}
++
+ /// Passes of 2..=8 tokens (speculative verification) use the grouped dp4a GEMV instead of the
+ /// tensor-core prefill GEMMs (`ASTRAL_SMALL_MMA=1` to keep the latter).
+ fn small_batch(ntok: usize) -> bool {
+@@ -2542,6 +2581,13 @@ fn layer(
+             // on the GPU (graph-capturable).
+             let mi = astral_kernels::inkling::moe_items_bound(p32, cfg.n_expert as u32);
+             ex.ops.moe_group_q(st, &s.ids, p32, k, cfg.n_expert as u32, &mut s.items_gu, &mut s.items_dn, mi)?;
++            if ntok > 1
++                && let Some(lab) = s.lab.as_mut()
++            {
++                lab.buf.copy_range_from_async(lab.fp4.len() * LAB_SLOT, &s.items_gu, 0, mi as usize * QItem::WORDS, st)?;
++                lab.fp4.push(u32::from(l.gate_up.ty == GemvType::Nvfp4));
++                lab.mi[ntok] = mi;
++            }
+             // K25: one token routes each used expert once, so every item holds one row.
+             let one = ntok == 1 && nvfp4_items1() && l.gate_up.ty == GemvType::Nvfp4 && l.down.ty == GemvType::Nvfp4;
+             if one {
+diff --git a/crates/testing/src/kbench.rs b/crates/testing/src/kbench.rs
+index 4ce39b1..5a5938e 100644
+--- a/crates/testing/src/kbench.rs
++++ b/crates/testing/src/kbench.rs
+@@ -223,6 +223,247 @@ pub fn nvfp4_items(ctx: &Arc<Context>, n: usize, k: usize, x_rows: usize, iters:
+     Ok(ItemsBench { base_us, cand_us, call_bytes, bitwise_equal: equal, err_base, err_wrong })
+ }
+ 
++/// Lab: recorded verify work items (`LAB_INK_ITEMS`) replayed through `launch_items` on random NVFP4 matrices: per row count the
++/// time and rate of the launch as the engine makes it (empty items at the end), without the empty items, and with every item cut to
++/// one row (the same weights read, less arithmetic); then 128 one-row items as the rate of a long launch.
++pub fn nvfp4_verify(ctx: &Arc<Context>, file: &[u8], n: usize, k: usize, rounds: u32) -> Result<()> {
++    const MATS: usize = 128;
++    const TAKE: usize = 48;
++    let w: Vec<u32> = file.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
++    let mut lists: Vec<Vec<Vec<u32>>> = vec![Vec::new(); QITEM_ROWS + 1];
++    let mut at = 0;
++    while at + 4 <= w.len() {
++        assert_eq!(w[at], 0x4c41_4249, "record header");
++        let (rows, mi, passes) = (w[at + 1] as usize, w[at + 2] as usize, w[at + 3] as usize);
++        let body = at + 4 + passes;
++        for p in 0..passes {
++            if w[at + 4 + p] == 1 {
++                let o = body + p * mi * QItem::WORDS;
++                lists[rows].push(w[o..o + mi * QItem::WORDS].to_vec());
++            }
++        }
++        at = body + passes * mi * QItem::WORDS;
++    }
++    let reg = KernelRegistry::load(ctx)?;
++    let gemv = Gemv::new(&reg)?;
++    let stream = Stream::new(ctx)?;
++    let mut rng = Rng::new(29);
++    let nb = k / 64;
++    let blocks: Vec<u8> = (0..MATS * n * nb)
++        .flat_map(|_| {
++            let mut b: Vec<u8> = (0..4).map(|_| 0x30 + (rng.next_u64() % 16) as u8).collect();
++            b.extend((0..32).map(|_| rng.next_u64() as u8));
++            b
++        })
++        .collect();
++    let (qs, aux) = astral_quant::repack_nvfp4(&blocks)?;
++    let m = GemvMatrix::upload(ctx, GemvType::Nvfp4, n as u32, k as u32, MATS as u32, &qs, &aux, None)?;
++    drop((qs, aux, blocks));
++    let slots = QITEM_ROWS * 8;
++    let dx = DeviceBuffer::from_slice(ctx, &rng.vec_f32(slots * k, 1.0))?;
++    let mut qa = QAct::new(ctx, k as u32, slots as u32)?;
++    gemv.quantize(&stream, &dx, k as u32, slots as u32, &mut qa)?;
++    let mut y = DeviceBuffer::<f32>::zeroed(ctx, MATS * n)?;
++    let (e0, e1) = (Event::new(ctx)?, Event::new(ctx)?);
++    let one = (n * k) as f64 * (0.5 + 1.0 / 16.0);
++    let down = k < n;
++    let med = |v: &mut Vec<f64>| {
++        v.sort_by(|a, b| a.total_cmp(b));
++        v[v.len() / 2]
++    };
++    println!("nvfp4 verify n{n} k{k}: us a launch and GB/s of the weights read; items as recorded | no empty items | one row an item");
++    for rows in 2..=QITEM_ROWS {
++        let all = &lists[rows];
++        if all.is_empty() {
++            continue;
++        }
++        let mut hist = [0usize; QITEM_ROWS + 1];
++        let used = |l: &Vec<u32>| l.chunks_exact(QItem::WORDS).filter(|i| i[1] > 0).count();
++        all.iter().for_each(|l| l.chunks_exact(QItem::WORDS).for_each(|i| hist[i[1] as usize] += 1));
++        let step = (all.len() / TAKE).max(1);
++        let pick: Vec<&Vec<u32>> = all.iter().step_by(step).take(TAKE).collect();
++        let experts: usize = pick.iter().map(|l| used(l)).sum();
++        // The down projection reads pair rows, gate_up token rows.
++        let items = |l: &Vec<u32>, cut: bool| -> Vec<u32> {
++            let mut l = l.clone();
++            for i in l.chunks_exact_mut(QItem::WORDS) {
++                if down {
++                    for b in 0..QITEM_ROWS {
++                        i[2 + b] = i[2 + QITEM_ROWS + b];
++                    }
++                }
++                if cut {
++                    i[1] = i[1].min(1);
++                }
++            }
++            l
++        };
++        let up = |cut: bool| pick.iter().map(|l| DeviceBuffer::from_slice(ctx, &items(l, cut))).collect::<Result<Vec<_>>>();
++        let (full, cut) = (up(false)?, up(true)?);
++        let mut us = [Vec::new(), Vec::new(), Vec::new()];
++        for round in 0..rounds.max(1) as usize + 1 {
++            for j in 0..3 {
++                let arm = (round + j) % 3;
++                stream.synchronize()?;
++                e0.record(&stream)?;
++                for (q, l) in pick.iter().enumerate() {
++                    let ni = if arm == 0 { l.len() / QItem::WORDS } else { used(l) } as u32;
++                    gemv.launch_items(&stream, &m, &qa, slots as u32, &mut y, slots as u32, if arm == 2 { &cut[q] } else { &full[q] }, ni)?;
++                }
++                e1.record(&stream)?;
++                e1.synchronize()?;
++                if round > 0 {
++                    us[arm].push(e0.elapsed_ms(&e1)? as f64 * 1e3);
++                }
++            }
++        }
++        let bytes = experts as f64 * one;
++        let nl = pick.len() as f64;
++        let t: Vec<f64> = us.iter_mut().map(med).collect();
++        println!(
++            "rows {rows}: {} launches recorded, {:.1} experts of {} items, rows an expert {:?}; {}",
++            all.len(),
++            experts as f64 / nl,
++            pick[0].len() / QItem::WORDS,
++            &hist[1..],
++            t.iter().map(|u| format!("{:.1} us {:.0}", u / nl, bytes / u / 1e3)).collect::<Vec<_>>().join(" | ")
++        );
++    }
++    for cnt in [1u32, 4, 8] {
++        let mut l = Vec::new();
++        for e in 0..MATS as u32 {
++            l.extend([e, cnt]);
++            l.extend((0..QITEM_ROWS as u32).map(|b| (e + b) % slots as u32));
++            l.extend((0..QITEM_ROWS as u32).map(|b| (e + b) % slots as u32));
++        }
++        let it = DeviceBuffer::from_slice(ctx, &l)?;
++        let mut v = Vec::new();
++        for _ in 0..rounds.max(1) + 1 {
++            e0.record(&stream)?;
++            for _ in 0..20 {
++                gemv.launch_items(&stream, &m, &qa, slots as u32, &mut y, slots as u32, &it, MATS as u32)?;
++            }
++            e1.record(&stream)?;
++            e1.synchronize()?;
++            v.push(e0.elapsed_ms(&e1)? as f64 * 1e3 / 20.0);
++        }
++        println!("all 128 experts, {cnt} rows each: {:.0} GB/s", MATS as f64 * one / med(&mut v) / 1e3);
++    }
++    Ok(())
++}
++
++/// Lab: the recorded rounds over 22 layers of their own weights (12.7 GB), gate_up then down of each pass, in three layouts:
++/// S four planes a layer as the engine holds them, C the four parts of an expert side by side, O every layer on the first one's planes.
++pub fn nvfp4_layout(ctx: &Arc<Context>, file: &[u8], rounds: u32) -> Result<()> {
++    const L: usize = 22;
++    const E: u64 = 128;
++    let (n, kg, kd) = (2304u32, 2304u32, 1152u32);
++    let (gq, ga, dq, da) = (2304 * 1152u64, 2304 * 144u64, 2304 * 576u64, 2304 * 72u64);
++    let one = gq + ga + dq + da;
++    let w: Vec<u32> = file.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
++    // Up to 24 rounds spread over the file, each its row count and the lists of its NVFP4 passes.
++    let mut recs: Vec<(usize, Vec<Vec<u32>>)> = Vec::new();
++    let mut at = 0;
++    while at + 4 <= w.len() {
++        let (rows, mi, passes) = (w[at + 1] as usize, w[at + 2] as usize, w[at + 3] as usize);
++        let body = at + 4 + passes;
++        recs.push((rows, (0..passes).filter(|p| w[at + 4 + p] == 1).map(|p| w[body + p * mi * QItem::WORDS..body + (p + 1) * mi * QItem::WORDS].to_vec()).collect()));
++        at = body + passes * mi * QItem::WORDS;
++    }
++    let step = (recs.len() / 24).max(1);
++    let recs: Vec<_> = recs.into_iter().step_by(step).take(24).collect();
++    let reg = KernelRegistry::load(ctx)?;
++    let gemv = Gemv::new(&reg)?;
++    let stream = Stream::new(ctx)?;
++    let mut rng = Rng::new(31);
++    let big = DeviceBuffer::from_slice(ctx, &vec![0x35u8; (one * E) as usize])?;
++    let mut all = DeviceBuffer::<u8>::zeroed(ctx, (one * E) as usize * L)?;
++    for l in 0..L {
++        all.copy_range_from_async(l * (one * E) as usize, &big, 0, (one * E) as usize, &stream)?;
++    }
++    stream.synchronize()?;
++    drop(big);
++    let slots = 64u32;
++    let mut act = |k: u32| -> Result<QAct> {
++        let dx = DeviceBuffer::from_slice(ctx, &rng.vec_f32((slots * k) as usize, 1.0))?;
++        let mut qa = QAct::new(ctx, k, slots)?;
++        gemv.quantize(&stream, &dx, k, slots, &mut qa)?;
++        stream.synchronize()?;
++        Ok(qa)
++    };
++    let (xg, xd) = (act(kg)?, act(kd)?);
++    let mut y = DeviceBuffer::<f32>::zeroed(ctx, (slots * n) as usize)?;
++    let up = |lists: &Vec<Vec<u32>>, down: bool| {
++        lists
++            .iter()
++            .map(|l| {
++                let mut l = l.clone();
++                if down {
++                    l.chunks_exact_mut(QItem::WORDS).for_each(|i| i.copy_within(2 + QITEM_ROWS.., 2));
++                }
++                DeviceBuffer::from_slice(ctx, &l)
++            })
++            .collect::<Result<Vec<_>>>()
++    };
++    let dev = recs.iter().map(|(r, l)| Ok((*r as u32 * 8, up(l, false)?, up(l, true)?))).collect::<Result<Vec<_>>>()?;
++    let base = all.device_ptr();
++    let planes = |arm: usize, p: usize| -> [[u64; 4]; 2] {
++        let b = base + if arm == 2 { 0 } else { (p % L) as u64 * one * E };
++        if arm == 1 {
++            [[b, b + gq, one, one], [b + gq + ga, b + gq + ga + dq, one, one]]
++        } else {
++            [[b, b + E * gq, gq, ga], [b + E * (gq + ga), b + E * (gq + ga + dq), dq, da]]
++        }
++    };
++    let (e0, e1) = (Event::new(ctx)?, Event::new(ctx)?);
++    // which: 0 both launches of a pass, 1 gate_up only, 2 down only.
++    let names = ["S", "C", "O", "S again"];
++    for which in 0..3 {
++        let mut us: [Vec<f64>; 4] = Default::default();
++        for round in 0..rounds.max(1) as usize + 1 {
++            for j in 0..4 {
++                let a = (round + j) % 4;
++                let arm = if a == 3 { 0 } else { a };
++                stream.synchronize()?;
++                e0.record(&stream)?;
++                for (ni, gu, dn) in &dev {
++                    for p in 0..gu.len() {
++                        let [g, d] = planes(arm, p);
++                        if which != 2 {
++                            gemv.launch_items_raw(&stream, (n, kg), g, &xg, slots, &mut y, slots, &gu[p], *ni)?;
++                        }
++                        if which != 1 {
++                            gemv.launch_items_raw(&stream, (n, kd), d, &xd, slots, &mut y, slots, &dn[p], *ni)?;
++                        }
++                    }
++                }
++                e1.record(&stream)?;
++                e1.synchronize()?;
++                if round > 0 {
++                    us[a].push(e0.elapsed_ms(&e1)? as f64 * 1e3);
++                }
++            }
++        }
++        let used: usize = recs.iter().flat_map(|(_, l)| l.iter().map(|l| l.chunks_exact(QItem::WORDS).filter(|i| i[1] > 0).count())).sum();
++        let passes: usize = recs.iter().map(|r| r.1.len()).sum();
++        let bytes = used as f64 * [one, gq + ga, dq + da][which] as f64;
++        let t: Vec<f64> = us
++            .iter_mut()
++            .map(|v| {
++                v.sort_by(|a, b| a.total_cmp(b));
++                v[v.len() / 2]
++            })
++            .collect();
++        println!(
++            "{}: {passes} passes, {:.1} experts a pass; {}",
++            ["gate_up + down", "gate_up", "down"][which],
++            used as f64 / passes as f64,
++            (0..4).map(|a| format!("{} {:.2} us {:.0} GB/s ({:.4})", names[a], t[a] / passes as f64, bytes / t[a] / 1e3, t[a] / t[0])).collect::<Vec<_>>().join(" | ")
++        );
++    }
++    Ok(())
++}
++
+ /// PW-04 result: the shared-matrix BF16 kernel against the warp-per-row kernel.
+ pub struct SharedBench {
+     pub bitwise_equal: bool,

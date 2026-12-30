@@ -1,0 +1,6 @@
+IR1: where do the expert launches of a verify round lose time, and does the layout of the weights fix it? Written 2026-12-30 before the run.
+Known (IR0): in the engine a launch costs about 7-11 us more than its bytes at 1,000 GB/s, more with more experts; the replay on one 383 MB matrix set does not show it (its rates pass the 1,008 GB/s of the memory, so the L2 cache answers part of it; those rates are no measure of the engine).
+Replay of recorded rounds over 22 layers of own weights (12.7 GB), 7 rounds, arms rotated: S as the engine holds them, C the four parts of an expert side by side, O all layers on one set, S again.
+1. S again / S in 0.99-1.01, else once more.
+2. Does S show the loss? gate_up below 920 GB/s. If not, the cause is outside these launches and this ends here.
+3. C / S <= 0.97 for gate_up + down (about 1 % of a round): the loader is changed (no kernel change, same bits) and goes through the end-to-end gates. Above: the layout is closed.

@@ -1,0 +1,7 @@
+IR0: is a new multi-row NVFP4 expert kernel for the verify rounds worth writing? Written 2026-12-30 before the run.
+Engine c5b464c9 (fork main) + a lab patch (14dea85f) that records the expert work items of each verify round and replays them; DFlash2, k 6, 6,000-token prompt and one of 60,000 tokens, 512 tokens each.
+1. S = the share of astral_gemm_nvfp4_items in the kernel time of the decode rounds (nsys, graph nodes, unpatched c5b464c9).
+2. Rate of the launch as made (R), without the empty items (R0), with one row an item (R1): the recorded lists on random matrices of the model's shapes. C = the largest of the 128-expert rates and R1.
+3. Bound of the gain a round: S * (1 - R / C), each row count weighted by its rounds and bytes. At least 3 %: write the kernel (bit for bit the present outputs, checked in a fixed-state bench with rotated arms). Below 3 %: no kernel is written, step 3 is closed by its bound.
+4. If dropping the empty items alone (R0 against R) gives at least 1 % of the round, that is done first, whatever rule 3 says.
+Guard before and after; a change stops everything.
