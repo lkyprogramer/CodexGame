@@ -1,0 +1,9 @@
+M4: the real Codex client (codex 0.178.0-alpha.5, Responses) on the deployed files. Written 2026-12-30, before the run.
+Server: ~/qwen4-prod (binary 7d786405, run.sh with preset @3) on a lab port, behind production's own capture gateway on a lab port. Client retries off.
+Work: 3 sessions of 2 turns. In every turn the main agent starts 2 subagents that work while it works itself: edits with a check to run, tests to write, whole files to read, JSON to write. m4.py checks the results against the sources.
+1. Every request that Codex sends gets 200 and a complete reply; no turn fails; no panic; guard unchanged.
+2. Every turn has exactly the 2 new subagent sessions asked for, and at least once all three have a request in flight together.
+3. Every function call: a name the request offers, arguments that are JSON and fit the tool's schema (required keys there, no unknown key where the schema forbids it, JSON types right). One miss: M4 fails and the cause is fixed.
+4. Results: at least 5 of the 6 turns pass every check of m4.py. A turn that misses is read: a cause in the server or in the tool-call format fails M4, a slip in the content is reported.
+5. http_check2.py through the gateway: no FAIL.
+Reported without a rule: first token and prompt sizes, cached share, wall time.

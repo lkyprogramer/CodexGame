@@ -3581,6 +3581,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **HC 打包 B2**（v3.0.538，2026-12-29）：净省 0.18–0.21 ms/轮，过速度门槛；真实权重非逐位相同，原规则下关闭，另立数值变化项。回执 [q4_hc_pack_20261229](../tools/q4/results/q4_hc_pack_20261229/README.md)。
   - **部署候选 `7d78640`**（v3.0.539，2026-12-29）：M1b、M3 完成，3 × 129K 首字 P90 553 / 735 ms，最长停顿 658 ms；回放 0.985，真实任务 92/110，规则全部满足；部署待用户决定，M4 NOT_RUN。回执 [q4_cand3_20261229](../tools/q4/results/q4_cand3_20261229/README.md)。
   - **代码清理与解码内核收尾**（v3.0.540，2026-12-29）：清理第一批上主线 `f2c4427d`，逐位相同；HC 打包 B2n 回放 0.995 [0.969, 1.021]，关闭；B3 上界约 0.05 ms/轮 < 0.07，关闭；B4 不做。回执 [q4_clean_hcpack_20261229](../tools/q4/results/q4_clean_hcpack_20261229/README.md)。
+  - **生产文件换成 `7d78640`、预设 `@3`**（v3.0.541，2026-12-30）：用户同意；服务保持停止，没有启动过；M4 NOT_RUN，规则已写定。HC 打包按新规则重测（B2r），NOT_RUN。回执 [q4_cand3_deploy_20261230](../tools/q4/results/q4_cand3_deploy_20261230/README.md)。
   - **Inkling 三遍基线与 Thinkingless**（v3.0.535，2026-12-29）：确认集 208 题 token 比 0.892 [0.804, 0.985]、每解一题时间比 0.878，通过数不降，按规则进入工具任务，状态 NOT_RUN。回执 [inkling_thinkingless_20261229](../tools/q4/results/inkling_thinkingless_20261229/README.md)
   - **清理**（v3.0.263）：4090 删除不再使用的 IQ3_XXS 分片、unsloth Qwen4 GGUF、官方 BF16 部分分片、strata 0.2.26 的 Qwen4 打包中间件、旧的 T19 / T20 / W2 与 Q4-09 / Q4-10 原始输出、被取代的二进制和旧 worktree、pip / uv 缓存，可用空间 55 → 172 GiB。
     - **评估与建议的质量门**（v3.0.248，写于 F0 出结果之前，待用户确认）：[quant-migration-review.md](../research/20261208/quant-migration-review.md)。要点：
