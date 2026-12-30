@@ -1,0 +1,11 @@
+QX2, first stage (QX2-K): which 3-bit file is nearest to the full model on our own agent transcripts? Written 2026-12-30T17:40Z, before any of it ran; the files are not downloaded yet.
+Why a first stage: QX1 found headroom (NVFP4 experts +5.6 points, 251/275 against 330/385). A 3-bit file can win back only a part of it. The 55 tasks would need well over 1,000 runs an arm to see 3 points, so the files are first compared on something that resolves small differences.
+Files, main shard only: G = GSQ-RCO IQ3_S (what production takes its experts from; 15.47 GiB), U = Unsloth Dynamic v3.5 UD-IQ3_S (17.10), X = GSQ-RCO Q3_K_XL (17.48: about U's size, so that U is not only compared with a smaller file). Reference = Unsloth Q8_0 (35.61).
+All four run in the same llama.cpp build (3e09b63) with the same n-gram table (IQ4_NL). No draft, no overlay: this compares the files, not production.
+Text: token ids from the request logs of the task runs, 64 conversations of the 3-bit run and 64 of the NVFP4 run, one request each, at most 24,576 tokens of context, up to 256 consecutive output tokens scored (pick.py, fixed seed). They stay on this machine.
+Measure: KL(reference || file) per position over the reference's 2,048 most likely tokens plus one bucket for the rest. Interval: 10,000 resamplings of whole sequences.
+1. G twice: ratio of the two means in 0.99-1.01, else nothing is judged.
+2. A file goes on if its mean KL is at most 0.80 of G's and the upper end of the interval is below 0.90. The two halves of the text (A, N) are shown apart, not judged.
+3. Neither goes on: another 3-bit file is closed. The headroom of QX1 then only comes from more bits.
+4. One goes on: the next stage and its rules are written before it runs. It has to say what the memory (about 2 GiB of the sessions' 5.84) costs in sessions, and it is compared with the other way to spend it: NVFP4 experts in some layers, whose kernels the engine has.
+Nothing here changes production. Speed is not judged. A changed driver guard stops everything.
