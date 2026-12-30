@@ -3587,6 +3587,8 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **Codex 客户端重测 M4b**（v3.0.548，2026-12-30）：FAIL（3 / 359 个请求因工具名写成 `exec` 被拒；10 / 12 轮过），三路并发 12 / 12、参数 495 / 495、HTTP 14 / 14；补全工具名的修复 `1eb309c` 与 M4c NOT_RUN。回执 [q4_codex_client2_20261230](../tools/q4/results/q4_codex_client2_20261230/README.md)。
   - **Inkling 专家内核 IR0 / IR1**（v3.0.548，2026-12-30）：多行内核上限不到每轮 3%，权重并排布局时间比 1.000，都关闭，第 3 步结束。回执 [inkling_expert_launch_20261230](../tools/q4/results/inkling_expert_launch_20261230/README.md)。
   - **专家量化余量 QX1**（v3.0.549，2026-12-30）：5 遍，NVFP4 专家 251/275 对 3 位专家 330/385，+5.6 个点，按规则有余量；转 QX2-K（三个 3 位文件相对 Q8_0 的 KL），NOT_RUN。回执 [q4_quant_headroom_20261230](../tools/q4/results/q4_quant_headroom_20261230/README.md)。
+  - **工具名补全 TN / TN3**（v3.0.550，2026-12-30）：PASS，`92f063c3` 进 fork main；旧引擎拒绝 15/48，新引擎 48/48、补全 16 次；M4c 重跑中。回执 [q4_tool_names_20261230](../tools/q4/results/q4_tool_names_20261230/README.md)。
+  - **12 位 HC 打包重测 B2r**（v3.0.550，2026-12-30）：回放 0.9659 过，真实任务 89/110（−5.6 个点）、模型时间 1.104 倍，FAIL，永久关闭。回执 [q4_hc_pack_retest_20261230](../tools/q4/results/q4_hc_pack_retest_20261230/README.md)。
   - **Inkling 前缀复用 GPU 验证**（v3.0.547，2026-12-30）：PASS，5 条规则全部满足，进 fork main（`c5b464c`）；第 2–12 轮首 token 平均 9.7 → 1.0 秒。QX1 三遍后未判定，加跑 2 遍。回执 [inkling_prefix_20261230](../tools/q4/results/inkling_prefix_20261230/README.md)。
   - **转向 Inkling 与前缀复用**（v3.0.546，2026-12-30）：原版 Inkling 真实任务第 1 遍 47 / 55；前缀复用代码在 fork 分支 `ink-prefix`，CI 通过，GPU 验证 NOT_RUN。Thinkingless 的 4 遍改用新引擎重跑。回执 [inkling_turn_20261230](../tools/q4/results/inkling_turn_20261230/README.md)。
   - **M4 三路并发按会话 ID 核对**（v3.0.545，2026-12-30）：PASS，6 / 6 轮都有三个不同会话同时在途；M4b 规则 2 改用同一脚本，NOT_RUN。回执 [q4_codex_threads_20261230](../tools/q4/results/q4_codex_threads_20261230/README.md)。

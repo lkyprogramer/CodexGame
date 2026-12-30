@@ -330,6 +330,8 @@
 
 **v3.0.542：1230 三份外部调研核查完，方案不变；KVarN 低位 KV 只在真实流量放不下、无损办法不够时才做。** 核查结论：[1230](../research/1230/README.md)。
 
+**v3.0.550：工具名补全通过验证，引擎进 fork main，M4c 重跑中；12 位 HC 打包重测不过，永久关闭。** 回执：[q4_tool_names_20261230](../../ledger/tools/q4/results/q4_tool_names_20261230/README.md)、[q4_hc_pack_retest_20261230](../../ledger/tools/q4/results/q4_hc_pack_retest_20261230/README.md)。
+
 **v3.0.549：QX1 有余量，NVFP4 专家的真实任务通过率高 5.6 个点；下一步 QX2-K 比较三个 3 位文件。两份新 KV 文档不改变计划。** 回执：[q4_quant_headroom_20261230](../../ledger/tools/q4/results/q4_quant_headroom_20261230/README.md)、[1230 核查结论](../research/1230/README.md)。
 
 **v3.0.548：M4b 不通过（模型写错工具名，引擎修复待验证）；Inkling 的多行专家内核与权重布局都没有可用收益，第 3 步关闭。** 回执：[q4_codex_client2_20261230](../../ledger/tools/q4/results/q4_codex_client2_20261230/README.md)、[inkling_expert_launch_20261230](../../ledger/tools/q4/results/inkling_expert_launch_20261230/README.md)。
