@@ -1,0 +1,7 @@
+M4b, rule 2: how it is checked. Written 2026-12-30 06:16Z, before M4b has started (queue at QX1).
+"most in flight" in m4.py / m4b.py counts requests, not sessions; it can not show that three different sessions ran together. For rule 2 it is replaced by thread_overlap.py:
+- every request carries a thread_id (client_metadata); a request without one: rule 2 fails until the reason is known;
+- every one of the 12 turns has requests from exactly three threads: the main thread and two subagents whose session files name it as parent_thread_id;
+- in every turn these three threads have requests in flight together for more than 0 s (a thread counts once however many requests it has open; touching ends do not count).
+One turn that misses: rule 2 fails. Reported without a rule: seconds with two and with three threads, the longest stretch, and the same for the output spans (first token to end of reply).
+The other rules stay as in rules_m4b.txt.
