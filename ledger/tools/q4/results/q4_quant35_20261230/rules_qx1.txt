@@ -1,0 +1,11 @@
+QX1: how much real-task quality do the 3-bit experts cost? Written 2026-12-30, before any run. The user: quality matters more than speed; test Unsloth Dynamic v3.5.
+Question first: any other 3-bit file (v3.5 included) can win back at most about what the current experts lose. The NVFP4 experts (4.66 GiB more) stand for "nearly nothing lost".
+Engine 7d786405. N = preset @3 written out as variables, without ASTRAL_Q4_EXPERTS_GGUF and the ASTRAL_Q4_IQ_* switches, --ctx 131072, a smaller pool (memory only; the 55 tasks peak at 104,519 tokens).
+A = what is there: v2 (238/275 on 52f00d6) and the candidate's own 2 passes (92/110, same engine).
+1. N: 3 passes of the 55 tasks, thinking high. Then 2 more passes if rule 2 is not decided: always reported as 5 then.
+2. Headroom (go on to QX2): passes N - A (both A sets together, 330/385) at least +3 points, or output tokens a solved task at most 0.90 of A's with the 95 % interval below 1.
+   No headroom: after 5 passes neither holds. Then no change of the experts' file is worth its memory on these tasks; the interval is given as the limit of what the test can see.
+   After 3 passes: decided only if the difference is at least +6 points with an interval above 0 (go on) or at most 0 points with output tokens at least 0.95 (no headroom).
+3. Not judged: speed (N's kernels are other ones). Timeouts are listed; a panic or a changed guard stops it.
+QX2, only with headroom: the whole UD-IQ3_S v3.5 file against the whole GSQ-RCO IQ3_S file, both in the same llama.cpp build with the same n-gram table, same tasks; its rules are written before it runs.
+What adoption would take: UD-IQ3_S needs 2.23 GiB more for the experts and kernels for IQ4_XS and Q4_K; UD-IQ3_XXS 1.16 GiB. The memory comes from the sessions' pool, so it is the user's choice.
