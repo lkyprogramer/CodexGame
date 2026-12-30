@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.546 · 2026-12-30
+
+- **探索重心转到 Inkling，先做前缀复用；Qwen4 跑完现有队列后不再立新的提速项目，仍是生产模型**（用户同意）。回执：[inkling_turn_20261230](tools/q4/results/inkling_turn_20261230/README.md)。
+  - [事实] 原版 Inkling 跑一遍 55 道真实任务：通过 47，每解决一题墙钟 434.5 s（Qwen4 候选 85.5 s）；读入的提示 token 最多 95.7% 是重复的。
+  - fork 分支 `ink-prefix`（`c5b464c`）实现了前缀复用，CI 通过；GPU 验证 NOT_RUN，规则已写定。
+  - 停止条件：前三步做完，模型时间仍超过 Qwen4 的 2 倍且通过率不更高，就只作研究。
+
 ## v3.0.545 · 2026-12-30
 
 - **M4 的三路并发按会话 ID 重新核对，6 轮都成立；M4 总判定不变**。回执：[q4_codex_threads_20261230](tools/q4/results/q4_codex_threads_20261230/README.md)。

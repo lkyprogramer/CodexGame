@@ -330,6 +330,8 @@
 
 **v3.0.542：1230 三份外部调研核查完，方案不变；KVarN 低位 KV 只在真实流量放不下、无损办法不够时才做。** 核查结论：[1230](../research/1230/README.md)。
 
+**v3.0.546：Qwen4 跑完现有队列（QX1、新引擎自检、M4b、B2r）后不再立新的提速项目，只做定期重训和缺陷修复；探索转到 Inkling，先做前缀复用。** 回执：[inkling_turn_20261230](../../ledger/tools/q4/results/inkling_turn_20261230/README.md)。
+
 **v3.0.545：M4 每轮三个不同会话同时在途，已按会话 ID 核对；原统计只数请求，M4b 改用新脚本判定。** 回执：[q4_codex_threads_20261230](../../ledger/tools/q4/results/q4_codex_threads_20261230/README.md)。
 
 **v3.0.544：真实 Codex 客户端实测，6 轮任务全对，但工具参数错 1 次、网关检查 1 项没过，按规则不通过；已修，重跑排队中。** 回执：[q4_codex_client_20261230](../../ledger/tools/q4/results/q4_codex_client_20261230/README.md)。

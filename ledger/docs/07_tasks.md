@@ -3584,6 +3584,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **生产文件换成 `7d78640`、预设 `@3`**（v3.0.541，2026-12-30）：用户同意；服务保持停止，没有启动过；M4 NOT_RUN，规则已写定。HC 打包按新规则重测（B2r），NOT_RUN。回执 [q4_cand3_deploy_20261230](../tools/q4/results/q4_cand3_deploy_20261230/README.md)。
   - **1230 三份外部调研核查**（v3.0.542，2026-12-30）：方案不变，没有上 GPU 测；KVarN 低位 KV 改为有条件（三路合计经常超过约 47 万 token 且无损办法不够）；草稿录制数据的候选数检查待做。结论在仓库 `projects/research/1230/README.md`。
   - **真实 Codex 客户端 M4**（v3.0.544，2026-12-30）：FAIL（工具参数错 1 / 298，HTTP 检查 13 / 14），任务 6 / 6 全对；两处原因已修，M4b 重跑 NOT_RUN。回执 [q4_codex_client_20261230](../tools/q4/results/q4_codex_client_20261230/README.md)。
+  - **转向 Inkling 与前缀复用**（v3.0.546，2026-12-30）：原版 Inkling 真实任务第 1 遍 47 / 55；前缀复用代码在 fork 分支 `ink-prefix`，CI 通过，GPU 验证 NOT_RUN。Thinkingless 的 4 遍改用新引擎重跑。回执 [inkling_turn_20261230](../tools/q4/results/inkling_turn_20261230/README.md)。
   - **M4 三路并发按会话 ID 核对**（v3.0.545，2026-12-30）：PASS，6 / 6 轮都有三个不同会话同时在途；M4b 规则 2 改用同一脚本，NOT_RUN。回执 [q4_codex_threads_20261230](../tools/q4/results/q4_codex_threads_20261230/README.md)。
   - **专家量化质量 QX1 / QX2**（v3.0.543，2026-12-30）：NOT_RUN，规则已写定。QX1 用 NVFP4 专家跑 55 道真实任务，有余量才做 QX2（v3.5 对 GSQ-RCO）。回执 [q4_quant35_20261230](../tools/q4/results/q4_quant35_20261230/README.md)。
   - **Inkling 三遍基线与 Thinkingless**（v3.0.535，2026-12-29）：确认集 208 题 token 比 0.892 [0.804, 0.985]、每解一题时间比 0.878，通过数不降，按规则进入工具任务，状态 NOT_RUN。回执 [inkling_thinkingless_20261229](../tools/q4/results/inkling_thinkingless_20261229/README.md)

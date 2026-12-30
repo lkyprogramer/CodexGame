@@ -1,0 +1,8 @@
+Prefix reuse for Inkling (fork branch ink-prefix, ASTRAL_INK_PREFIX=<states>, default 4). Written 2026-12-30T07:19Z, before any GPU run of it.
+Claim to test: a request that goes on from a kept state gives the same bits as one computed from position 0, decode is not slower, and a tool loop waits less before the first token.
+1 self-test passes, driver guard the same before and after.
+2 astral prefix-check on 60,000+ real token ids, k and n as in chain_pfx.sh: PASS (logits after the prefill and all generated tokens of every turn the same bits as two cold arms, reuse as large as written in the check).
+3 HTTP, one conversation of 12 turns (pfx_http.py: about 30K tokens at first, additions from 40 to 9,000 tokens, sampled with a fixed seed, 400 tokens a turn), servers off, on, on, off: every answer the same in all four; cached_tokens 0 in the off arms, and in the on arms at least prompt before - 2,048 of the turn before.
+4 Decode time over the turns (after the first token): off/off and on/on between 0.99 and 1.01 (else the four are run once more; twice out: not judged, it is reported and not merged), on/off at most 1.01.
+5 GPU memory of the on server within 64 MiB of the off server; host memory about 4 x 206 MiB more, reported.
+All five met: ink-prefix goes to the fork's main and the four Thinkingless passes run with that engine (own rules file). Any one missed: repaired and the whole gate again. Time to first token is reported without a rule. Nothing is deployed by this.
