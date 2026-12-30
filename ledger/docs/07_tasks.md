@@ -3590,6 +3590,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **工具名补全 TN / TN3**（v3.0.550，2026-12-30）：PASS，`92f063c3` 进 fork main；旧引擎拒绝 15/48，新引擎 48/48、补全 16 次；M4c 重跑中。回执 [q4_tool_names_20261230](../tools/q4/results/q4_tool_names_20261230/README.md)。
   - **12 位 HC 打包重测 B2r**（v3.0.550，2026-12-30）：回放 0.9659 过，真实任务 89/110（−5.6 个点）、模型时间 1.104 倍，FAIL，永久关闭。回执 [q4_hc_pack_retest_20261230](../tools/q4/results/q4_hc_pack_retest_20261230/README.md)。
   - **Codex 客户端重测 M4c**（v3.0.551，2026-12-30）：FAIL（8 / 12 轮，要求 10；均为模型内容失误），服务侧 371 / 371、478 次调用、12 / 12 并发、HTTP 14 / 14 全过；对照 M4x 旧引擎失败 7 / 734、新引擎 0 / 874。生产文件未更新。回执 [q4_codex_client3_20261230](../tools/q4/results/q4_codex_client3_20261230/README.md)。
+  - **3 位文件比较 QX2-K**（v3.0.552，2026-12-30）：相对 Q8_0 的平均 KL，UD-IQ3_S 是现用文件的 0.635 倍，GSQ Q3_K_XL 0.753 倍，都过线；转 QX3（只换专家、按显存比较），进行中。回执 [q4_file_kl_20261230](../tools/q4/results/q4_file_kl_20261230/README.md)。
   - **Inkling 前缀复用 GPU 验证**（v3.0.547，2026-12-30）：PASS，5 条规则全部满足，进 fork main（`c5b464c`）；第 2–12 轮首 token 平均 9.7 → 1.0 秒。QX1 三遍后未判定，加跑 2 遍。回执 [inkling_prefix_20261230](../tools/q4/results/inkling_prefix_20261230/README.md)。
   - **转向 Inkling 与前缀复用**（v3.0.546，2026-12-30）：原版 Inkling 真实任务第 1 遍 47 / 55；前缀复用代码在 fork 分支 `ink-prefix`，CI 通过，GPU 验证 NOT_RUN。Thinkingless 的 4 遍改用新引擎重跑。回执 [inkling_turn_20261230](../tools/q4/results/inkling_turn_20261230/README.md)。
   - **M4 三路并发按会话 ID 核对**（v3.0.545，2026-12-30）：PASS，6 / 6 轮都有三个不同会话同时在途；M4b 规则 2 改用同一脚本，NOT_RUN。回执 [q4_codex_threads_20261230](../tools/q4/results/q4_codex_threads_20261230/README.md)。

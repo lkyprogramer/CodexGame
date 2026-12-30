@@ -1,0 +1,11 @@
+QX3: how much of the distance to the full model is the experts' share, and what buys it back per GiB? Written 2026-12-30T23:30Z, after QX2-K, before any run of this.
+QX2-K compared whole files: mean KL to Q8_0 of UD-IQ3_S 0.635 [0.607, 0.664] and of GSQ-RCO Q3_K_XL 0.753 [0.712, 0.797] of the present GSQ-RCO IQ3_S. Production takes only the routed experts from that file, so this has to be taken apart.
+Files (mk.py): everything from the Q8_0 file, only the routed experts of layers 0-39 from another source: EG (GSQ-RCO IQ3_S, as now), EU (UD-IQ3_S), EX (GSQ-RCO Q3_K_XL), EN (production's NVFP4 experts, decoded and stored as Q8_0; the storing adds 0.6 % relative error to NVFP4's own 9 %).
+Same reference, sequences, build and measure as QX2-K (128 sequences, 24,989 positions, resampling of sequences).
+1. Part a: EG, EU, EX, EN. Recovery of a candidate c = (KL(EG) - KL(c)) / (KL(EG) - KL(EN)). EN is the anchor: with the NVFP4 experts the real tasks passed 5.6 points more (QX1).
+   EN not below EG with the interval of the ratio under 1: the measure does not see what QX1 saw, and nothing is concluded from it.
+2. Part b: EG with one group of five layers (0-4, 5-9, ... 35-39) taken from N, and the same from U: 16 files. They give each group's gain per GiB.
+3. Mixes: from part b, groups are taken by gain per GiB until the extra memory reaches 1.0 GiB and 2.2 GiB; the two mixes are built and measured themselves. The sums of part b only choose, they are not the result.
+4. A candidate is put before the user if it recovers at least half at no more than 2.3 GiB extra. Of candidates within 0.05 of recovery the one that needs no new kernels (N) is preferred, then the smaller one. None: the experts stay as they are, and more bits for all of them (NVFP4, 4.66 GiB) is the only known way.
+5. KL is not the pass rate. Before anything is deployed the chosen mix has to pass the task bench in the engine, with rules written then. Memory comes out of the sessions' 5.84 GiB: the user decides.
+Guard before and after; a change stops everything.
