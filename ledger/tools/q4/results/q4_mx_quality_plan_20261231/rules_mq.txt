@@ -1,0 +1,12 @@
+MQ: how much better is M (UD-IQ3_S experts, layers 30-34 as now; engine 1ddc96f8, pool 3,800 MiB) than A (the present 3-bit experts), and is it worth it?
+Written 2026-12-31T06:15Z, asked for by the user, while pass 2 of M's 5 passes was running. Two single status lines of M were seen by chance (one passed, one failed); no total of M was read.
+rules_mx.txt and its two additions stand. This adds passes and a second, independent measure, and says beforehand what "worth it" means.
+Why: from the finished passes of A (565/660 = 85.6%; v2_A, v2_B = engine 37de801 with the same experts, and the candidate) 5 passes of M leave +-4.0 points at 95%. A true gain of 5.6 (all of NVFP4's) would be shown in 75% of cases, one of 4 in 47%. 10 passes of M against 17 of A: +-3.0 points, 95% and 72%. (mx_power.py)
+1. Near names (nearnames.py), A and M with production's settings, development set (digest 38905ac34de7d673) and the held-out set, opened here for the first and only time. Without thinking 5 replicates, thinking high 3. Main figure: pair_right over the 80 worlds of depth 2-6 of both sets together, without thinking, M - A, two-level bootstrap. CONFIRMED: at least +5 points with the interval above 0. WORSE: at most -5 with the interval below 0. The held-out set alone and thinking are reported beside it.
+2. Real tasks, the 55 of v2, thinking high: after M's first 5 passes, 5 new passes of A in the same window, with the same engine. Then one look: M's 5 against A's 17; if M - A <= 0 it stops there. If not, 5 more passes of M. No stop for a good result. Final: M's 10 against A's 17, tasks fixed, attempts resampled (95%); the interval with the tasks resampled too, and M's 10 against only the 5 new passes of A, are reported beside it.
+3. Price, from the same-window passes: model time a solved task, output tokens a solved task, milliseconds a decoded token, seconds a thousand new prompt tokens; and from MX: two sessions stay in GPU memory up to about 300K tokens together (now three of about 130K).
+4. Verdict.
+   WORTH IT as the default: task gain >= +3 with its interval above 0, near names not WORSE, model time a solved task <= 57.4 s.
+   BETTER, NOT PROVEN ON TASKS: task gain above 0 but not as above, near names CONFIRMED. Then the present version stays the default and M is offered as the quality setting; the user decides.
+   NOT WORTH IT: anything else.
+   Deployment is the user's decision in every case. A guard alarm stops everything.

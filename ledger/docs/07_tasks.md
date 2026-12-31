@@ -3597,6 +3597,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **IQ4_XS 内核**（v3.0.556，2026-12-31）：QX4 的 Z6、Z7 不达标（0.861 超显存，0.841 < 0.85）；内核 `f0adc3c` 的 CPU 门控通过，GPU 自检 NOT_RUN；QX5 决定要不要写 Q4_K 内核，NOT_RUN。回执 [q4_iq4_kernels_20261231](../tools/q4/results/q4_iq4_kernels_20261231/README.md)。
   - **六份外部调研核查**（v3.0.557，2026-12-31）：都不现在开工；Thinkingless 之前补 204,800 上下文的前缀检查，四遍记录每轮接受数，NOT_RUN。结论在仓库 `projects/research/1231/README.md`。
   - **Q4_K 内核与 QX5**（v3.0.558，2026-12-31）：选中 Z10（多占 1.99 GiB，追回 1.005）；引擎 `1ddc96f` GPU 自检 1,084 / 1,084；MX 已开始，真实任务 NOT_RUN。204,800 上下文的前缀检查 PASS。回执 [q4_q4k_kernels_20261231](../tools/q4/results/q4_q4k_kernels_20261231/README.md)。
+  - **Z10 的质量评估**（v3.0.559，2026-12-31）：判定规则写定，M 10 遍对 A 17 遍，加近似名题组；两路负载完成，合计约 303K token 时换出过一路；任务结果 NOT_RUN。回执 [q4_mx_quality_plan_20261231](../tools/q4/results/q4_mx_quality_plan_20261231/README.md)。
   - **Inkling 前缀复用 GPU 验证**（v3.0.547，2026-12-30）：PASS，5 条规则全部满足，进 fork main（`c5b464c`）；第 2–12 轮首 token 平均 9.7 → 1.0 秒。QX1 三遍后未判定，加跑 2 遍。回执 [inkling_prefix_20261230](../tools/q4/results/inkling_prefix_20261230/README.md)。
   - **转向 Inkling 与前缀复用**（v3.0.546，2026-12-30）：原版 Inkling 真实任务第 1 遍 47 / 55；前缀复用代码在 fork 分支 `ink-prefix`，CI 通过，GPU 验证 NOT_RUN。Thinkingless 的 4 遍改用新引擎重跑。回执 [inkling_turn_20261230](../tools/q4/results/inkling_turn_20261230/README.md)。
   - **M4 三路并发按会话 ID 核对**（v3.0.545，2026-12-30）：PASS，6 / 6 轮都有三个不同会话同时在途；M4b 规则 2 改用同一脚本，NOT_RUN。回执 [q4_codex_threads_20261230](../tools/q4/results/q4_codex_threads_20261230/README.md)。
