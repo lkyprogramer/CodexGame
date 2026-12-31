@@ -1,0 +1,8 @@
+QXV: what would a K/V cache with V at 3 or 4 bits cost in quality? Written 2026-12-31T07:50Z, before any run. A screen on simulated values: V goes through the codec and is stored in FP8 again, so nothing is saved yet. Not for production.
+Why now: with M's experts the pool is 3,800 MiB, two sessions fit up to about 300K tokens together. FP8 K with 3-bit V (7,200 B a token instead of 10,240) would keep 2 x 200K, and 3 x 129K if the device checkpoints of sessions with a host copy are released as well. Computed, not measured.
+Engine: lab branch kv-vsim (1ddc96f8 + 9f456ee6). Experts Z10. Every arm has the same weights and settings but the K/V cache. Reference: K and V in f16. Arms: fp8 (as now), v4, v3, v3h (3 bits after a Walsh-Hadamard transform of 64 values).
+Sequences: S = the 128 of QX2-K (2K-24.6K tokens); L = up to 32 requests of 40K-125K tokens from the same runs.
+Scale: with the llama.cpp tool M's experts brought the KL from 0.0204 to 0.0122, 0.0082 less. A codec may give back at most a fifth of that.
+Rule: added KL = mean KL(f16 || arm) - mean KL(f16 || fp8). An arm passes if the upper end of its 95% interval (sequences resampled) is <= 0.0016 on S and on L. Of those that pass the one with the fewest bytes is taken (v3 before v3h before v4).
+None passes: low-bit V is closed for M. One passes: it goes to near names (no thinking, development set, not worse by more than 5 points) and to look-ups across a long context, whose rules are written before they run; only then is the storage format written, and only if MQ finds M worth it.
+Self-check: fp8 against itself must give the same numbers twice (fp8 is run first and last).

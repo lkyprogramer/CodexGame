@@ -330,6 +330,8 @@
 
 **v3.0.542：1230 三份外部调研核查完，方案不变；KVarN 低位 KV 只在真实流量放不下、无损办法不够时才做。** 核查结论：[1230](../research/1230/README.md)。
 
+**v3.0.560：Z10 在近似名题组上证实提高（不思考 +17.0 点），真实任务未判定；17 个引擎 PR 处理完，不部署。** 回执：[q4_mx_near_20261231](../../ledger/tools/q4/results/q4_mx_near_20261231/README.md)、[q4_prs_20261231](../../ledger/tools/q4/results/q4_prs_20261231/README.md)。
+
 **v3.0.559：Z10 质量提高多少、值不值得换，判定规则已写定，结果 NOT_RUN。** 回执：[q4_mx_quality_plan_20261231](../../ledger/tools/q4/results/q4_mx_quality_plan_20261231/README.md)。
 
 **v3.0.558：QX5 选中 Z10（v3.5 专家，30–34 层留用现在的），IQ4_XS 和 Q4_K 内核都过了 GPU 自检，MX 进行中。** 回执：[q4_q4k_kernels_20261231](../../ledger/tools/q4/results/q4_q4k_kernels_20261231/README.md)。

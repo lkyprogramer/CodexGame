@@ -1,0 +1,11 @@
+PR batch of 2026-12-31 (branch prs-20261231, with the kernel clean-ups on prs-kernels) against main 1ddc96f8. Written 2026-12-31 before any build or run of it.
+A = astral-q4-1ddc96f8, P = release build of the branch; both with run.preset3.sh (preset @3, the present experts).
+(1) CPU: fmt, clippy, host tests, Python tests pass (ci_gate.sh on the commit that is pushed).
+(2) Machine code (sm_89) of every kernel file, one step after another: main -> PR #81 and the rest -> #83 -> #80.
+    #81: only astral_q4_sample_cand, astral_q4_conv_silu_l and astral_dsp_head_prep_l are gone, every other kernel is the same.
+    #83, #80: they only move source, so every kernel must keep its code. A kernel with other code: that PR is left out and closed.
+(3) Self-test: every case passes.
+(4) Pi set A P P A: outputs of P the same as A's on 102 of 102 in each run, A against A within 0.99-1.01, P/A ms a token and ms a round <= 1.01.
+(5) HTTP check (p0d_http_check.py), http_prs.py and http_prs2.py pass with P. No panic, no error in the log, no guard alarm.
+All met: push to main, close the PRs with the commits. (4) or (5) not met: the commit at fault is taken out and (1) to (5) run again.
+No claim of a speed-up is made from (4): the lookup and the waiting-job changes save at most a few ms a turn, below what this set resolves.
