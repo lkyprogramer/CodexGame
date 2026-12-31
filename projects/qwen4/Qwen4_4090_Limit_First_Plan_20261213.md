@@ -330,6 +330,8 @@
 
 **v3.0.542：1230 三份外部调研核查完，方案不变；KVarN 低位 KV 只在真实流量放不下、无损办法不够时才做。** 核查结论：[1230](../research/1230/README.md)。
 
+**v3.0.554：生产文件换成 `92f063c` 和修好的网关，预设 `@3` 不变，服务保持停止。** 回执：[q4_tn_deploy_20261231](../../ledger/tools/q4/results/q4_tn_deploy_20261231/README.md)。
+
 **v3.0.553：QX3 只换专家，v3.5 用 2.23 GiB 追回 NVFP4 的全部 KL 改善，部分层用 0.94 GiB 追回一半；下一步 QX4 测不写新内核的组合。** 回执：[q4_expert_mix_20261231](../../ledger/tools/q4/results/q4_expert_mix_20261231/README.md)。
 
 **v3.0.552：v3.5 UD-IQ3_S 的平均 KL 是现用文件的 0.635 倍，过线；QX3 把专家单独拆出来，按显存比较，进行中。** 回执：[q4_file_kl_20261230](../../ledger/tools/q4/results/q4_file_kl_20261230/README.md)。
