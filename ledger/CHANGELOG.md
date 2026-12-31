@@ -1,5 +1,12 @@
 # 版本变更
 
+## v3.0.558 · 2026-12-31
+
+- **QX5 选中 Z10：v3.5 专家，30–34 层留用现在的；多占 1.99 GiB，追回 NVFP4 专家 KL 改善的 1.005 [0.912, 1.118]**。回执：[q4_q4k_kernels_20261231](tools/q4/results/q4_q4k_kernels_20261231/README.md)。
+  - [事实] 只写 IQ4_XS 的 Z8 差最好的 0.054，超过写定的 0.05，所以又写了 Q4_K 内核（`1ddc96f`，未推送）；GPU 自检 1,084 / 1,084 通过。
+  - 进引擎的验证 MX 已开始，真实任务 NOT_RUN。
+- Inkling 前缀复用在 204,800 上下文下的检查通过，19 轮全部一致。
+
 ## v3.0.557 · 2026-12-31
 
 - **六份外部调研（FastLoop、LEND、LoopSync、Faster-Inkling2、GemLite、NPIR）核查完，队列顺序不变**，没有上 GPU。结论在仓库 `projects/research/1231/README.md`。
