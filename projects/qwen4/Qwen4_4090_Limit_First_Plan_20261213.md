@@ -330,6 +330,8 @@
 
 **v3.0.542：1230 三份外部调研核查完，方案不变；KVarN 低位 KV 只在真实流量放不下、无损办法不够时才做。** 核查结论：[1230](../research/1230/README.md)。
 
+**v3.0.556：用 NVFP4 顶替的组合不达标，改写 IQ4_XS 内核，直接测 v3.5 的专家；QX5 决定要不要写 Q4_K 内核。** 回执：[q4_iq4_kernels_20261231](../../ledger/tools/q4/results/q4_iq4_kernels_20261231/README.md)。
+
 **v3.0.555：用户接受只保证两路长会话，换取 v3.5 水平的专家；QX4 加入两个不写新内核的组合，选中的进引擎跑真实任务。** 回执：[q4_expert_mix2_20261231](../../ledger/tools/q4/results/q4_expert_mix2_20261231/README.md)。
 
 **v3.0.554：生产文件换成 `92f063c` 和修好的网关，预设 `@3` 不变，服务保持停止。** 回执：[q4_tn_deploy_20261231](../../ledger/tools/q4/results/q4_tn_deploy_20261231/README.md)。
