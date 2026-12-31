@@ -1,0 +1,12 @@
+MX: the expert mix chosen by rules_qx4b.txt in the engine. Written 2026-12-31T02:02Z, before any run of it and before the result of QX4.
+Engine 007dd4de = main 92f063c + experts by layer from the GGUF or from the checkpoint. M = this engine, preset @3, the mix's file (mk_exp.py), ASTRAL_Q4_KVPOOL = 5,840 MiB less the extra memory of the experts and less 48 MiB for the f16 copies of the prefill activations that NVFP4 layers need, rounded down to 10 MiB.
+The user accepts two long sessions instead of three.
+(1) Self-test passes. With the present file and preset @3 the new engine gives the same tokens as 92f063c on the Pi set (P A A P, all equal).
+(2) M on the server: HTTP check without a FAIL; load 2 x 129K: every step completes, no running session moved out after the cold prompts, no "no room", no panic; first token with the prefix reused P90 <= 1.5 s; least free >= 1,024 MiB in every arm of M
+    (missed only by memory: the pool may be made smaller once, if 2 x 129K still passes). One request of 170K completes.
+(3) Real tasks: the 55 of v2, thinking high, 5 passes, against A = the present 3-bit experts, 330/385 (v2 and the candidate's 2 passes, as in QX1). N (all NVFP4) had 251/275.
+    a. M - A at least +3 points: recommended for deployment.  b. from 0 to +3: not shown on tasks; reported with its interval, the KL result stands beside it, the user decides.  c. below 0: not recommended.
+    After 3 passes nothing is decided and nothing stopped.
+(4) Speed: model time a solved task is reported against A (41.2 s) and N (57.4 s); above 57.4 s it is not recommended.
+(5) No guard alarm. Timeouts are listed.
+Deployment is the user's decision in every case.

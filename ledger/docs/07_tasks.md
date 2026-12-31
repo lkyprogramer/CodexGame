@@ -3593,6 +3593,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **3 位文件比较 QX2-K**（v3.0.552，2026-12-30）：相对 Q8_0 的平均 KL，UD-IQ3_S 是现用文件的 0.635 倍，GSQ Q3_K_XL 0.753 倍，都过线；转 QX3（只换专家、按显存比较），进行中。回执 [q4_file_kl_20261230](../tools/q4/results/q4_file_kl_20261230/README.md)。
   - **专家单独比较 QX3**（v3.0.553，2026-12-31）：UD-IQ3_S 专家多占 2.23 GiB，追回 NVFP4 差距的 1.05 [0.96, 1.15]；部分层 0.94 GiB 追回 0.53；转 QX4（不写新内核的组合），NOT_RUN。回执 [q4_expert_mix_20261231](../tools/q4/results/q4_expert_mix_20261231/README.md)。
   - **生产文件换成 `92f063c` 和修好的网关**（v3.0.554，2026-12-31）：用户确认，M4c 未达标仍安装；预设不变，服务保持停止；上线后的 HTTP 检查 NOT_RUN。回执 [q4_tn_deploy_20261231](../tools/q4/results/q4_tn_deploy_20261231/README.md)。
+  - **接受两路长会话**（v3.0.555，2026-12-31）：用户决定；QX4 加入 Z6、Z7，规则已写定，运行中；选中的组合进引擎跑 MX（两路负载、5 遍真实任务），NOT_RUN。回执 [q4_expert_mix2_20261231](../tools/q4/results/q4_expert_mix2_20261231/README.md)。
   - **Inkling 前缀复用 GPU 验证**（v3.0.547，2026-12-30）：PASS，5 条规则全部满足，进 fork main（`c5b464c`）；第 2–12 轮首 token 平均 9.7 → 1.0 秒。QX1 三遍后未判定，加跑 2 遍。回执 [inkling_prefix_20261230](../tools/q4/results/inkling_prefix_20261230/README.md)。
   - **转向 Inkling 与前缀复用**（v3.0.546，2026-12-30）：原版 Inkling 真实任务第 1 遍 47 / 55；前缀复用代码在 fork 分支 `ink-prefix`，CI 通过，GPU 验证 NOT_RUN。Thinkingless 的 4 遍改用新引擎重跑。回执 [inkling_turn_20261230](../tools/q4/results/inkling_turn_20261230/README.md)。
   - **M4 三路并发按会话 ID 核对**（v3.0.545，2026-12-30）：PASS，6 / 6 轮都有三个不同会话同时在途；M4b 规则 2 改用同一脚本，NOT_RUN。回执 [q4_codex_threads_20261230](../tools/q4/results/q4_codex_threads_20261230/README.md)。
