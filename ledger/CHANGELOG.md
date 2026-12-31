@@ -1,5 +1,13 @@
 # 版本变更
 
+## v3.0.557 · 2026-12-31
+
+- **六份外部调研（FastLoop、LEND、LoopSync、Faster-Inkling2、GemLite、NPIR）核查完，队列顺序不变**，没有上 GPU。结论在仓库 `projects/research/1231/README.md`。
+  - [推断] 没有一项能单独让 Inkling 过停止线（约 176 秒降到约 77 秒）。
+  - Thinkingless 四遍之前补一次 204,800 上下文的前缀检查，四遍都记录每轮接受数，NOT_RUN。
+  - 低位 KV 的触发条件改为两路合计约 26.7 万 token；换 v3.5 专家后，两路长会话指各约 13 万 token。
+- 说明：提交 `19e8b964`（加入这六份文档）的标题也用了 v3.0.556，与上一条重号。
+
 ## v3.0.556 · 2026-12-31
 
 - **用 NVFP4 顶替的组合不达标，开始写 IQ4_XS 内核，直接测 v3.5 的专家**。回执：[q4_iq4_kernels_20261231](tools/q4/results/q4_iq4_kernels_20261231/README.md)。
