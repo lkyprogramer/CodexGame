@@ -3597,6 +3597,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **IQ4_XS 内核**（v3.0.556，2026-12-31）：QX4 的 Z6、Z7 不达标（0.861 超显存，0.841 < 0.85）；内核 `f0adc3c` 的 CPU 门控通过，GPU 自检 NOT_RUN；QX5 决定要不要写 Q4_K 内核，NOT_RUN。回执 [q4_iq4_kernels_20261231](../tools/q4/results/q4_iq4_kernels_20261231/README.md)。
   - **六份外部调研核查**（v3.0.557，2026-12-31）：都不现在开工；Thinkingless 之前补 204,800 上下文的前缀检查，四遍记录每轮接受数，NOT_RUN。结论在仓库 `projects/research/1231/README.md`。
   - **Q4_K 内核与 QX5**（v3.0.558，2026-12-31）：选中 Z10（多占 1.99 GiB，追回 1.005）；引擎 `1ddc96f` GPU 自检 1,084 / 1,084；MX 已开始，真实任务 NOT_RUN。204,800 上下文的前缀检查 PASS。回执 [q4_q4k_kernels_20261231](../tools/q4/results/q4_q4k_kernels_20261231/README.md)。
+  - **18 个引擎 PR**（v3.0.563，2027-01-01）：合入 5、拒 13，fork `main` `7e6a0ec`，门控全过，不部署；#100、#108 实测不达标。回执 [q4_prs_20270101](../tools/q4/results/q4_prs_20270101/README.md)。
   - **Z10 的真实任务判定**（v3.0.562，2027-01-01）：+3.1 点 [+0.4, +5.8]，超时全算失败时 +2.7 [−0.1, +5.4]，取较差的一种，判为"更好，证据不够"；现用专家继续做默认。回执 [q4_mx_tasks_20270101](../tools/q4/results/q4_mx_tasks_20270101/README.md)。
   - **低位 V 缓存的 KL 模拟**（v3.0.561，2026-12-31）：3 位、4 位、3 位加变换都不过，关闭；省显存只走会话池 4,310 MiB。回执 [q4_kv_vsim_20261231](../tools/q4/results/q4_kv_vsim_20261231/README.md)。
   - **17 个引擎 PR 与 Z10 的近似名结果**（v3.0.560，2026-12-31）：PR 合入 9、改写 4、拒 4，fork `main` `0e0f3e7`，门控全过，不部署。近似名不思考 +17.0 点，CONFIRMED；池 4,310 MiB 时两路 342,064 token 留在显存，PASS。真实任务判定 NOT_RUN。回执 [q4_prs_20261231](../tools/q4/results/q4_prs_20261231/README.md)、[q4_mx_near_20261231](../tools/q4/results/q4_mx_near_20261231/README.md)。

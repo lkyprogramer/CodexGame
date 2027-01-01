@@ -1,0 +1,15 @@
+PR batch of 2027-01-01 (18 PRs, #91 to #108) against main 0e0f3e70. Written 2027-01-01T02:09:47Z, before any build or run of it.
+Read and judged by code alone: #91 #95 #96 #98 #102 #103 #104 #105 #107 are closed; #92 #94 (one commit), #93, #106 are taken, cut or changed; read_ids refuses options after the token ids (found through #107).
+This file is about what is taken and about the five kernel PRs: #97 #99 #101 (they only move source), #100 and #108 (meant to speed up Q4_K experts; #108 rewritten: a kernel of its own, sums kept only when an expert matrix is Q4_K).
+Z10 is the expert file under test (rules_mq.txt): 14 of its 40 layers have a Q4_K down matrix. The present experts have none.
+(1) CPU: fmt, clippy, host tests, Python tests pass (ci_gate.sh on the commit that is pushed).
+(2) Machine code (sm_89), step by step. #97, #99, #101: every kernel keeps its code; a PR that changes a kernel is cut down to the part that does not, or left out and closed. #100: only gemm_q4_k_s8 kernels change. #108: only astral_gemv_q4_k_dq, astral_quantize_x_q8, astral_qw_swiglu_q8 and the fused routers change. astral_qw_gdn_chunk is left out of the comparison (two compiles of one source differ).
+(3) Self-test: every case passes.
+(4) Bits and time, A = astral-q4-0e0f3e70, P = release build of the branch, Pi set of 102 requests, order A P P A, self ratio of A within 0.99-1.01:
+    with the present experts (preset @3): P's outputs the same as A's 102 of 102 in both pairs; ms a token and first token P/A <= 1.005 in the mean of the pairs. Not met: #108 is taken out first.
+    with Z10 (mx.run.sh): outputs the same 102 of 102 in both pairs.
+    #108 is kept if ms a token with Z10 is P/A <= 0.995 in the mean of the two pairs and below 1 in both; otherwise it is taken out and closed.
+    #100 is kept if the prefill time of one 100,000-token prompt with Z10 is P/A <= 0.995 in the mean of the two pairs and below 1 in both; otherwise it is taken out and closed.
+    The two act on different phases (decode, prefill), so one build measures both. If one is taken out, (1) to (3) and the bits of (4) run again on what is left.
+(5) HTTP checks (p0d_http_check.py, http_prs.py, http_prs2.py) pass with P; no panic, no error in the log, no guard alarm.
+All met: push to main, close the PRs with the commits. Nothing is deployed (the user's word of 2026-12-31). Measurements of MQ and TL2c are not touched: no compile while they run.
