@@ -330,6 +330,8 @@
 
 **v3.0.542：1230 三份外部调研核查完，方案不变；KVarN 低位 KV 只在真实流量放不下、无损办法不够时才做。** 核查结论：[1230](../research/1230/README.md)。
 
+**v3.0.562：Z10 在真实任务上 +3.1 点但证据不够，现用专家继续做默认；下一步逐层找更小的专家文件。** 回执：[q4_mx_tasks_20270101](../../ledger/tools/q4/results/q4_mx_tasks_20270101/README.md)。
+
 **v3.0.561：低位 V 缓存的模拟不达标，关闭；省显存只走无损办法。** 回执：[q4_kv_vsim_20261231](../../ledger/tools/q4/results/q4_kv_vsim_20261231/README.md)。
 
 **v3.0.560：Z10 在近似名题组上证实提高（不思考 +17.0 点），真实任务未判定；17 个引擎 PR 处理完，不部署。** 回执：[q4_mx_near_20261231](../../ledger/tools/q4/results/q4_mx_near_20261231/README.md)、[q4_prs_20261231](../../ledger/tools/q4/results/q4_prs_20261231/README.md)。
