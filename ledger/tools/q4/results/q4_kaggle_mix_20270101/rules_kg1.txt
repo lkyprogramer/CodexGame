@@ -1,0 +1,15 @@
+KG1: which layers need the better experts? Public text on Kaggle (T4 x2), llama.cpp 3e09b63, reference = Unsloth Q8_0. Written 2027-01-01T08:56:30Z, before any run on these sequences; the self-generated sequences themselves were being made.
+Known before: on the 4090, on our own conversations, EU/EG 0.583 [0.554, 0.615], EZ/EG 0.60. The trial on other people's text (gguf-mix-kl-1) gave 0.670 and 0.705 at a four times higher KL level, and a repeat of 1.000; it is not used for choosing.
+Sequences: up to 72 public prompts (SWE-smith trajectories, Chinese Wikipedia, Spring sources) continued by the Q8_0 model itself, up to 256 tokens, temperature 1; half with thinking. KL(Q8_0 || file) a position, mean over positions; intervals by resampling sequences.
+Sources: g = the present experts (GSQ-RCO IQ3_S, 12.219 GiB), u = UD-IQ3_S (14.453), v = UD-IQ2_M (11.609), w = UD-IQ3_XXS (13.375). Z10 = u with g in layers 30-34 (14.209).
+(1) Gate. EU/EG must lie in 0.50 to 0.67, and EU <= EZ < EG in KL. Not met: the sweep is stopped and nothing is chosen from Kaggle.
+(2) Whole files: EV/EG and EW/EG. If EV/EG is below 1 with its interval below 1, v is a candidate by itself (less memory and nearer to Q8_0).
+(3) Sweep A: 48 runs of a Hadamard design, every one of the 40 layers from u or from v, half and half. Sweep B: the same with g or v. Model: log of the mean KL = constant + sum of the layers' effects. Order of the runs shuffled (seed 1), so a sweep that ends early is still usable; fewer than 24 runs: no choice from it.
+(4) Choice: for the budgets 11.6, 12.2, 12.7, 13.2 and 13.7 GiB the mix of g, u, v by layer with the lowest predicted KL (knapsack on the effects). Each is a prediction until it is measured.
+(5) Nothing found here is a result for the engine. At most three mixes go to the 4090 and are measured there on our own sequences against EG and Z10. A mix is worth engine runs if its KL is at most 1.05 x Z10's with at least 0.7 GiB less memory, or if it is below EG's with the interval below 1 at no more memory than EG.
+Note 2027-01-01T10:37:36Z, before any run on these sequences: 72 sequences, 13,875 scored positions. The mixes are now put together from one GGUF shard a layer and source (symbolic links) instead of writing a whole file each time; tensors, program and rules are unchanged.
+Choice, written 2027-01-01T21:06:41Z, before any of these mixes was measured anywhere. Both sweeps complete (48 + 48). The best predicted mixes (4) at 12.2, 12.7 and 13.2 GiB go to the 4090:
+K122 g:0+3+12+15+23+25+27+28+29+33+34+37+38+39,u:2+4+13+14+17+32+36,v:1+5+6+7+8+9+10+11+16+18+19+20+21+22+24+26+30+31+35
+K127 g:0+12+15+23+26+27+29+33+34+37+38+39,u:2+3+4+13+14+17+22+25+28+31+32+35+36,v:1+5+6+7+8+9+10+11+16+18+19+20+21+24+30
+K132 g:0+5+19+23+26+27+29+33+34+37+38+39,u:2+3+4+12+13+14+15+17+20+22+24+25+28+30+31+32+35+36,v:1+6+7+8+9+10+11+16+18+21
+Predicted KL/EG on the public text 0.852, 0.751, 0.678 (Z10 measured there 0.672, predicted 0.675). 11.6 is predicted worse than EG; 13.7 could not meet the 0.7 GiB of rule (5). The effects are noisy (one effect +-0.7 to 0.8 %), so the winners are expected to come out worse than predicted.
