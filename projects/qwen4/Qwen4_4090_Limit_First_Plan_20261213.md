@@ -336,6 +336,8 @@
 
 **v3.0.564：逐层挑更小的专家文件不成立，关闭；提高专家质量仍只有 Z10 一种。** 回执：[q4_kaggle_mix_20270101](../../ledger/tools/q4/results/q4_kaggle_mix_20270101/README.md)。
 
+**v3.0.567：15 个引擎 PR 处理完，整体收 5 个、部分收 2 个，不部署；速度不变。** 回执：[q4_prs_20270102](../../ledger/tools/q4/results/q4_prs_20270102/README.md)。
+
 **v3.0.563：18 个引擎 PR 处理完，合入 5 个，不部署；Q4_K 专家的两个提速改动实测不达标。** 回执：[q4_prs_20270101](../../ledger/tools/q4/results/q4_prs_20270101/README.md)。
 
 **v3.0.562：Z10 在真实任务上 +3.1 点但证据不够，现用专家继续做默认；下一步逐层找更小的专家文件。** 回执：[q4_mx_tasks_20270101](../../ledger/tools/q4/results/q4_mx_tasks_20270101/README.md)。
