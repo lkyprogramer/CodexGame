@@ -3600,6 +3600,7 @@ P0（T00–T06）不需要停服，可以立即开始。第一次停服是 W1（
   - **NemoChonk 方案 v3.1**（v3.0.566，2027-01-02）：自研为主线，去掉两条停止线，N1 与 N0 并行开始，NOT_RUN。
   - **11 份新探索核查与 NemoChonk 方案 v3.0**（v3.0.565，2027-01-02）：只读核查，Qwen4 / Inkling 无单独立项；NemoChonk 按 N0–N6 推进，全部 NOT_RUN。结论在仓库 `projects/research/2027/0102/README.md`。
   - **逐层挑专家格式**（v3.0.564，2027-01-01）：Kaggle 上两组各 48 种组合，选出三种回 4090 复测，实测 1.082、0.944、0.827，都不达标，关闭。回执 [q4_kaggle_mix_20270101](../tools/q4/results/q4_kaggle_mix_20270101/README.md)。
+  - **NemoChonk N0-b 第一部分**（v3.0.571，2027-01-02）：跳零内核采用（−19.6%，逐位不变）；CPU 与 PCIe 同时跑已重测；Basalt-Ada 对照完成，目标上调；Strata、antchonk、llama.cpp GPU 对照和 N0-c NOT_RUN。回执 [nemo_n0b_20270102](../tools/q4/results/nemo_n0b_20270102/README.md)。
   - **NemoChonk N0-a**（v3.0.570，2027-01-02）：冷专家默认 CPU 算（101 对 188 µs）；重排格式、12 线程；零列 88%–89%，逐列跳零内核 NOT_RUN；CPU 与 PCIe 同时跑重测 NOT_RUN；CPU 与 GPU 逐位一致，自检 1,088 / 1,088。回执 [nemo_n0a_20270102](../tools/q4/results/nemo_n0a_20270102/README.md)。
   - **Basalt-Ada 核查**（v3.0.569，2027-01-02）：七条并入 NemoChonk 方案 0.13，加入 N0-b 对照；N0–N6 仍为 NOT_RUN。结论在仓库 `projects/research/2027/0102/README.md`。
   - **NaBi 与 Water 核查**（v3.0.568，2027-01-02）：两种新量化不立项，五条并入 NemoChonk 方案 0.12；N0–N6 仍为 NOT_RUN。结论在仓库 `projects/research/2027/0102/README.md`。
