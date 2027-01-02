@@ -8,6 +8,8 @@
 
 ## 阅读指南与本次实质变化
 
+> **2027-01-02 更新**：NemoChonk 的执行入口已移到 [95B 部署方案 v3.0 第 0 节](NemoChonk-95B-GSQ-RCO-SM89-Hybrid-130K-200K-Deployment-Exploration.md)；本文保留作 Tundra 资料。§14 的两项 Qwen4 探索核查结论见[本目录 README](README.md)。
+
 本版替代原 95B 接入方案 v1.0 的执行入口，保留其已经核实的模型数学、原权重合同和验收门；将 Tundra 的新证据嵌入相应 NC 工作包，而不是创建彼此重叠的第二套模型引擎。Qwen4 仍为独立主线，仅增加小范围可以证伪的探索分支（§14）。不是将 Tundra 全量移植到 Astral。
 
 | 固定证据 | 版本与链接 |
