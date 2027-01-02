@@ -5,7 +5,7 @@
 **结论**
 
 1. [推断] **Qwen4 和 Inkling 都没有值得单独立项的探索。** Qwen4 只剩一项能过线，只加快冷长提示，按真实流量约省 0.3% 的模型时间。
-2. [推断] **后续重点转到 NemoChonk-95B。** 方案已改写，执行入口是 [95B 部署方案第 0 节](NemoChonk-95B-GSQ-RCO-SM89-Hybrid-130K-200K-Deployment-Exploration.md)。
+2. [推断] **后续重点转到 NemoChonk-95B。** 自研为主线，其他引擎只作对照。执行入口是 [95B 部署方案第 0 节](NemoChonk-95B-GSQ-RCO-SM89-Hybrid-130K-200K-Deployment-Exploration.md)。
 3. 已在跑的 Inkling 六遍任务照常跑完，按事先写定的规则收尾。
 
 ## Qwen4 与 Inkling：逐份判定

@@ -330,6 +330,8 @@
 
 **v3.0.542：1230 三份外部调研核查完，方案不变；KVarN 低位 KV 只在真实流量放不下、无损办法不够时才做。** 核查结论：[1230](../research/1230/README.md)。
 
+**v3.0.566：NemoChonk 改为自研主线，其他引擎只作对照。** 方案：[NemoChonk v3.1](../research/2027/0102/NemoChonk-95B-GSQ-RCO-SM89-Hybrid-130K-200K-Deployment-Exploration.md)。
+
 **v3.0.565：11 份新探索核查完，Qwen4 没有值得单独立项的；后续重点转到 NemoChonk-95B。** 结论：[2027/0102](../research/2027/0102/README.md)。
 
 **v3.0.564：逐层挑更小的专家文件不成立，关闭；提高专家质量仍只有 Z10 一种。** 回执：[q4_kaggle_mix_20270101](../../ledger/tools/q4/results/q4_kaggle_mix_20270101/README.md)。

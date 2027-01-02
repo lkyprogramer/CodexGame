@@ -8,7 +8,7 @@
 
 | 日期 | 文档或目录 | 内容 |
 |---|---|---|
-| 2027-01-02 | [11 份新探索的核查结论](2027/0102/README.md) | Qwen4 / Inkling 没有值得单独立项的；[NemoChonk-95B 接入方案 v3.0](2027/0102/NemoChonk-95B-GSQ-RCO-SM89-Hybrid-130K-200K-Deployment-Exploration.md#0-定案v302027-01-02以本节为准) 为后续重点 |
+| 2027-01-02 | [11 份新探索的核查结论](2027/0102/README.md) | Qwen4 / Inkling 没有值得单独立项的；[NemoChonk-95B 接入方案 v3.1](2027/0102/NemoChonk-95B-GSQ-RCO-SM89-Hybrid-130K-200K-Deployment-Exploration.md#0-定案v312027-01-02以本节为准) 为后续重点 |
 | 2026-12-31 | [六份 Inkling 与推理引擎调研的核查结论](1231/README.md) | FastLoop、LEND、LoopSync、Faster-Inkling2、GemLite、NPIR：没有一项现在开工，采纳两处小改动 |
 | 2026-12-28 | [四份新增探索与现有路线的合并顺序](1228/README.md) | 按引擎 `37de801` 与四批候选复核 Kaze、LeanSonic、Tundra、Neutrino-2。列出可以直接复用的工作、下一步对照和停止条件 |
 | 2026-12-27 | [单卡 RTX 4090 推理引擎后续探索路线](1226/README.md) | 对照引擎源码和台账，按架构、Qwen4、循环模型与条件研究排列 18 项探索方向。第 7 节索引本批和上一批各 12 份方案 |
